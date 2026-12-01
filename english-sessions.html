@@ -17,7 +17,7 @@
     <script src="js/translate.js?v=20260911"></script>
     <script src="js/translations.js?v=202611261"></script>
     <script src="js/auth.js?v=20260312"></script>
-    <script src="js/booking.js?v=202611262"></script>
+    <script src="js/booking.js?v=202612021"></script>
     <script src="js/utils.js?v=20250210?v=20260113"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
     <link rel="stylesheet" href="assets/policy-modal.css?v=20260525">
@@ -104,7 +104,7 @@
     <div id="preBookingModalContainer"></div>
     <div id="bookingSuccessModalContainer"></div>
 
-    <script src="js/event-card.js?v=202611261"></script>
+    <script src="js/event-card.js?v=202612012"></script>
     <script>
 
         const { BASE_URL, API_KEY } = window.CONFIG;
@@ -209,7 +209,8 @@
 
                     localStorage.setItem("selectedSession", JSON.stringify(s));
                     // The "Before you come" strip opens the detail scrolled to it.
-                    window.location.href = e.target.closest(".mat-strip") ? "event-detail.html#materials" : "event-detail.html";
+                    const url = `event-detail.html?sessionId=${encodeURIComponent(s.id)}`;
+                    window.location.href = e.target.closest(".mat-strip") ? `${url}#materials` : url;
                 };
 
                 eventList.appendChild(card);
@@ -271,6 +272,10 @@
                         hadBooking: s.hadBooking,
                         levelId: ENGLISH_LEVEL_ID,
                         levelName: s.level,
+                        durationMins: s.durationMins,
+                        timezone: s.timezone,
+                        city: s.city,
+                        type: s.type,
                         options: eventOptions,
                         online: s.online,
                         cost: s.cost,

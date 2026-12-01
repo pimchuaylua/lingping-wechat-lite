@@ -1,0 +1,597 @@
+/**
+ * host-slots.js
+ * "Host an open weekly slot" (phase 1): sessions on the weekly schedule that
+ * have no host yet, which a member can claim by bringing a topic.
+ *
+ *   HostSlots.isOpenSlot(session)         no host, not cancelled, starts in the future.
+ *                                         Works on raw API sessions and on index.html's mapped ones.
+ *   HostSlots.langLevel(languages, opts)  → { code, lang, level }  ("Thai", "Beginner")
+ *   HostSlots.flagHtml(code)              small inline SVG flag (th / en / zh), "" otherwise
+ *   HostSlots.scheduleKey(raw, opts)      language|level|place|HH:mm, groups the weekly schedule
+ *   HostSlots.openHostSheet(trigger)      "What do you want to host?" sheet
+ *   HostSlots.openWhySheet(trigger)       "Why members host" sheet
+ *   HostSlots.setUpcomingCount(n)             the "N upcoming slots" pill in the Host sheet
+ *   HostSlots.homeCardHtml(slots, count, opts)   1B hosting card on index.html
+ *   HostSlots.openSlotCardHtml(s, { isOnline, viewer })   "Topic: you choose" card in the day list
+ *   HostSlots.claimUrl(id) / slotsUrl(levelId) / loginUrl(returnTo)
+ *
+ * Needs js/host-content.js (icons, Bring an Idea chips, links). The day-list card
+ * also needs js/event-card.js and js/render-langague-level.js, like the normal card.
+ * Copy is English only for now; it all lives in COPY below.
+ */
+(function () {
+    const C = window.HostContent;
+
+    const COPY = {
+        hostSheetTitle: "What do you want to host?",
+        weeklyTitle: "Weekly session",
+        weeklyText: "We set the time, you bring the topic. Pick an open slot in the schedule.",
+        ownTitle: "Your own event",
+        ownText: "Any time, any place, any idea. Pick a starting point:",
+        whyLink: "Why do members host?",
+        upcomingSlots: n => `${n} upcoming ${n === 1 ? "slot" : "slots"}`,
+        close: "Close",
+
+        whyTitle: "Why members host",
+        whySub: "We asked our hosts what they get out of it. Here's what they said.",
+        needTitle: "What do I need to do?",
+        needText: "Pick a topic, bring a few questions, get everyone chatting. Relaxed, no teaching needed. Not a class, just a good conversation.",
+        seeOpenSlots: "See open slots",
+
+        needsHost: "NEEDS A HOST",
+        cardTitle: "Host a discussion",
+        cardText: "Talk about what you love, connect with others, share knowledge, and explore new perspectives.",
+        host: "Host",
+        ownEventLink: "Or host your own event: any time, any place",
+        seeWeekly: "See our weekly slots",
+        whyHost: "Why host?",
+
+        topicYouChoose: "Topic: you choose",
+        openToHost: "Open to host",
+        with: "With",
+        you: "You?",
+        hostThis: "Host this"
+    };
+
+    // Exact copy from the prompt (Part 6a). Also the slots page's reasons list.
+    // ink: title colour in the Why sheet; iconInk: icon colour in both places.
+    const REASONS = [
+        { title: "Talk about what you love", text: "Choose topics you're passionate about and start conversations that interest you.", tint: "#FFF4E2", ink: "#3A2205", iconInk: "#8A4B00", icon: "chat" },
+        { title: "Connect with people you like", text: "Bring friends together, meet interesting people, and build friendships.", tint: "#EEF0FB", ink: "#262C66", iconInk: "#343C82", icon: "users" },
+        { title: "Share what you know", text: "Share your knowledge, culture, and experiences. Help others learn.", tint: "#E8F3EE", ink: "#1F4A3C", iconInk: "#2E5E4E", icon: "heart" },
+        { title: "Grow your skills", text: "Build confidence, communication, leadership, and social skills.", tint: "#F3EEF5", ink: "#46304F", iconInk: "#5A3D66", icon: "trend" },
+        { title: "Explore new perspectives", text: "Discover different cultures, exchange ideas, and see the world differently.", tint: "#F2F1EE", ink: "#2B2B2B", iconInk: "#444444", icon: "globe" }
+    ];
+
+    const EXTRA_ICONS = {
+        heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+        trend: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+        copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+        share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/>',
+        calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+        pagoda: '<path d="M12 2v3"/><path d="M5 9l7-4 7 4"/><path d="M7 9v3M17 9v3"/><path d="M4 15l8-3 8 3"/><path d="M6 15v6h12v-6"/><path d="M10 21v-3h4v3"/>',
+        image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+        undo: '<polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/>'
+    };
+
+    function icon(name, size = 20, stroke = 1.8) {
+        if (!EXTRA_ICONS[name]) return C.icon(name, size, stroke);
+        return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EXTRA_ICONS[name]}</svg>`;
+    }
+
+    const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+    /* ---------------- Links ---------------- */
+
+    const LINKS = {
+        slots: "host-slots.html",
+        claim: "host-claim.html",
+        login: "login.html",
+        contact: C.LINKS.askTeam,          // the Contact us page
+        tips: `${C.LINKS.guide}?tab=tips`,
+        bringIdea: C.LINKS.startPage
+    };
+
+    function claimUrl(sessionId) {
+        return `${LINKS.claim}?sessionId=${encodeURIComponent(sessionId)}`;
+    }
+
+    function slotsUrl(levelId) {
+        return levelId ? `${LINKS.slots}?city=${encodeURIComponent(levelId)}` : LINKS.slots;
+    }
+
+    // login.html sends the member back to ?returnUrl= after signing in.
+    function loginUrl(returnTo) {
+        return `${LINKS.login}?returnUrl=${encodeURIComponent(returnTo || location.href)}`;
+    }
+
+    /* ---------------- Open slot ---------------- */
+
+    function startOf(s) {
+        return new Date(s.startTimeISO || s.startTime);
+    }
+
+    // No host yet (hosts / hostIds missing, null or []), not cancelled, still to come.
+    function isOpenSlot(s) {
+        if (!s) return false;
+        const hasHosts = Array.isArray(s.hosts) && s.hosts.length > 0;
+        const hasHostIds = Array.isArray(s.hostIds) && s.hostIds.length > 0;
+        if (hasHosts || hasHostIds || s.canceledAt) return false;
+        const start = startOf(s).getTime();
+        return Number.isFinite(start) && start > Date.now();
+    }
+
+    /* ---------------- Labels ---------------- */
+
+    function locale() {
+        const lang = window.getSiteLanguage ? window.getSiteLanguage() : "en";
+        return lang === "zh" ? "zh-CN" : lang === "th" ? "th-TH" : "en-US";
+    }
+
+    function timeText(d) {
+        return d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+    }
+
+    // → { weekday: "MON", day: "1", month: "Dec", long: "Mon 1 Dec" }
+    function dayParts(d) {
+        const weekday = d.toLocaleDateString(locale(), { weekday: "short" });
+        const month = d.toLocaleDateString(locale(), { month: "short" });
+        return { weekday: weekday.toUpperCase(), shortWeekday: weekday, day: String(d.getDate()), month, long: `${weekday} ${d.getDate()} ${month}` };
+    }
+
+    // "Thai" + "Beginner" from languages[{ language, proficiencyLevel }].
+    function langLevel(languages, options) {
+        const groups = typeof groupLanguageLevels === "function" ? groupLanguageLevels(languages || []) : [];
+        if (!groups.length) return { code: "", lang: "", level: "" };
+        const label = code => {
+            const meta = (typeof LANG_META !== "undefined" && LANG_META[code]) || null;
+            const api = typeof findMeta === "function" ? findMeta(options?.languages, code)?.label : null;
+            const fallback = api || meta?.label || code;
+            return typeof translatedLangLabel === "function" ? translatedLangLabel(code, fallback) : fallback;
+        };
+        return {
+            code: groups[0].code,
+            lang: groups.map(g => label(g.code)).join(" & "),
+            level: typeof levelRangeLabel === "function" ? levelRangeLabel(groups[0].levels, options) : ""
+        };
+    }
+
+    function platformLabel(online, options) {
+        if (!online) return "";
+        const meta = typeof findMeta === "function" ? findMeta(options?.platforms, online.platform) : null;
+        return meta?.label || online.platform || "";
+    }
+
+    // "Online, Zoom" for online sessions, else the venue name.
+    function placeText(s, options) {
+        if (s.online || s.type === "online") {
+            const platform = platformLabel(s.online, options);
+            return platform ? `Online, ${platform}` : "Online";
+        }
+        return s.location || "";
+    }
+
+    // Same language + level + place + local start time = the same weekly session.
+    function scheduleKey(s, options) {
+        const ll = langLevel(s.languages, options);
+        const d = startOf(s);
+        const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        return [ll.code, ll.level, placeText(s, options), hhmm].join("|");
+    }
+
+    /* ---------------- Flags (inline SVG, 22×15) ---------------- */
+
+    // [viewBox, shapes] per language code.
+    const FLAGS = {
+        th: ["0 0 9 6", '<rect width="9" height="6" fill="#A51931"/><rect y="1" width="9" height="4" fill="#F4F5F8"/><rect y="2" width="9" height="2" fill="#2D2A4A"/>'],
+        en: ["0 0 60 30", '<rect width="60" height="30" fill="#012169"/><path d="M0 0L60 30M60 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#C8102E" stroke-width="2"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/>'],
+        zh: ["0 0 30 20", '<rect width="30" height="20" fill="#DE2910"/><polygon fill="#FFDE00" points="5,2 5.67,4.07 7.85,4.07 6.09,5.35 6.76,7.43 5,6.15 3.24,7.43 3.91,5.35 2.15,4.07 4.33,4.07"/><circle cx="10" cy="2" r=".7" fill="#FFDE00"/><circle cx="12" cy="4" r=".7" fill="#FFDE00"/><circle cx="12" cy="7" r=".7" fill="#FFDE00"/><circle cx="10" cy="9" r=".7" fill="#FFDE00"/>']
+    };
+
+    // 22×15 rectangle with a hairline outline (CSS .hs-flag).
+    function flagHtml(code) {
+        const f = FLAGS[code];
+        return f ? `<span class="hs-flag" aria-hidden="true"><svg viewBox="${f[0]}" preserveAspectRatio="none">${f[1]}</svg></span>` : "";
+    }
+
+    // Flag clipped to a circle. Each clipPath gets its own id: duplicate ids on
+    // one page make some browsers clip with the wrong (or no) shape.
+    let clipSeq = 0;
+    function flagCircleHtml(code, size = 22) {
+        const f = FLAGS[code];
+        if (!f) return "";
+        const id = `hsFlagClip${++clipSeq}`;
+        const r = size / 2;
+        const w = size * 1.5; // flag drawn wider than the circle, centred
+        return `<svg class="hs-flag-circle" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true" focusable="false">
+            <defs><clipPath id="${id}"><circle cx="${r}" cy="${r}" r="${r}"/></clipPath></defs>
+            <g clip-path="url(#${id})"><svg x="${(size - w) / 2}" y="0" width="${w}" height="${size}" viewBox="${f[0]}" preserveAspectRatio="none">${f[1]}</svg></g>
+            <circle cx="${r}" cy="${r}" r="${r - 0.5}" fill="none" stroke="rgba(0,0,0,.12)"/>
+        </svg>`;
+    }
+
+    /* ---------------- Slots page filter chips: one colour per chip ---------------- */
+
+    // City chips are keyed by level id, language chips by language code.
+    // Anything not listed uses FALLBACK (map pin / chat bubble on grey).
+    const FILTER_STYLES = {
+        city: {
+            all: { icon: "pin", tint: "#F2F1EE", ink: "#444444" },
+            "695c763e2d652e065db71030": { icon: "laptop", tint: "#EEF0FB", ink: "#343C82" },   // Online
+            "69870890d9adda8b3d791661": { icon: "pagoda", tint: "#E8F3EE", ink: "#2E5E4E" },   // Bangkok
+            "67eab5b337cd4b56a080743f": { icon: "mountain", tint: "#FFF4E2", ink: "#8A4B00" }  // Chiang Mai
+        },
+        lang: {
+            all: { icon: "chat", tint: "#F3EEF5", ink: "#5A3D66" },
+            th: { flag: "th", tint: "#FDEBEC", ink: "#A3291E" },
+            en: { flag: "en", tint: "#EEF0FB", ink: "#343C82" },
+            zh: { flag: "zh", tint: "#FFF4E2", ink: "#8A4B00" }
+        },
+        FALLBACK: {
+            city: { icon: "pin", tint: "#F2F1EE", ink: "#444444" },
+            lang: { icon: "chat", tint: "#F2F1EE", ink: "#444444" }
+        }
+    };
+
+    function filterStyle(kind, key) {
+        return FILTER_STYLES[kind][key] || FILTER_STYLES.FALLBACK[kind];
+    }
+
+    // <button aria-pressed> with a 22px icon circle (or round flag) and the label.
+    function filterChipHtml(kind, key, label, selected) {
+        const st = filterStyle(kind, key);
+        const iconHtml = st.flag && FLAGS[st.flag]
+            ? flagCircleHtml(st.flag, 22)
+            : `<span class="hs-fchip-ic" aria-hidden="true">${icon(st.icon, 13, 2.2)}</span>`;
+        return `<button type="button" class="hs-fchip" data-${kind}="${esc(key)}" aria-pressed="${selected}"
+            style="--chip-tint:${st.tint};--chip-ink:${st.ink}">${iconHtml}<span>${esc(label)}</span></button>`;
+    }
+
+    /* ---------------- Bottom sheets ---------------- */
+
+    let overlay = null;
+    let returnFocusEl = null;
+
+    function focusables() {
+        return [...overlay.querySelectorAll("a[href], button:not([disabled]), input, textarea, [tabindex]:not([tabindex='-1'])")]
+            .filter(el => !el.closest("[hidden]"));
+    }
+
+    function onKeydown(e) {
+        if (!overlay || overlay.hidden) return;
+        if (e.key === "Escape") {
+            e.preventDefault();
+            closeSheet();
+        } else if (e.key === "Tab") {
+            const list = focusables();
+            if (!list.length) return;
+            const first = list[0], last = list[list.length - 1];
+            const sheet = overlay.querySelector(".hs-sheet");
+            if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) {
+                e.preventDefault(); last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault(); first.focus();
+            }
+        }
+    }
+
+    function getOverlay() {
+        if (overlay) return overlay;
+        overlay = document.createElement("div");
+        overlay.className = "hs-overlay";
+        overlay.hidden = true;
+        overlay.innerHTML = `<div class="hs-sheet" role="dialog" aria-modal="true" aria-labelledby="hsSheetTitle" tabindex="-1"></div>`;
+        overlay.addEventListener("click", e => {
+            if (e.target === overlay || e.target.closest("[data-hs-close]")) closeSheet();
+            const why = e.target.closest("[data-hs-why]");
+            if (why) { e.preventDefault(); openWhySheet(); }
+        });
+        document.body.appendChild(overlay);
+        return overlay;
+    }
+
+    // Opening a sheet while another is open swaps the content and keeps the
+    // original trigger, so focus still goes back there on close.
+    function openSheet(html, trigger) {
+        const el = getOverlay();
+        if (el.hidden) {
+            returnFocusEl = trigger || document.activeElement;
+            document.addEventListener("keydown", onKeydown);
+            document.body.classList.add("hs-scroll-lock");
+        }
+        const sheet = el.querySelector(".hs-sheet");
+        sheet.innerHTML = `<div class="hs-grab" aria-hidden="true"></div>${html}`;
+        el.hidden = false;
+        sheet.scrollTop = 0;
+        sheet.focus();
+    }
+
+    function closeSheet() {
+        if (!overlay || overlay.hidden) return;
+        overlay.hidden = true;
+        document.removeEventListener("keydown", onKeydown);
+        document.body.classList.remove("hs-scroll-lock");
+        if (returnFocusEl && document.contains(returnFocusEl) && returnFocusEl.focus) returnFocusEl.focus();
+        returnFocusEl = null;
+    }
+
+    function sheetHeadHtml(title) {
+        return `
+            <div class="hs-sheet-head">
+                <h2 class="hs-sheet-title" id="hsSheetTitle">${esc(title)}</h2>
+                <button type="button" class="hs-close" data-hs-close aria-label="${esc(COPY.close)}">${icon("close", 20, 2)}</button>
+            </div>`;
+    }
+
+    let upcomingCount = null;
+    function setUpcomingCount(n) { upcomingCount = n; }
+
+    function openHostSheet(trigger) {
+        // Same chips, colors and links as the old "Host Anything, Anytime!" card.
+        const chips = C.NUDGE.chips.map(chip => {
+            const href = chip.category
+                ? `${LINKS.bringIdea}?category=${encodeURIComponent(chip.category)}`
+                : LINKS.bringIdea;
+            const style = chip.tint ? `background:${chip.tint};color:${chip.ink}` : `color:${chip.ink}`;
+            return `<a class="hn-chip${chip.tint ? "" : " hn-chip--else"}" href="${href}" style="${style}">${C.icon(chip.icon, 15, 2)}<span>${esc(chip.label)}</span></a>`;
+        }).join("");
+
+        openSheet(`
+            ${sheetHeadHtml(COPY.hostSheetTitle)}
+            <a class="hs-option hs-option--weekly" href="${slotsUrl(currentLevelId())}">
+                <span class="hs-option-icon hs-option-icon--white">${icon("chat", 22, 1.9)}</span>
+                <span class="hs-option-body">
+                    <span class="hs-option-title">${esc(COPY.weeklyTitle)}</span>
+                    <span class="hs-option-text">${esc(COPY.weeklyText)}</span>
+                    ${upcomingCount ? `<span class="hs-pill">${esc(COPY.upcomingSlots(upcomingCount))}</span>` : ""}
+                </span>
+            </a>
+            <div class="hs-option hs-option--own">
+                <span class="hs-option-icon hs-option-icon--orange">${icon("plus", 22, 2.4)}</span>
+                <span class="hs-option-body">
+                    <span class="hs-option-title">${esc(COPY.ownTitle)}</span>
+                    <span class="hs-option-text">${esc(COPY.ownText)}</span>
+                    <span class="hs-chips">${chips}</span>
+                </span>
+            </div>
+            <button type="button" class="hs-textlink" data-hs-why>${esc(COPY.whyLink)}</button>`, trigger);
+    }
+
+    function openWhySheet(trigger) {
+        const onSlotsPage = /host-slots\.html$/.test(location.pathname);
+        const rows = REASONS.map(r => `
+            <li class="hs-reason" style="background:${r.tint}">
+                <span class="hs-reason-icon" style="color:${r.iconInk}">${icon(r.icon, 20, 1.9)}</span>
+                <span>
+                    <span class="hs-reason-title" style="color:${r.ink}">${esc(r.title)}</span>
+                    <span class="hs-reason-text">${esc(r.text)}</span>
+                </span>
+            </li>`).join("");
+
+        openSheet(`
+            ${sheetHeadHtml(COPY.whyTitle)}
+            <p class="hs-sheet-sub">${esc(COPY.whySub)}</p>
+            <ul class="hs-reasons">${rows}</ul>
+            <div class="hs-need">
+                <h3 class="hs-need-title">${esc(COPY.needTitle)}</h3>
+                <p class="hs-need-text">${esc(COPY.needText)}</p>
+            </div>
+            ${onSlotsPage
+                ? `<button type="button" class="btn-primary hs-sheet-cta" data-hs-close>${esc(COPY.seeOpenSlots)}</button>`
+                : `<a class="btn-primary hs-sheet-cta" href="${slotsUrl(currentLevelId())}">${esc(COPY.seeOpenSlots)}</a>`}`, trigger);
+    }
+
+    // The city / mode picked on home, so the slots page opens on it.
+    function currentLevelId() {
+        try { return localStorage.getItem("lastSelectedLocation") || ""; } catch (e) { return ""; }
+    }
+
+    /* ---------------- Home: hosting card (1B) ---------------- */
+
+    function dateTileHtml(d, { tag = "span", href = "", label = "", foot = "", cls = "" } = {}) {
+        const p = dayParts(d);
+        const attrs = tag === "a"
+            ? ` href="${href}" aria-label="${esc(label)}"`
+            : label ? ` role="img" aria-label="${esc(label)}"` : ` aria-hidden="true"`;
+        return `<${tag} class="hs-tile ${cls}"${attrs}>
+                    <span class="hs-tile-wd">${esc(p.weekday)}</span>
+                    <span class="hs-tile-day">${esc(p.day)}</span>
+                    ${foot ? `<span class="hs-tile-foot">${esc(foot)}</span>` : ""}
+                </${tag}>`;
+    }
+
+    function tileLabel(s, options) {
+        const d = startOf(s);
+        const ll = langLevel(s.languages, options);
+        return `${COPY.host} ${[ll.lang, ll.level].filter(Boolean).join(" ")} on ${dayParts(d).long}, ${timeText(d)}`;
+    }
+
+    // slots: all upcoming open slots, sorted. count: all of them.
+    function homeCardHtml(slots, count, options) {
+        if (!slots.length) return "";
+        const rows = slots.slice(0, 2).map(s => {
+            const d = startOf(s);
+            const ll = langLevel(s.languages, options);
+            const place = placeText(s, options);
+            return `
+                <li class="hs-row">
+                    ${dateTileHtml(d, { cls: "hs-tile--sm" })}
+                    <span class="hs-row-body">
+                        <span class="hs-row-title">${esc(ll.lang)}${ll.level ? ` <span class="hs-muted">· ${esc(ll.level)}</span>` : ""}</span>
+                        <span class="hs-row-sub">${esc(timeText(d))}${place ? ` · ${esc(place)}` : ""}</span>
+                    </span>
+                    <a class="hs-host-btn" href="${claimUrl(s.id || s._id)}" aria-label="${esc(tileLabel(s, options))}">${esc(COPY.host)}</a>
+                </li>`;
+        }).join("");
+
+        return `
+            <section class="hs-card" aria-labelledby="hsCardTitle">
+                <div class="hs-card-top">
+                    <div class="hs-card-badges">
+                        <span class="hs-needs">${esc(COPY.needsHost)}</span>
+                        <span class="hs-count">${esc(COPY.upcomingSlots(count))}</span>
+                    </div>
+                    <h2 class="hs-card-title" id="hsCardTitle">${esc(COPY.cardTitle)}</h2>
+                    <p class="hs-card-text">${esc(COPY.cardText)}</p>
+                </div>
+                <ul class="hs-rows">${rows}</ul>
+                <button type="button" class="hs-ownlink" onclick="HostSlots.openHostSheet(this)">
+                    <span>${esc(COPY.ownEventLink)}</span>${icon("chevronRight", 16, 2.2)}
+                </button>
+                <div class="hs-card-btns">
+                    <a class="btn-primary hs-btn-weekly" href="${slotsUrl(currentLevelId())}">${esc(COPY.seeWeekly)}</a>
+                    <button type="button" class="hs-btn-why" onclick="HostSlots.openWhySheet(this)">${esc(COPY.whyHost)}</button>
+                </div>
+            </section>`;
+    }
+
+    /* ---------------- Day list: "Topic: you choose" card (3c) ---------------- */
+
+    // Same rows as buildEventCard (js/event-card.js), with the host row replaced.
+    function openSlotCardHtml(s, { isOnline, viewer }) {
+        const readableDateTime = `${Utils.formatDate(s.date)} · ${s.shortTime} (${Utils.getTimeZoneName()})`;
+        const place = isOnline
+            ? `🌐 ${t("tabOnline")} · ${esc(platformLabel(s.online, s.options) || "Tencent")}`
+            : s.location ? `📍 ${esc(s.location)}` : "";
+
+        return `
+            <div class="hs-open-card">
+                <div class="event-row">
+                    <div class="hs-open-title">${esc(COPY.topicYouChoose)}</div>
+                    <span class="hs-open-pill">${esc(COPY.openToHost)}</span>
+                </div>
+                ${renderLanguageChips(s.languages, s.options)}
+                <div class="event-row">${readableDateTime}</div>
+                ${place ? `<div class="event-row"><div class="event-location">${place}</div></div>` : ""}
+                <div class="hs-open-footer">
+                    <span class="hs-open-who">
+                        <span class="hs-open-plus" aria-hidden="true">${icon("plus", 14, 2.4)}</span>
+                        <span>${esc(COPY.with)} <strong>${esc(COPY.you)}</strong></span>
+                    </span>
+                    <span class="hs-open-actions">
+                        <a class="hs-host-btn" href="${claimUrl(s.id)}" onclick="event.stopPropagation()">${esc(COPY.hostThis)}</a>
+                        ${renderSessionActionHtml(s, viewer)}
+                    </span>
+                </div>
+            </div>`;
+    }
+
+    /* ---------------- Host invite message (You're hosting → More) ---------------- */
+
+    // Sessions have their own IANA timezone when in person; online ones don't.
+    const CITY_TIMEZONES = { "hong kong": "Asia/Hong_Kong", chengdu: "Asia/Shanghai", guangzhou: "Asia/Shanghai" };
+    const TZ_LABELS = { "Asia/Bangkok": "ICT", "Asia/Hong_Kong": "HKT", "Asia/Shanghai": "CST", "Asia/Chongqing": "CST" };
+
+    function sessionTimeZone(s) {
+        const tz = s.timezone || CITY_TIMEZONES[String(s.city || s.levelName || s.level || "").toLowerCase()] || "Asia/Bangkok";
+        try {
+            new Intl.DateTimeFormat("en-US", { timeZone: tz });
+            return tz;
+        } catch (e) {
+            return "Asia/Bangkok"; // unknown timezone name
+        }
+    }
+
+    function tzLabel(tz, date) {
+        if (TZ_LABELS[tz]) return TZ_LABELS[tz];
+        const part = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" })
+            .formatToParts(date).find(p => p.type === "timeZoneName");
+        return part ? part.value : tz;
+    }
+
+    // "Street food you can't live without (Thai Beginner 🇹🇭)" → "Street food you can't live without".
+    // Only a final ( … ) group; if that leaves nothing, keep the whole title.
+    function stripTitleSuffix(title) {
+        const full = String(title || "").trim();
+        return full.replace(/\s*\([^()]*\)\s*$/, "").trim() || full;
+    }
+
+    // "7:00–8:00 PM", or "11:00 AM–12:30 PM" when AM/PM differ. In the session's timezone.
+    function timeRangeText(start, end, tz) {
+        const fmt = d => {
+            const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d);
+            const get = type => parts.find(p => p.type === type)?.value || "";
+            return { time: `${get("hour")}:${get("minute")}`, period: get("dayPeriod").toUpperCase() };
+        };
+        const a = fmt(start), b = fmt(end);
+        return a.period === b.period
+            ? `${a.time}–${b.time} ${b.period}`
+            : `${a.time} ${a.period}–${b.time} ${b.period}`;
+    }
+
+    // Public session page (same as Copy link) with the invite's utm_source.
+    function inviteUrl(sessionId) {
+        return new URL(`event-detail.html?sessionId=${encodeURIComponent(sessionId)}&utm_source=host_invite`, location.href).href;
+    }
+
+    // Plain-text invite (no markdown). Never includes the meeting link, room
+    // number or password: those are only for booked members.
+    function buildInviteMessage(s, options) {
+        const tz = sessionTimeZone(s);
+        const start = new Date(s.startTimeISO || s.startTime);
+        const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
+        const date = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(start);
+
+        let placeLine;
+        if (s.online || s.type === "online") {
+            const platform = platformLabel(s.online, options || s.options);
+            placeLine = platform ? `💻 Online · ${platform}` : "💻 Online";
+        } else {
+            const location = String(s.location || "").trim();
+            const city = String(s.city || s.levelName || (typeof s.level === "string" ? s.level : "") || "").trim();
+            placeLine = !location
+                ? `📍 ${city}`
+                : city && !location.toLowerCase().includes(city.toLowerCase())
+                    ? `📍 ${location}, ${city}`
+                    : `📍 ${location}`;
+        }
+
+        return [
+            `Hi! I'll be hosting ${stripTitleSuffix(s.title)}. I'd love to personally invite you to join!`,
+            "",
+            `🗓 ${date} · ${timeRangeText(start, end, tz)} (${tzLabel(tz, start)})`,
+            placeLine,
+            "",
+            `Details & RSVP here: ${inviteUrl(s._id || s.id)}`
+        ].join("\n");
+    }
+
+    /* ---------------- Event page: "No host yet. You?" (1C) ---------------- */
+
+    function openPillHtml() {
+        return `<span class="hs-detail-pill">${esc(COPY.openToHost)}</span>`;
+    }
+
+    // s: the event page's session (startTimeISO, languages, options).
+    function detailHostCardHtml(s) {
+        const d = startOf(s);
+        const ll = langLevel(s.languages, s.options);
+        const aria = `Host this session: ${[ll.lang, ll.level].filter(Boolean).join(" ")}, ${dayParts(d).long} ${timeText(d)}`;
+        return `
+            <div class="hs-detail-card">
+                <div class="hs-detail-row">
+                    <span class="hs-detail-plus" aria-hidden="true">${icon("plus", 20, 2.4)}</span>
+                    <div>
+                        <h3 class="hs-detail-title">No host yet. You?</h3>
+                        <p class="hs-detail-text">Pick the topic and lead the conversation. Talk about what you love, connect with others, share knowledge, and explore new perspectives.</p>
+                    </div>
+                </div>
+                <div class="hs-detail-btns">
+                    <a class="hs-detail-host" href="${claimUrl(s.id || s._id)}" aria-label="${esc(aria)}">Host this session</a>
+                    <button type="button" class="hs-detail-why" aria-haspopup="dialog" onclick="HostSlots.openWhySheet(this)">${esc(COPY.whyHost)}</button>
+                </div>
+            </div>`;
+    }
+
+    window.HostSlots = {
+        openPillHtml, detailHostCardHtml,
+        buildInviteMessage, stripTitleSuffix, sessionTimeZone,
+        COPY, REASONS, LINKS,
+        isOpenSlot, startOf, langLevel, placeText, platformLabel, scheduleKey, flagHtml, flagCircleHtml,
+        FILTER_STYLES, filterChipHtml,
+        dayParts, timeText, dateTileHtml, tileLabel, icon, esc,
+        claimUrl, slotsUrl, loginUrl,
+        openHostSheet, openWhySheet, closeSheet, setUpcomingCount,
+        homeCardHtml, openSlotCardHtml
+    };
+})();

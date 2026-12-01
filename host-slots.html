@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Our weekly slots</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="assets/logos/favicon.png">
+    <script src="config.js"></script>
+    <script src="js/translate.js?v=20260911"></script>
+    <script src="js/translations.js?v=202611261"></script>
+    <script src="js/utils.js?v=20260113"></script>
+    <script src="js/render-langague-level.js?v=202611111"></script>
+    <script src="js/cities.js?v=202611111"></script>
+    <script src="js/host-content.js?v=202612011"></script>
+    <script src="js/host-slots.js?v=202612022"></script>
+    <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
+    <link rel="stylesheet" href="assets/host.css?v=202611262">
+    <link rel="stylesheet" href="assets/specials.css?v=202611270">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612019">
+</head>
+
+<body class="hs-page">
+    <main class="hs-wrap">
+        <div class="hs-band">
+            <div class="lp-backbar">
+                <div class="lp-backbar-left">
+                    <button type="button" class="lp-back" id="backBtn" aria-label="Back"></button>
+                    <h1 class="lp-backbar-title">Our weekly slots</h1>
+                </div>
+                <button type="button" class="lp-back" id="infoBtn" aria-label="Why members host" aria-haspopup="dialog"></button>
+            </div>
+            <p class="hs-intro">These sessions run every week and need a host. Pick a date, bring a topic, and it's yours.</p>
+            <ul class="hs-reasonlist" id="reasonList" aria-label="Why members host"></ul>
+            <div class="hs-chiprow" id="cityChips" role="group" aria-label="City"></div>
+            <div class="hs-chiprow" id="langChips" role="group" aria-label="Language"></div>
+        </div>
+
+        <div class="hs-body">
+            <div id="slotList" aria-live="polite">
+                <p class="hs-status">Loading open slots…</p>
+            </div>
+            <div class="hs-footer-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+                <span>Want something not on the schedule, like a park walk or game night?
+                    <button type="button" class="hs-inline-link" id="footerHostLink" aria-haspopup="dialog">Host anything, anytime</button></span>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const { BASE_URL, API_KEY } = window.CONFIG;
+
+        (function () {
+            const H = HostSlots;
+            const esc = H.esc;
+            const DAYS_AHEAD = 13; // today + 13 = the next 2 weeks
+            const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Mon first
+
+            let levels = [];      // [{ levelId, name }] Online first, then the city-picker order
+            let schedules = [];   // see buildSchedules()
+            let options = null;
+            let city = "all";
+            let lang = "all";
+
+            /* ---------- header ---------- */
+
+            const backBtn = document.getElementById("backBtn");
+            backBtn.innerHTML = H.icon("back", 22, 2);
+            backBtn.onclick = () => {
+                if (document.referrer && new URL(document.referrer).origin === location.origin) history.back();
+                else location.href = "index.html";
+            };
+            const infoBtn = document.getElementById("infoBtn");
+            infoBtn.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><line x1="12" y1="11" x2="12" y2="16.5"></line><circle cx="12" cy="7.6" r=".6" fill="currentColor"></circle></svg>`;
+            infoBtn.onclick = () => H.openWhySheet(infoBtn);
+            document.getElementById("footerHostLink").onclick = e => H.openHostSheet(e.currentTarget);
+
+            // Same icons and colours as the Why host sheet; every row opens it.
+            document.getElementById("reasonList").innerHTML = H.REASONS.map(r => `
+                <li><a class="hs-reasonrow" href="#why" aria-haspopup="dialog">
+                    <span class="hs-reasonrow-ic" style="background:${r.tint};color:${r.iconInk}">${H.icon(r.icon, 16, 2)}</span>
+                    <span>${esc(r.title)}</span>
+                </a></li>`).join("");
+            document.getElementById("reasonList").addEventListener("click", e => {
+                const row = e.target.closest("a");
+                if (!row) return;
+                e.preventDefault();
+                H.openWhySheet(row);
+            });
+
+            /* ---------- data ---------- */
+
+            function fmtISO(d) {
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            }
+
+            async function fetchLevel(levelId, fromDate, toDate) {
+                const params = new URLSearchParams({ fromDate, toDate, level: levelId });
+                const res = await fetch(withViewer(`${BASE_URL}/reading-sessions?${params}`), { headers: { "X-API-KEY": API_KEY } });
+                if (res.status === 404) return [];
+                if (!res.ok) throw new Error(`GET /reading-sessions (${levelId}) failed: ${res.status}`);
+                const json = await res.json();
+                return Array.isArray(json.data) ? json.data : [];
+            }
+
+            // Same withViewer() as js/event-card.js (not loaded on this page).
+            function withViewer(url) {
+                const userId = localStorage.getItem("userId");
+                return userId ? `${url}&userId=${encodeURIComponent(userId)}` : url;
+            }
+
+            // schedule = same language + level + place + start time in one city.
+            // open: open slots; taken: hosted sessions of the same schedule (greyed out).
+            function buildSchedules(byLevel) {
+                const map = new Map();
+                const now = Date.now();
+                byLevel.forEach(({ levelId, sessions }) => {
+                    sessions.forEach(s => {
+                        if (s.canceledAt || new Date(s.startTime).getTime() <= now) return;
+                        const key = `${levelId}#${H.scheduleKey(s, options)}`;
+                        if (!map.has(key)) {
+                            const ll = H.langLevel(s.languages, options);
+                            map.set(key, {
+                                key, levelId, langCode: ll.code, lang: ll.lang, level: ll.level,
+                                place: H.placeText(s, options), location: s.location,
+                                time: H.timeText(new Date(s.startTime)),
+                                weekdays: new Set(), open: [], taken: []
+                            });
+                        }
+                        const sch = map.get(key);
+                        sch.weekdays.add(new Date(s.startTime).getDay());
+                        (H.isOpenSlot(s) ? sch.open : sch.taken).push(s);
+                    });
+                });
+                return [...map.values()]
+                    .filter(sch => sch.open.length)
+                    .map(sch => {
+                        const byTime = (a, b) => new Date(a.startTime) - new Date(b.startTime);
+                        sch.open.sort(byTime);
+                        sch.taken.sort(byTime);
+                        return sch;
+                    })
+                    .sort((a, b) => new Date(a.open[0].startTime) - new Date(b.open[0].startTime));
+            }
+
+            async function load() {
+                const list = document.getElementById("slotList");
+                list.innerHTML = `<p class="hs-status">Loading open slots…</p>`;
+                try {
+                    const [cities, onlineId, opts] = await Promise.all([Cities.load(), Cities.loadOnlineLevelId(), loadSessionOptions()]);
+                    options = opts;
+                    levels = [{ levelId: onlineId, name: "Online" }, ...cities.map(c => ({ levelId: c.levelId, name: c.name }))];
+
+                    const from = new Date();
+                    const to = new Date();
+                    to.setDate(to.getDate() + DAYS_AHEAD);
+                    const byLevel = await Promise.all(levels.map(async l => ({
+                        levelId: l.levelId,
+                        sessions: await fetchLevel(l.levelId, fmtISO(from), fmtISO(to)).catch(err => {
+                            console.error(err);
+                            return []; // one city failing shouldn't hide the others
+                        })
+                    })));
+                    schedules = buildSchedules(byLevel);
+
+                    // Default to ?city= (from home), else the city picked on home.
+                    const wanted = new URLSearchParams(location.search).get("city") || localStorage.getItem("lastSelectedLocation");
+                    city = levels.some(l => l.levelId === wanted) && schedules.some(s => s.levelId === wanted) ? wanted : "all";
+                    render();
+                } catch (err) {
+                    console.error(err);
+                    list.innerHTML = `<div class="hs-status hs-status--error">Couldn't load the open slots.<br>
+                        <button type="button" class="hs-retry" id="retryBtn">Try again</button></div>`;
+                    document.getElementById("retryBtn").onclick = load;
+                }
+            }
+
+            /* ---------- render ---------- */
+
+            // Colourful chips: icon + colour per city / language (HostSlots.FILTER_STYLES).
+            function chipHtml(value, label, selected, kind) {
+                return H.filterChipHtml(kind, value, label, selected);
+            }
+
+            function everyText(weekdays) {
+                const days = WEEKDAY_ORDER.filter(d => weekdays.has(d));
+                const name = d => { const x = new Date(2024, 0, 7 + d); return x.toLocaleDateString("en-US", { weekday: "short" }); };
+                const idx = days.map(d => WEEKDAY_ORDER.indexOf(d));
+                const consecutive = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
+                if (days.length === 7) return "Every day";
+                if (days.length >= 3 && consecutive) return `Every ${name(days[0])}–${name(days[days.length - 1])}`;
+                if (days.length <= 1) return `Every ${days.map(name).join("")}`;
+                return `Every ${days.slice(0, -1).map(name).join(", ")} & ${name(days[days.length - 1])}`;
+            }
+
+            function firstName(s) {
+                const h = (s.hosts || [])[0];
+                const name = h?.profile?.displayName || h?.displayName || "";
+                return name.split(/\s+/)[0] || "Taken";
+            }
+
+            function scheduleHtml(sch) {
+                const tiles = [...sch.open.map(s => ({ s, open: true })), ...sch.taken.map(s => ({ s, open: false }))]
+                    .sort((a, b) => new Date(a.s.startTime) - new Date(b.s.startTime))
+                    .map(({ s, open }) => open
+                        ? H.dateTileHtml(new Date(s.startTime), { tag: "a", href: H.claimUrl(s._id), label: H.tileLabel(s, options), foot: H.COPY.host })
+                        : H.dateTileHtml(new Date(s.startTime), {
+                            cls: "hs-tile--taken",
+                            foot: firstName(s),
+                            label: `${H.dayParts(new Date(s.startTime)).long}, hosted by ${firstName(s)}`
+                        }))
+                    .join("");
+                const where = sch.place.startsWith("Online") ? sch.place.replace(/^Online, /, "") : sch.place;
+                return `
+                    <article class="hs-sched">
+                        <div class="hs-sched-head">
+                            <h3 class="hs-sched-title">${H.flagHtml(sch.langCode)}<span>${esc(sch.lang)}${sch.level ? ` <span class="hs-muted">· ${esc(sch.level)}</span>` : ""}</span></h3>
+                            <span class="hs-sched-open">${sch.open.length} open</span>
+                        </div>
+                        <p class="hs-sched-when">${esc(everyText(sch.weekdays))} · ${esc(sch.time)}</p>
+                        ${where ? `<p class="hs-sched-where">${esc(where)}</p>` : ""}
+                        <div class="hs-grid">${tiles}</div>
+                    </article>`;
+            }
+
+            function render() {
+                const inCity = schedules.filter(s => city === "all" || s.levelId === city);
+                const langs = [...new Map(inCity.map(s => [s.langCode, s.lang.split(" & ")[0]])).entries()];
+                if (lang !== "all" && !langs.some(([code]) => code === lang)) lang = "all";
+
+                // Only cities that have open slots get a chip.
+                const cityLevels = levels.filter(l => schedules.some(s => s.levelId === l.levelId));
+                document.getElementById("cityChips").innerHTML =
+                    chipHtml("all", "All cities", city === "all", "city") +
+                    cityLevels.map(l => chipHtml(l.levelId, l.name, city === l.levelId, "city")).join("");
+                document.getElementById("langChips").innerHTML =
+                    chipHtml("all", "All languages", lang === "all", "lang") +
+                    langs.map(([code, label]) => chipHtml(code, label, lang === code, "lang")).join("");
+
+                // Keep the selected chip in view in its sideways-scrolling row.
+                document.querySelectorAll(".hs-chiprow [aria-pressed='true']").forEach(chip => {
+                    const row = chip.parentElement;
+                    const c = chip.getBoundingClientRect(), r = row.getBoundingClientRect();
+                    if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - 16;
+                });
+
+                const shown = inCity.filter(s => lang === "all" || s.langCode === lang);
+                const total = shown.reduce((n, s) => n + s.open.length, 0);
+                const list = document.getElementById("slotList");
+
+                if (!total) {
+                    list.innerHTML = `<p class="hs-empty">No open slots right now. Check back soon, or
+                        <button type="button" class="hs-inline-link" id="emptyHostLink" aria-haspopup="dialog">host your own event</button>.</p>`;
+                    document.getElementById("emptyHostLink").onclick = e => H.openHostSheet(e.currentTarget);
+                    return;
+                }
+
+                const sections = levels.map(l => {
+                    const items = shown.filter(s => s.levelId === l.levelId);
+                    if (!items.length) return "";
+                    const n = items.reduce((sum, s) => sum + s.open.length, 0);
+                    return `
+                        <section class="hs-city" aria-labelledby="city-${esc(l.levelId)}">
+                            <div class="hs-city-head">
+                                <h2 class="hs-city-title" id="city-${esc(l.levelId)}">${esc(l.name)}</h2>
+                                <span class="hs-city-count">${n} open</span>
+                            </div>
+                            ${items.map(scheduleHtml).join("")}
+                        </section>`;
+                }).join("");
+
+                list.innerHTML = `<p class="hs-total">${total} open in the next 2 weeks</p>${sections}`;
+            }
+
+            document.getElementById("cityChips").addEventListener("click", e => {
+                const chip = e.target.closest("[data-city]");
+                if (!chip) return;
+                city = chip.dataset.city;
+                render();
+            });
+            document.getElementById("langChips").addEventListener("click", e => {
+                const chip = e.target.closest("[data-lang]");
+                if (!chip) return;
+                lang = chip.dataset.lang;
+                render();
+            });
+
+            // Back here after claiming a slot (bfcache): reload so it's gone.
+            window.addEventListener("pageshow", e => { if (e.persisted) load(); });
+
+            load();
+        })();
+    </script>
+</body>
+
+</html>

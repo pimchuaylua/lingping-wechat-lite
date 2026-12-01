@@ -169,7 +169,7 @@ function formatBlockedUntil(iso) {
 
 function openSessionDetail(session) {
     localStorage.setItem("selectedSession", JSON.stringify(session));
-    window.location.href = "event-detail.html";
+    window.location.href = `event-detail.html?sessionId=${encodeURIComponent(session.id)}`;
 }
 
 const ACTION_ICONS = {

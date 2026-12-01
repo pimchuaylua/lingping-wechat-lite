@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Host this session</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="assets/logos/favicon.png">
+    <script src="config.js"></script>
+    <script>
+        // Logged out → Login, then back to this slot.
+        if (!localStorage.getItem("userId")) {
+            location.replace(`login.html?returnUrl=${encodeURIComponent(location.href)}`);
+        }
+    </script>
+    <script src="js/translate.js?v=20260911"></script>
+    <script src="js/translations.js?v=202611261"></script>
+    <script src="js/utils.js?v=20260113"></script>
+    <script src="js/render-langague-level.js?v=202611111"></script>
+    <script src="js/booking.js?v=202612021"></script>
+    <script src="js/event-card.js?v=202612012"></script>
+    <script src="js/cohost-picker.js?v=202611093"></script>
+    <script src="js/host-content.js?v=202612011"></script>
+    <script src="js/host-slots.js?v=202612022"></script>
+    <link rel="stylesheet" href="assets/mainpage_style.css?v=202611111">
+    <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
+    <link rel="stylesheet" href="assets/materials.css?v=202611101">
+    <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
+    <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
+    <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
+    <link rel="stylesheet" href="assets/host.css?v=202611262">
+    <link rel="stylesheet" href="assets/specials.css?v=202611270">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612019">
+</head>
+
+<body class="hs-page">
+    <main class="hs-wrap">
+        <div class="hs-band" id="headerBand">
+            <div class="lp-backbar">
+                <div class="lp-backbar-left">
+                    <button type="button" class="lp-back" id="backBtn" aria-label="Back"></button>
+                    <h1 class="lp-backbar-title" id="barTitle">Host this session</h1>
+                </div>
+            </div>
+        </div>
+        <div id="claimRoot" aria-live="polite">
+            <p class="hs-status">Loading…</p>
+        </div>
+    </main>
+    <div class="hs-toast" id="toast" role="status" hidden></div>
+
+    <script>
+        const { BASE_URL, API_KEY } = window.CONFIG;
+
+        (function () {
+            const H = HostSlots;
+            const esc = H.esc;
+            const userId = localStorage.getItem("userId");
+            const sessionId = new URLSearchParams(location.search).get("sessionId");
+            const root = document.getElementById("claimRoot");
+            const DRAFT_KEY = "lp_hostClaimDraft";
+            const TOPIC_MIN = 3, TOPIC_MAX = 80, DESC_MAX = 300; // saved as fullDescription (max 500 on the server)
+            let options = null;
+            let session = null; // raw GET /reading-sessions/:id
+            const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+            const PHOTO_TYPES = ["image/jpeg", "image/png"];
+            // Cover photo: uploaded as soon as it's picked, saved as photoUrl on claim.
+            let photo = { url: "", uploading: null, failed: false };
+
+            if (!userId) return; // being sent to Login
+
+            const backBtn = document.getElementById("backBtn");
+            backBtn.innerHTML = H.icon("back", 22, 2);
+            backBtn.onclick = () => {
+                if (document.referrer && new URL(document.referrer).origin === location.origin) history.back();
+                else location.href = H.LINKS.slots;
+            };
+
+            /* ---------- API ---------- */
+
+            const headers = { "Content-Type": "application/json", "X-API-KEY": API_KEY };
+
+            async function getSession() {
+                const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(sessionId)}?locale=en_US`, { headers });
+                if (res.status === 404) return null;
+                const json = await res.json();
+                if (!res.ok || !json.status || !json.data) throw new Error(`GET /reading-sessions/${sessionId} failed: ${res.status}`);
+                return json.data;
+            }
+
+            function hostIdsOf(s) {
+                return (s?.hosts || []).map(h => (typeof h === "string" ? h : h?._id)).filter(Boolean);
+            }
+
+            const levelIdOf = s => s.levelId || s.level?._id || s.level;
+
+            /* ---------- draft: kept while they move between dates ---------- */
+
+            function readDraft() {
+                try { return JSON.parse(sessionStorage.getItem(DRAFT_KEY)) || {}; } catch (e) { return {}; }
+            }
+            function saveDraft() {
+                const topic = document.getElementById("topic");
+                const desc = document.getElementById("desc");
+                if (!topic) return;
+                try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ topic: topic.value, desc: desc.value, photoUrl: photo.url })); } catch (e) { }
+            }
+
+            /* ---------- shared bits ---------- */
+
+            function whenText(s) {
+                const start = new Date(s.startTime);
+                const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
+                return `${H.timeText(start)} – ${H.timeText(end)} (${Utils.getTimeZoneName()})`;
+            }
+
+            function summaryHtml(s) {
+                const d = new Date(s.startTime);
+                const p = H.dayParts(d);
+                const ll = H.langLevel(s.languages, options);
+                const place = H.placeText(s, options);
+                return `
+                    <div class="hc-summary">
+                        <span class="hs-tile" aria-hidden="true">
+                            <span class="hs-tile-wd">${esc(p.weekday)}</span>
+                            <span class="hs-tile-day">${esc(p.day)}</span>
+                            <span class="hc-tile-month">${esc(p.month)}</span>
+                        </span>
+                        <div>
+                            <p class="hc-summary-title">${esc(ll.lang)}${ll.level ? ` <span class="hs-muted">· ${esc(ll.level)}</span>` : ""}</p>
+                            <p class="hc-summary-sub">${esc(p.long)} · ${esc(whenText(s))}${place ? ` · ${esc(place)}` : ""}</p>
+                        </div>
+                    </div>`;
+            }
+
+            function statusHtml(text, linkToSlots = true) {
+                return `<div class="hc-taken"><p class="hc-taken-text">${esc(text)}</p>
+                    ${linkToSlots ? `<a class="btn-primary" href="${H.LINKS.slots}">See all weekly slots</a>` : ""}</div>`;
+            }
+
+            /* ---------- 5a: the form ---------- */
+
+            function renderForm(s) {
+                const draft = readDraft();
+                root.innerHTML = `
+                    <form class="hc-form" id="claimForm" novalidate>
+                        ${summaryHtml(s)}
+
+                        <div class="hc-field">
+                            <label class="hc-label" for="topic">What do you want to talk about?</label>
+                            <input class="hc-input" id="topic" name="topic" type="text" maxlength="${TOPIC_MAX}" required
+                                autocomplete="off" aria-describedby="topicError" value="${esc(draft.topic || "")}">
+                            <p class="hc-error" id="topicError" hidden></p>
+                        </div>
+
+                        <div class="hc-field">
+                            <label class="hc-label" for="desc">A line or two for members <span class="hc-label-opt">(optional)</span></label>
+                            <textarea class="hc-textarea" id="desc" name="desc" maxlength="${DESC_MAX}" aria-describedby="descCount">${esc(draft.desc || "")}</textarea>
+                            <div class="hc-count" id="descCount"></div>
+                        </div>
+
+                        <div class="hc-field">
+                            <span class="hc-label" id="photoLabel">Cover photo <span class="hc-label-opt">(optional)</span></span>
+                            <div id="photoBox"></div>
+                            <input type="file" id="photoInput" accept="image/jpeg,image/png" class="hc-file" aria-labelledby="photoLabel" tabindex="-1">
+                            <p class="hc-error" id="photoError" role="alert" hidden></p>
+                        </div>
+
+                        <div class="hc-cohost" id="cohostMount"></div>
+
+                        <div class="hc-spacer"></div>
+
+                        <label class="hc-check">
+                            <input type="checkbox" id="agree" aria-describedby="agreeError">
+                            <span>I'll be there 5 min early. If plans change, I'll let Lingping know at least 24 hours before.</span>
+                        </label>
+                        <p class="hc-error" id="agreeError" hidden></p>
+
+                        <button type="submit" class="btn-primary hc-submit" id="submitBtn">Host this session</button>
+                        <p class="hc-note">It goes live straight away. First come, first served.</p>
+                        <p class="hc-error hc-save-error" id="saveError" role="alert" hidden></p>
+                    </form>`;
+
+                const topic = document.getElementById("topic");
+                const desc = document.getElementById("desc");
+                const count = () => { document.getElementById("descCount").textContent = `${desc.value.length} / ${DESC_MAX}`; };
+                count();
+                topic.addEventListener("input", () => { saveDraft(); if (topic.value.trim().length >= TOPIC_MIN) setError("topic", ""); });
+                desc.addEventListener("input", () => { saveDraft(); count(); });
+                photo = { url: draft.photoUrl || "", uploading: null, failed: false };
+                renderPhotoBox();
+                document.getElementById("photoInput").addEventListener("change", onPhotoPicked);
+                document.getElementById("photoBox").addEventListener("click", e => {
+                    if (e.target.closest("[data-photo-pick]")) document.getElementById("photoInput").click();
+                    if (e.target.closest("[data-photo-remove]")) {
+                        photo = { url: "", uploading: null, failed: false };
+                        setError("photo", "");
+                        renderPhotoBox();
+                        saveDraft();
+                    }
+                });
+                document.getElementById("agree").addEventListener("change", e => { if (e.target.checked) setError("agree", ""); });
+                document.getElementById("claimForm").addEventListener("submit", onSubmit);
+
+                CohostPicker.mount(document.getElementById("cohostMount"), {
+                    hostId: userId,
+                    hostName: localStorage.getItem("username") || "You",
+                    hostPic: "",
+                    max: 3
+                });
+                loadMyProfile();
+                topic.focus();
+            }
+
+            async function loadMyProfile() {
+                try {
+                    const res = await fetch(`${BASE_URL}/users/${encodeURIComponent(userId)}/profile`, { headers });
+                    const json = await res.json();
+                    CohostPicker.setHost({ name: json?.data?.displayName, pic: json?.data?.profilePic });
+                } catch (err) { /* keeps the username */ }
+            }
+
+            function setError(field, message) {
+                const el = document.getElementById(`${field}Error`);
+                const input = document.getElementById(field);
+                if (!el) return;
+                el.textContent = message;
+                el.hidden = !message;
+                if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+            }
+
+            function setBusy(busy) {
+                const btn = document.getElementById("submitBtn");
+                if (!btn) return;
+                btn.disabled = busy;
+                btn.setAttribute("aria-busy", String(busy));
+                btn.innerHTML = busy ? `<span class="hc-spinner" aria-hidden="true"></span><span>Saving…</span>` : "Host this session";
+            }
+
+            function showSaveError(message) {
+                const el = document.getElementById("saveError");
+                if (!el) return;
+                el.textContent = message || "Couldn't save. Please try again.";
+                el.hidden = false;
+            }
+
+            /* ---------- 5b: validate and claim ---------- */
+
+            /* ---------- cover photo ---------- */
+
+            function renderPhotoBox(previewSrc) {
+                const box = document.getElementById("photoBox");
+                const src = previewSrc || photo.url;
+                if (!src) {
+                    box.innerHTML = `
+                        <button type="button" class="hc-photo-add" data-photo-pick aria-describedby="photoHint">
+                            <span aria-hidden="true">${H.icon("image", 24, 1.8)}</span>
+                            <span class="hc-photo-add-title">Add a cover photo</span>
+                            <span class="hc-photo-hint" id="photoHint">JPG or PNG, up to 5 MB. No photo? We'll use the usual one.</span>
+                        </button>`;
+                    return;
+                }
+                box.innerHTML = `
+                    <div class="hc-photo-preview">
+                        <img src="${esc(src)}" alt="Your cover photo">
+                        ${photo.uploading ? `<span class="hc-photo-status"><span class="hc-spinner" aria-hidden="true"></span>Uploading…</span>` : ""}
+                    </div>
+                    <div class="hc-photo-actions">
+                        <button type="button" class="hc-photo-btn" data-photo-pick>Change photo</button>
+                        <button type="button" class="hc-photo-btn" data-photo-remove>Remove</button>
+                    </div>`;
+            }
+
+            function onPhotoPicked(e) {
+                const file = e.target.files[0];
+                e.target.value = ""; // picking the same file again still fires change
+                if (!file) return;
+                if (!PHOTO_TYPES.includes(file.type)) return setError("photo", "Please pick a JPG or PNG photo.");
+                if (file.size > PHOTO_MAX_BYTES) return setError("photo", "That photo is over 5 MB. Please pick a smaller one.");
+                setError("photo", "");
+
+                const previewUrl = URL.createObjectURL(file);
+                const task = uploadPhoto(file);
+                photo = { url: "", uploading: task, failed: false };
+                renderPhotoBox(previewUrl);
+                task.then(url => {
+                    if (photo.uploading !== task) return; // replaced or removed meanwhile
+                    photo = { url, uploading: null, failed: false };
+                    renderPhotoBox();
+                    saveDraft();
+                }).catch(err => {
+                    if (photo.uploading !== task) return;
+                    console.error("Cover photo upload failed", err);
+                    photo = { url: "", uploading: null, failed: true };
+                    renderPhotoBox();
+                    setError("photo", "Couldn't upload the photo. Try again, or tap Host this session to use the usual photo.");
+                }).finally(() => URL.revokeObjectURL(previewUrl));
+            }
+
+            // Same upload as add-event.html: POST /reading-sessions/photo → { photoUrl }.
+            async function uploadPhoto(file) {
+                const form = new FormData();
+                form.append("photo", await Utils.compressImage(file));
+                const res = await fetch(`${BASE_URL}/reading-sessions/photo`, {
+                    method: "POST",
+                    headers: { "X-API-KEY": API_KEY },
+                    body: form
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json.status || !json.data?.photoUrl) throw new Error(json.message || `Upload failed: ${res.status}`);
+                return json.data.photoUrl;
+            }
+
+            async function onSubmit(e) {
+                e.preventDefault();
+                document.getElementById("saveError").hidden = true;
+                const topic = document.getElementById("topic").value.trim();
+                const desc = document.getElementById("desc").value.trim();
+                const agreed = document.getElementById("agree").checked;
+
+                const topicMsg = !topic ? "Please add a topic."
+                    : topic.length < TOPIC_MIN ? `Please use at least ${TOPIC_MIN} characters.` : "";
+                setError("topic", topicMsg);
+                setError("agree", agreed ? "" : "Please tick the box to confirm.");
+                const firstBad = topicMsg ? document.getElementById("topic") : !agreed ? document.getElementById("agree") : null;
+                if (firstBad) {
+                    firstBad.scrollIntoView({ behavior: "smooth", block: "center" });
+                    firstBad.focus({ preventScroll: true });
+                    return;
+                }
+
+                setBusy(true);
+                // Still uploading the cover photo: wait for it (an error shows under the photo).
+                if (photo.uploading) {
+                    try { await photo.uploading; } catch (err) { /* handled in onPhotoPicked */ }
+                    await Promise.resolve();
+                }
+                // A failed upload stops this one submit so they see why; pressing
+                // Host again goes ahead with the usual photo.
+                if (photo.failed) {
+                    photo.failed = false;
+                    setBusy(false);
+                    const box = document.getElementById("photoBox");
+                    box.scrollIntoView({ behavior: "smooth", block: "center" });
+                    box.querySelector("button")?.focus({ preventScroll: true });
+                    return;
+                }
+                try {
+                    // Re-check: someone may have claimed it since the page loaded.
+                    const fresh = await getSession();
+                    if (!fresh || !H.isOpenSlot(fresh)) {
+                        if (hostIdsOf(fresh).includes(userId)) return showConfirmation(fresh);
+                        return showTaken(fresh || session);
+                    }
+
+                    // The title members see comes from translations.<locale>.title, and
+                    // PATCH rejects unknown top-level fields, so title goes in translations.
+                    const text = { title: topic };
+                    if (desc) text.fullDescription = desc;
+                    const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(sessionId)}?userId=${encodeURIComponent(userId)}`, {
+                        method: "PATCH",
+                        headers,
+                        body: JSON.stringify({
+                            hostIds: [userId, ...CohostPicker.getIds()],
+                            ...(photo.url ? { photoUrl: photo.url } : {}),
+                            translations: { en_US: text, zh_CN: text }
+                        })
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    const code = json?.code || json?.result?.code || json?.result?.error;
+
+                    if (res.status === 409 || code === "HOST_TAKEN") return showTaken(fresh);
+                    if (!res.ok || json.status === false) {
+                        console.error("Claim failed", res.status, json);
+                        setBusy(false);
+                        if (!CohostPicker.handleSaveError(json)) showSaveError();
+                        return;
+                    }
+
+                    // Until the backend guard lands, two claims at once = last write wins.
+                    // Check we're really the host before saying so.
+                    const after = await getSession().catch(() => null);
+                    if (after && !hostIdsOf(after).includes(userId)) return showTaken(fresh);
+
+                    try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) { }
+                    showConfirmation(after || { ...fresh, title: topic, fullDescription: desc || fresh.fullDescription, photoUrl: photo.url || fresh.photoUrl, hosts: [{ _id: userId, displayName: localStorage.getItem("username") || "You" }] });
+                } catch (err) {
+                    console.error(err);
+                    setBusy(false);
+                    showSaveError();
+                }
+            }
+
+            /* ---------- 5c: someone just took it ---------- */
+
+            async function showTaken(s) {
+                saveDraft();
+                document.getElementById("barTitle").textContent = "Host this session";
+                root.innerHTML = `
+                    <div class="hc-taken">
+                        <p class="hc-taken-text">Someone just took this slot. Here are other open dates for this session:</p>
+                        <div id="otherDates"><p class="hs-status">Looking for other dates…</p></div>
+                        <a class="btn-primary" href="${H.LINKS.slots}">See all weekly slots</a>
+                    </div>`;
+                const box = document.getElementById("otherDates");
+                if (!s) { box.innerHTML = ""; return; }
+                try {
+                    const from = new Date(), to = new Date();
+                    to.setDate(to.getDate() + 13);
+                    const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                    const params = new URLSearchParams({ fromDate: fmt(from), toDate: fmt(to), level: levelIdOf(s) });
+                    const res = await fetch(`${BASE_URL}/reading-sessions?${params}`, { headers });
+                    const json = res.ok ? await res.json() : { data: [] };
+                    const key = H.scheduleKey(s, options);
+                    const others = (json.data || [])
+                        .filter(x => x._id !== s._id && H.isOpenSlot(x) && H.scheduleKey(x, options) === key)
+                        .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
+                        .slice(0, 3);
+                    box.innerHTML = others.length
+                        ? `<div class="hs-grid">${others.map(x => H.dateTileHtml(new Date(x.startTime), {
+                            tag: "a", href: H.claimUrl(x._id), label: H.tileLabel(x, options), foot: H.COPY.host
+                        })).join("")}</div>`
+                        : `<p class="hs-status">No other open dates for this session right now.</p>`;
+                } catch (err) {
+                    console.error(err);
+                    box.innerHTML = "";
+                }
+            }
+
+            /* ---------- 6b: You're hosting! ---------- */
+
+            // The fields buildEventCard (js/event-card.js) reads, as index.html maps them.
+            function toCard(s) {
+                const start = new Date(s.startTime);
+                return {
+                    id: s._id,
+                    startTimeISO: s.startTime,
+                    date: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`,
+                    shortTime: Utils.formatTime(start),
+                    title: s.title,
+                    description: s.shortDescription,
+                    fullDescription: s.fullDescription,
+                    hosts: s.hosts || [],
+                    isFull: s.isFull,
+                    photoUrl: s.photoUrl,
+                    languages: s.languages,
+                    categories: s.categories,
+                    location: s.location,
+                    locationUrl: s.locationUrl,
+                    canceledAt: s.canceledAt,
+                    myStatus: "hosting",
+                    options,
+                    online: s.online,
+                    cost: s.cost,
+                    materials: s.materials || [],
+                    isOpenToAll: s.isOpenToAll === true,
+                    isSpecial: s.isSpecial === true,
+                    specialLabel: s.specialLabel || null
+                };
+            }
+
+            function showConfirmation(s) {
+                const card = toCard(s);
+                window.sessions = [card]; // handleCardAction() looks cards up here
+                const shareUrl = new URL(`event-detail.html?sessionId=${encodeURIComponent(s._id)}`, location.href).href;
+                const I = H.icon;
+
+                document.getElementById("headerBand").hidden = true;
+                document.title = "You're hosting!";
+                root.innerHTML = `
+                    <div class="hd-wrap">
+                        <a class="hd-home" href="index.html">${I("back", 22, 2)}<span>Home</span></a>
+                        <div class="hd-check" aria-hidden="true">${I("check", 28, 2.6)}</div>
+                        <h1 class="hd-title" tabindex="-1" id="hdTitle">You're hosting!</h1>
+                        <p class="hd-sub">Your session is live. Members can join now.</p>
+
+                        <div class="hd-preview"><div class="card" id="previewCard" style="cursor:pointer">
+                            ${buildEventCard(card, { isOnline: !!s.online || s.type === "online", viewer: null })}
+                        </div></div>
+
+                        <section class="hd-box" aria-labelledby="inviteTitle">
+                            <h2 class="hd-box-title" id="inviteTitle">Invite people you like</h2>
+                            <p class="hd-box-text">Hosting is more fun with friends in the room. Share your session.</p>
+                            <div class="hd-share">
+                                <button type="button" id="copyBtn">${I("copy", 20)}<span>Copy link</span></button>
+                                <button type="button" id="moreBtn">${I("share", 20)}<span>More</span></button>
+                            </div>
+                        </section>
+
+                        <ul class="hd-links">
+                            <li><button type="button" class="hs-linkrow" id="calendarBtn">${I("calendar", 20)}<span>Add to calendar</span></button></li>
+                            <li><a class="hs-linkrow" href="${H.LINKS.tips}">${I("book", 20)}<span>Tips for a great session</span></a></li>
+                            <li><a class="hs-linkrow" href="${H.LINKS.slots}">${I("plus", 20)}<span>Host another date</span></a></li>
+                            <li><a class="hs-linkrow hs-linkrow--red" href="${H.LINKS.contact}">${I("undo", 20)}<span>Plans changed? Contact us<small>We'll free up the slot for you</small></span></a></li>
+                        </ul>
+                    </div>`;
+                document.getElementById("hdTitle").focus();
+
+                document.getElementById("previewCard").onclick = e => {
+                    if (e.target.closest(".book-btn, a")) return;
+                    location.href = shareUrl;
+                };
+                document.getElementById("copyBtn").onclick = async () => {
+                    await copyText(shareUrl);
+                    toast("Link copied");
+                };
+                document.getElementById("moreBtn").onclick = () => shareInvite(H.buildInviteMessage(s, options));
+                document.getElementById("calendarBtn").onclick = () => {
+                    const start = new Date(s.startTime);
+                    const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
+                    window.open(buildGoogleCalendarLink(s, start, end, options), "_blank", "noopener");
+                };
+            }
+
+            // More: share the ready-written invite. The URL is inside the text, not a
+            // separate `url` field: LINE / WhatsApp drop the text when a url is passed.
+            async function shareInvite(message) {
+                if (typeof navigator.share === "function") {
+                    try {
+                        await navigator.share({ text: message });
+                        return;
+                    } catch (err) {
+                        if (err && err.name === "AbortError") return; // closed the share sheet
+                        console.error("Share failed, copying instead", err);
+                    }
+                }
+                await copyText(message);
+                toast("Invite message copied");
+            }
+
+            async function copyText(text) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                } catch (err) {
+                    // Older browsers / no clipboard permission.
+                    const tmp = document.createElement("textarea");
+                    tmp.value = text;
+                    tmp.setAttribute("readonly", "");
+                    tmp.style.position = "fixed";
+                    tmp.style.opacity = "0";
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    document.execCommand("copy");
+                    tmp.remove();
+                }
+            }
+
+            let toastTimer = null;
+            function toast(text) {
+                const el = document.getElementById("toast");
+                el.textContent = text;
+                el.hidden = false;
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+            }
+
+            /* ---------- start ---------- */
+
+            async function init() {
+                if (!sessionId) {
+                    root.innerHTML = statusHtml("We couldn't find this slot.");
+                    return;
+                }
+                try {
+                    [session, options] = await Promise.all([getSession(), loadSessionOptions()]);
+                } catch (err) {
+                    console.error(err);
+                    root.innerHTML = `<div class="hs-status hs-status--error">Couldn't load this slot.<br>
+                        <button type="button" class="hs-retry" id="retryBtn">Try again</button></div>`;
+                    document.getElementById("retryBtn").onclick = init;
+                    return;
+                }
+                if (!session) {
+                    root.innerHTML = statusHtml("We couldn't find this slot.");
+                } else if (hostIdsOf(session).includes(userId)) {
+                    showConfirmation(session);
+                } else if (!H.isOpenSlot(session)) {
+                    if (session.canceledAt || new Date(session.startTime) <= new Date()) {
+                        root.innerHTML = statusHtml("This session isn't open for hosting any more.");
+                    } else {
+                        showTaken(session);
+                    }
+                } else {
+                    renderForm(session);
+                }
+            }
+
+            init();
+        })();
+    </script>
+</body>
+
+</html>
