@@ -1002,3 +1002,8 @@ body.hs-page {
 /* Open slot that already has a topic: the normal card with only the host spot open */
 .hs-open-pillrow { margin-top: -2px; }
 .card--open-slot .event-footer { flex-wrap: wrap; gap: 8px; }
+
+/* Slots page: a weekly event with no language shows its own name instead */
+@media (min-width: 1024px) {
+    .hd-lang-title--event { font-size: 26px; }
+}

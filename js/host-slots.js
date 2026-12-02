@@ -245,7 +245,9 @@
         const z = zonedParts(startOf(s), zoneFor(s));
         const hhmm = `${String(z.hour).padStart(2, "0")}:${String(z.minute).padStart(2, "0")}`;
         const where = s.online || s.type === "online" ? placeText(s, options) : "in-person";
-        return [ll.code, ll.level, where, hhmm].join("|");
+        // No language (a dinner, a walk…): the event itself is the weekly session.
+        const what = ll.code || `event:${stripTitleSuffix(s.title).toLowerCase()}`;
+        return [what, ll.level, where, hhmm].join("|");
     }
 
     /* ---------------- Flags (inline SVG, 22×15) ---------------- */

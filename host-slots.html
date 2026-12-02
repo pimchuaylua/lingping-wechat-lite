@@ -13,12 +13,12 @@
     <script src="js/render-langague-level.js?v=202611111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612047"></script>
+    <script src="js/host-slots.js?v=202612048"></script>
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612047">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612048">
 </head>
 
 <body class="hs-page hs-page--slots">
@@ -133,7 +133,10 @@
                         if (!map.has(key)) {
                             const ll = H.langLevel(s.languages, options);
                             map.set(key, {
-                                key, levelId, langCode: ll.code, lang: ll.lang, level: ll.level,
+                                key, levelId, langCode: ll.code, level: ll.level,
+                                // No language → show the event's name instead, grouped on its own.
+                                lang: ll.code ? ll.lang : H.stripTitleSuffix(s.title),
+                                groupKey: ll.code || `event-${H.stripTitleSuffix(s.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "other"}`,
                                 place: H.placeText(s, options), location: s.location,
                                 tz: H.zoneFor(s), // device time online, the city's time in person
                                 time: H.timeText(new Date(s.startTime), H.zoneFor(s)),
@@ -281,7 +284,7 @@
             // City first; then the language / level / platform choices come from that city.
             function facets() {
                 const inCity = schedules.filter(s => city === "all" || s.levelId === city);
-                const langs = [...new Map(inCity.map(s => [s.langCode, s.lang.split(" & ")[0]])).entries()];
+                const langs = [...new Map(inCity.filter(s => s.langCode).map(s => [s.langCode, s.lang.split(" & ")[0]])).entries()];
                 if (lang !== "all" && !langs.some(([code]) => code === lang)) {
                     langs.push([lang, H.langLevel([{ language: lang }], options).lang || lang]); // from a link, nothing open right now
                 }
@@ -476,8 +479,8 @@
                 // Languages, in order of their first open slot.
                 const groups = new Map();
                 shown.forEach(s => {
-                    if (!groups.has(s.langCode)) groups.set(s.langCode, { code: s.langCode, name: s.lang.split(" & ")[0], items: [] });
-                    groups.get(s.langCode).items.push(s);
+                    if (!groups.has(s.groupKey)) groups.set(s.groupKey, { key: s.groupKey, code: s.langCode, name: s.langCode ? s.lang.split(" & ")[0] : s.lang, items: [] });
+                    groups.get(s.groupKey).items.push(s);
                 });
                 const openCount = list => list.reduce((n, s) => n + s.open.length, 0);
 
@@ -540,10 +543,10 @@
                         </ul>
                     </div>
                     ${[...groups.values()].map(g => `
-                        <section class="hd-lang" id="hd-lang-${esc(g.code)}" aria-labelledby="hd-lang-title-${esc(g.code)}">
+                        <section class="hd-lang" id="hd-lang-${esc(g.key)}" aria-labelledby="hd-lang-title-${esc(g.key)}">
                             <div class="hd-lang-head">
-                                <span class="hd-lang-flag">${H.flagHtml(g.code)}</span>
-                                <h3 class="hd-lang-title" id="hd-lang-title-${esc(g.code)}">${esc(g.name)}</h3>
+                                ${g.code ? `<span class="hd-lang-flag">${H.flagHtml(g.code)}</span>` : ""}
+                                <h3 class="hd-lang-title${g.code ? "" : " hd-lang-title--event"}" id="hd-lang-title-${esc(g.key)}">${esc(g.name)}</h3>
                                 <span class="hd-need">${esc(H.trCount("hsNeedPillOne", "hsNeedPillMany", openCount(g.items)))}</span>
                                 <span class="hd-weekly">${esc(H.trCount("hsWeeklyOne", "hsWeeklyMany", g.items.length))}</span>
                             </div>
