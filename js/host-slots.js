@@ -480,6 +480,40 @@
         return tr("hsTileLabel", { what: [ll.lang, ll.level].filter(Boolean).join(" "), date: dayParts(d, tz).long, time: timeText(d, tz) });
     }
 
+    /* ---------------- Open slots that already have a topic ---------------- */
+
+    // false for placeholder titles ("Topic TBD", "Topic TBD (English Intermediate+🇬🇧)", …).
+    function hasRealTopic(s) {
+        const title = String(s?.title || "").trim();
+        return !!title && !/^topic\s*[:\-]?\s*(tbd|tba|to be (announced|decided|confirmed))\b/i.test(title);
+    }
+
+    // A real description, not the office's placeholder text.
+    function realDescription(s) {
+        const text = String(s?.fullDescription || s?.description || "").trim();
+        return text && !/^(na|n\/a|tbd|tba)$/i.test(text) && !/^details tbd\b/i.test(text) ? text : "";
+    }
+
+    // The normal event card (title, photo, description …) with only the host spot open:
+    // "With You?" on the left, "Host this" next to the usual Join button.
+    function decorateOpenSlotCard(card, s) {
+        const footer = card.querySelector(".event-footer");
+        if (!footer) return;
+        footer.insertAdjacentHTML("afterbegin", `
+            <span class="hs-open-who">
+                <span class="hs-open-plus" aria-hidden="true">${icon("plus", 14, 2.4)}</span>
+                <span>${esc(COPY.with)} <strong>${esc(COPY.you)}</strong></span>
+            </span>`);
+        const action = footer.querySelector(".session-action");
+        const actions = document.createElement("span");
+        actions.className = "hs-open-actions";
+        actions.innerHTML = `<a class="hs-host-btn" href="${claimUrl(s.id || s._id)}" aria-label="${esc(tileLabel(s, s.options))}">${esc(COPY.hostThis)}</a>`;
+        if (action) { action.before(actions); actions.appendChild(action); } else footer.appendChild(actions);
+        // "Open to host" on its own line under the title, so the title keeps its room.
+        const titleRow = card.querySelector(".event-title")?.closest(".event-row");
+        if (titleRow) titleRow.insertAdjacentHTML("afterend", `<div class="event-row hs-open-pillrow"><span class="hs-open-pill">${esc(COPY.openToHost)}</span></div>`);
+    }
+
     /* ---------------- Day list: "Topic: you choose" card (3c) ---------------- */
 
     // Same rows as buildEventCard (js/event-card.js), with the host row replaced.
@@ -735,7 +769,7 @@
     }
 
     window.HostSlots = {
-        openPillHtml, detailHostCardHtml,
+        openPillHtml, detailHostCardHtml, hasRealTopic, realDescription, decorateOpenSlotCard,
         pickHostSuggestion, loadHostSuggestion, bookedHostSectionHtml,
         buildInviteMessage, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
         COPY, REASONS, LINKS,

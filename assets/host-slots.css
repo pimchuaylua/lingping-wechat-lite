@@ -998,3 +998,7 @@ body.hs-page {
 .hs-sched-title .hs-level { margin-left: 0; }
 
 .hs-chiprow[hidden] { display: none; }
+
+/* Open slot that already has a topic: the normal card with only the host spot open */
+.hs-open-pillrow { margin-top: -2px; }
+.card--open-slot .event-footer { flex-wrap: wrap; gap: 8px; }
