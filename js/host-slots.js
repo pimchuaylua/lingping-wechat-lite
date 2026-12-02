@@ -519,6 +519,110 @@
         ].join("\n");
     }
 
+    /* ---------------- After booking: suggest a same-day slot to host (artboard 7) ---------------- */
+
+    const HOUR_MS = 60 * 60 * 1000;
+    const endOf = s => startOf(s).getTime() + (s.durationMins || 60) * 60000;
+    const localDay = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+    // One open slot to host on the booked session's day, or null.
+    // Same local date and level, not overlapping, not already booked/waitlisted/hosting,
+    // at least 2 hours away. Fluent/native language first, then "right after yours"
+    // (within 60 min of the booked one ending), then the soonest.
+    function pickHostSuggestion(booked, daySessions, profile, options) {
+        const bStart = startOf(booked).getTime(), bEnd = endOf(booked);
+        const day = localDay(startOf(booked));
+        const minStart = Date.now() + 2 * HOUR_MS;
+        const fluent = new Set((profile?.languages || []).filter(l => l.role === "fluent").map(l => l.code));
+        const bookedPlace = placeText(booked, options);
+
+        const scored = (daySessions || [])
+            .filter(s => isOpenSlot(s)
+                && s._id !== booked._id
+                && localDay(startOf(s)) === day
+                && (endOf(s) <= bStart || startOf(s).getTime() >= bEnd)
+                && (s.myStatus ?? "none") === "none"
+                && startOf(s).getTime() >= minStart)
+            .map(s => {
+                const st = startOf(s).getTime();
+                const rightAfter = st >= bEnd && st - bEnd <= HOUR_MS;
+                const fluentLang = (s.languages || []).some(l => fluent.has(l.language));
+                return { s, st, fluentLang, rightAfter, samePlaceAfter: rightAfter && placeText(s, options) === bookedPlace };
+            })
+            .sort((a, b) => (b.fluentLang - a.fluentLang) || (b.rightAfter - a.rightAfter) || (a.st - b.st));
+        return scored[0] || null;
+    }
+
+    async function getData(url) {
+        const res = await fetch(url, { headers: { "X-API-KEY": window.CONFIG.API_KEY } });
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`${url} failed: ${res.status}`);
+        return (await res.json()).data;
+    }
+
+    // Loads what the picker needs. Resolves to { s, samePlaceAfter, options } or null.
+    // Logged out → null. Any failure → null (the section just doesn't show).
+    async function loadHostSuggestion(sessionId) {
+        const userId = localStorage.getItem("userId");
+        if (!userId) return null;
+        const { BASE_URL } = window.CONFIG;
+        const withUser = url => `${url}${url.includes("?") ? "&" : "?"}userId=${encodeURIComponent(userId)}`;
+        try {
+            const optionsPromise = typeof eventOptions !== "undefined" && eventOptions
+                ? Promise.resolve(eventOptions)
+                : (typeof loadSessionOptions === "function" ? loadSessionOptions().catch(() => null) : Promise.resolve(null));
+            const [booked, profile, options] = await Promise.all([
+                getData(`${BASE_URL}/reading-sessions/${encodeURIComponent(sessionId)}?locale=en_US`),
+                getData(`${BASE_URL}/users/${encodeURIComponent(userId)}/profile`).catch(() => null),
+                optionsPromise
+            ]);
+            if (!booked) return null;
+            const levelId = booked.levelId || booked.level?._id;
+            if (!levelId) return null;
+            // The API's days are UTC; ask for one day either side, then keep the local date.
+            const d = startOf(booked);
+            const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+            const from = new Date(d); from.setDate(from.getDate() - 1);
+            const to = new Date(d); to.setDate(to.getDate() + 1);
+            const params = new URLSearchParams({ fromDate: iso(from), toDate: iso(to), level: levelId });
+            const day = await getData(withUser(`${BASE_URL}/reading-sessions?${params}`));
+            const pick = pickHostSuggestion(booked, day || [], profile, options);
+            return pick ? { s: pick.s, samePlaceAfter: pick.samePlaceAfter, options } : null;
+        } catch (err) {
+            console.error("Host suggestion failed", err);
+            return null;
+        }
+    }
+
+    function bookedHostSectionHtml({ s, samePlaceAfter, options }) {
+        const d = startOf(s);
+        const p = dayParts(d);
+        const ll = langLevel(s.languages, options);
+        const where = samePlaceAfter ? tr("bkRightAfter") : placeText(s, options);
+        return `
+            <hr class="sp-divider">
+            <div class="bk-host">
+                <div class="bk-host-head">
+                    <span class="bk-host-icon" aria-hidden="true">${icon("chat", 16, 2)}</span>
+                    <div>
+                        <h3 class="bk-host-title">${esc(tr("bkHostTitle"))}</h3>
+                        <p class="bk-host-sub">${esc(tr("bkHostSub"))}</p>
+                    </div>
+                </div>
+                <div class="bk-slot">
+                    <span class="bk-tile" aria-hidden="true">
+                        <span class="hs-tile-wd">${esc(p.weekday)}</span>
+                        <span class="hs-tile-day">${esc(p.day)}</span>
+                    </span>
+                    <span class="bk-slot-body">
+                        <span class="bk-slot-title">${esc(ll.lang)}${ll.level ? ` <span class="hs-muted">· ${esc(ll.level)}</span>` : ""}</span>
+                        <span class="bk-slot-sub">${esc([timeText(d), where].filter(Boolean).join(" · "))}</span>
+                    </span>
+                    <a class="hs-host-btn bk-host-btn" href="${claimUrl(s._id)}" aria-label="${esc(tileLabel(s, options))}">${esc(COPY.host)}</a>
+                </div>
+            </div>`;
+    }
+
     /* ---------------- Event page: "No host yet. You?" (1C) ---------------- */
 
     function openPillHtml() {
@@ -548,6 +652,7 @@
 
     window.HostSlots = {
         openPillHtml, detailHostCardHtml,
+        pickHostSuggestion, loadHostSuggestion, bookedHostSectionHtml,
         buildInviteMessage, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
         COPY, REASONS, LINKS,
         isOpenSlot, startOf, langLevel, placeText, platformLabel, scheduleKey, flagHtml, flagCircleHtml,

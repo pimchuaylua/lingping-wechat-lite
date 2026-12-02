@@ -120,6 +120,7 @@ const TRANSLATIONS = {
     youreBooked: { en: "You're booked!", zh: "预订成功！", th: "จองเรียบร้อยแล้ว!" },
     bookingConfirmedLabel: { en: "Booking confirmed", zh: "预订已确认", th: "ยืนยันการจองแล้ว" },
     dontMissSpecials: { en: "Don't miss these specials", zh: "别错过这些特别活动", th: "อย่าพลาดกิจกรรมพิเศษเหล่านี้" },
+    dontMissSpecial: { en: "Don't miss this special", zh: "别错过这个特别活动", th: "อย่าพลาดกิจกรรมพิเศษนี้" },
     dontMissSpecialsSub: { en: "One-off sessions picked by the Lingping team. Spots go fast.", zh: "Lingping 团队精选的限定活动，名额有限，先到先得。", th: "กิจกรรมครั้งเดียวที่ทีม Lingping คัดมาให้ ที่นั่งเต็มเร็ว" },
     done: { en: "Done", zh: "完成", th: "เสร็จสิ้น" },
     spotOpened: { en: "A spot opened up!", zh: "有名额空出来了！", th: "มีที่ว่างแล้ว!" },
@@ -656,6 +657,11 @@ const TRANSLATIONS = {
     hsEmptyLink: { en: "host your own event", zh: "主持你自己的活动", th: "จัดกิจกรรมของคุณเอง" },
     hsFooterText: { en: "Want something not on the schedule, like a park walk or game night?", zh: "想办日程上没有的活动，比如公园散步或游戏之夜？", th: "อยากจัดอะไรที่ไม่มีในตาราง เช่น เดินเล่นในสวนหรือคืนเล่นเกม?" },
     hsFooterLink: { en: "Host anything, anytime", zh: "随时随地，想办就办", th: "จัดอะไรก็ได้ เมื่อไหร่ก็ได้" },
+    // "You're booked!" sheet: suggest a same-day slot to host
+    bkHostTitle: { en: "Feel like hosting that day?", zh: "那天想当主持人吗？", th: "วันนั้นอยากเป็นโฮสต์ไหม?" },
+    bkHostSub: { en: "Talk about what you love. Bring a topic, we bring the people.", zh: "聊你热爱的话题。你带话题，我们带人来。", th: "คุยเรื่องที่คุณรัก คุณเตรียมหัวข้อ เราพาคนมาเอง" },
+    bkRightAfter: { en: "right after yours", zh: "就在你的活动之后", th: "ต่อจากเซสชันของคุณ" },
+
     // Our weekly slots, desktop calendar view
     hsDeskWhere: { en: "Where", zh: "地点", th: "ที่ไหน" },
     hsDeskJump: { en: "Jump to language", zh: "跳到语言", th: "ไปที่ภาษา" },
