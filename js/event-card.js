@@ -41,7 +41,8 @@ function buildEventCard(s, { isOnline, viewer }) {
             ? "full"
             : "available";
 
-    const readableDateTime = `${Utils.formatDate(s.date)} · ${s.shortTime} (${Utils.getTimeZoneName()})`;
+    // s.tz: undefined online (device time), the event's zone in person.
+    const readableDateTime = `${Utils.formatDate(s.date)} · ${s.shortTime} (${Utils.sessionZoneName(s)})`;
 
     let onlinePlatform = "Tencent";
     if (s.online) {

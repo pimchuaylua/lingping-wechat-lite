@@ -49,15 +49,17 @@
         return `${names[0]} +${names.length - 1}`;
     }
 
-    // "Wed 8 PM" / "Wed 8:30 PM"; Chinese / Thai: "周三 20:00" / "พ. 20:00"
-    function whenText(iso) {
-        const d = new Date(iso);
+    // "Wed 8 PM" / "Wed 8:30 PM"; Chinese / Thai: "周三 20:00" / "พ. 20:00".
+    // Online: the device's time; in person: the city's time (HostSlots.zoneFor).
+    function whenText(s) {
+        const d = new Date(s.startTime);
+        const timeZone = HostSlots.zoneFor(s);
         const loc = HostSlots.locale();
         if (loc !== "en-US") {
-            return `${d.toLocaleDateString(loc, { weekday: "short" })} ${d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}`;
+            return `${d.toLocaleDateString(loc, { weekday: "short", timeZone })} ${d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", timeZone })}`;
         }
-        const day = d.toLocaleDateString("en-US", { weekday: "short" });
-        const time = d.toLocaleTimeString("en-US", d.getMinutes() ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
+        const day = d.toLocaleDateString("en-US", { weekday: "short", timeZone });
+        const time = d.toLocaleTimeString("en-US", HostSlots.zonedParts(d, timeZone).minute ? { hour: "numeric", minute: "2-digit", timeZone } : { hour: "numeric", timeZone });
         return `${day} ${time}`;
     }
 
@@ -77,7 +79,7 @@
                     ${host ? `<span class="hb-avatar" aria-hidden="true"><span>${initial}</span>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>` : ""}
                 </span>
                 <span class="hb-title">${esc(s.title)}</span>
-                <span class="hb-sub">${esc([names, whenText(s.startTime)].filter(Boolean).join(" · "))}</span>
+                <span class="hb-sub">${esc([names, whenText(s)].filter(Boolean).join(" · "))}</span>
             </a>`;
     }
 

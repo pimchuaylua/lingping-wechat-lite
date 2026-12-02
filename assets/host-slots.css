@@ -783,7 +783,8 @@ body.hs-page {
     .hs-page--slots .hs-intro { font-size: 16px; line-height: 1.55; margin: 4px 0 18px; }
     .hs-page--slots .hs-reasonlist { gap: 8px; margin-bottom: 22px; }
     .hs-page--slots .hs-reasonrow { font-size: 15px; }
-    .hs-page--slots #cityChips, .hs-page--slots #langChips, .hs-page--slots #slotList { display: none; }
+    .hs-page--slots #cityChips, .hs-page--slots #langChips, .hs-page--slots #levelChips,
+    .hs-page--slots #platformChips, .hs-page--slots #slotList { display: none; }
     .hs-page--slots .hd-filters, .hs-page--slots .hd-main { display: block; }
     .hs-page--slots .hs-body { padding: 0; }
 
@@ -984,3 +985,16 @@ body.hs-page {
     }
     .hd-day--open .hd-venue { color: #6B4A12; }
 }
+
+/* Level as on the home page chips: coloured bars + range label (chip_style.css) */
+.hs-level { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; vertical-align: middle; font-weight: 400; }
+.hs-level .level-bar { height: 13px; }
+.hs-level .level-bar-seg { width: 5px; }
+.hs-level .lang-level-label { font-size: 13px; color: #5f5f5f; font-weight: 500; white-space: nowrap; }
+.hs-level--pill { margin-left: 0; padding: 6px 12px; border-radius: 999px; background: #f3f2ef; }
+.hs-level--pill .lang-level-label { font-size: 14px; }
+.hd-chip .level-bar { height: 13px; }
+.hd-chip .level-bar-seg { width: 5px; }
+.hs-sched-title .hs-level { margin-left: 0; }
+
+.hs-chiprow[hidden] { display: none; }
