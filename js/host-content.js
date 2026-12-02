@@ -103,7 +103,7 @@
         // category: a value from /reading-sessions/options, or null for none.
         // tint/ink/icon: the chip's look (null tint = white dashed chip).
         chips: [
-            { label: "Discussion", category: "discussion", icon: "chat", ...PALETTE.amber },
+            { label: "Talk / debate", category: "discussion", icon: "chat", ...PALETTE.amber },
             { label: "Run", category: "sports", icon: "run", ...PALETTE.teal },
             { label: "Game night", category: "social", icon: "dice", ...PALETTE.plum },
             { label: "Park walk", category: "explore_the_city", icon: "mountain", ...PALETTE.sage },
@@ -230,7 +230,7 @@
                 title: "任何活动，随时都能办！",
                 moreLabel: "更多",
                 fewerLabel: "收起",
-                chips: [{ label: "讨论" }, { label: "跑步" }, { label: "游戏之夜" }, { label: "公园散步" },
+                chips: [{ label: "聊天 / 辩论" }, { label: "跑步" }, { label: "游戏之夜" }, { label: "公园散步" },
                     { label: "周五晚上聚会" }, { label: "读书会" }, { label: "其他" }]
             },
             START: {
@@ -328,7 +328,7 @@
                 title: "จัดอะไรก็ได้ เมื่อไหร่ก็ได้!",
                 moreLabel: "เพิ่มเติม",
                 fewerLabel: "ย่อลง",
-                chips: [{ label: "สนทนา" }, { label: "วิ่ง" }, { label: "คืนเล่นเกม" }, { label: "เดินเล่นในสวน" },
+                chips: [{ label: "สนทนา / ดีเบต" }, { label: "วิ่ง" }, { label: "คืนเล่นเกม" }, { label: "เดินเล่นในสวน" },
                     { label: "ปาร์ตี้คืนวันศุกร์" }, { label: "ชมรมหนังสือ" }, { label: "อย่างอื่น" }]
             },
             START: {

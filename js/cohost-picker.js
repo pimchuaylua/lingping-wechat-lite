@@ -16,6 +16,13 @@
  */
 (function () {
     const SEARCH_DEBOUNCE_MS = 250;
+
+    // Copy in js/translations.js (ch* keys, en / zh / th); {name}/{n}/{max} filled in here.
+    // Falls back to the key's English when translations.js isn't loaded.
+    function L(key, vars) {
+        const text = typeof t === "function" ? t(key) : key;
+        return vars ? String(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text;
+    }
     const MIN_QUERY = 2;
 
     // [background, text] — each person always gets the same pair (hash of their id).
@@ -95,30 +102,30 @@
                             ${avatarHtml(c, 40)}
                             <div class="ch-row-text">
                                 <div class="ch-row-name">${esc(c.name)}</div>
-                                <a class="ch-row-link" href="view-profile.html?userId=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">View profile ›</a>
+                                <a class="ch-row-link" href="view-profile.html?userId=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">${esc(L("chViewProfile"))} ›</a>
                             </div>
-                            <button type="button" class="ch-icon-btn" data-remove="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">${ICONS.close}</button>
+                            <button type="button" class="ch-icon-btn" data-remove="${esc(c.id)}" aria-label="${esc(L("chRemoveName", { name: c.name }))}">${ICONS.close}</button>
                         </div>`).join("")}
                     ${isFull() ? "" : `
-                        <button type="button" class="ch-add-another" data-open-search>${ICONS.plus}<span>Add another</span></button>`}
+                        <button type="button" class="ch-add-another" data-open-search>${ICONS.plus}<span>${esc(L("chAddAnother"))}</span></button>`}
                </div>`
-            : `<div class="ch-hint">Hosting with a friend? Add them so members see you both on the event.</div>
-               <button type="button" class="ch-add-dashed" data-open-search>${ICONS.plus}<span>Add co-host</span></button>`;
+            : `<div class="ch-hint">${esc(L("chHint"))}</div>
+               <button type="button" class="ch-add-dashed" data-open-search>${ICONS.plus}<span>${esc(L("chAddCohost"))}</span></button>`;
 
         root.innerHTML = `
             <div class="section">
-                <div class="label">Host</div>
+                <div class="label">${esc(L("chHost"))}</div>
                 <div class="ch-host">
                     ${avatarHtml(host, 28)}
                     <span class="ch-host-name">${esc(host.name)}</span>
-                    ${opts.hostIsYou ? `<span class="ch-host-you">· you</span>` : ""}
+                    ${opts.hostIsYou ? `<span class="ch-host-you">· ${esc(L("chYou"))}</span>` : ""}
                 </div>
             </div>
 
             <div class="section ch-section ${count ? "" : "ch-section-empty"}" tabindex="-1">
                 <div class="ch-section-head">
-                    <div class="label">Co-hosts</div>
-                    <div class="ch-section-meta">${count ? `${count} of ${opts.max}` : `Optional · up to ${opts.max}`}</div>
+                    <div class="label">${esc(L("chCohosts"))}</div>
+                    <div class="ch-section-meta">${count ? esc(L("chCountOf", { n: count, max: opts.max })) : esc(L("chOptionalUpTo", { max: opts.max }))}</div>
                 </div>
                 ${listHtml}
                 <div class="ch-error" id="cohostError" role="alert" hidden></div>
@@ -231,15 +238,15 @@
         const body = sheetBody();
         body.innerHTML = `
             <div class="ch-sheet-head">
-                <div class="ch-sheet-title" id="chSheetTitle">Add co-host</div>
-                <button type="button" class="ch-icon-btn" data-close aria-label="Close">${ICONS.close}</button>
+                <div class="ch-sheet-title" id="chSheetTitle">${esc(L("chAddCohost"))}</div>
+                <button type="button" class="ch-icon-btn" data-close aria-label="${esc(L("hsClose"))}">${ICONS.close}</button>
             </div>
             <div class="ch-search">
                 <span class="ch-search-icon">${ICONS.search}</span>
-                <input type="search" id="chSearchInput" placeholder="Search by name" autocomplete="off" aria-label="Search members by name" value="${esc(lastQuery)}">
-                <button type="button" class="ch-search-clear" data-clear aria-label="Clear search" ${lastQuery ? "" : "hidden"}>${ICONS.close}</button>
+                <input type="search" id="chSearchInput" placeholder="${esc(L("chSearchPlaceholder"))}" autocomplete="off" aria-label="${esc(L("chSearchAria"))}" value="${esc(lastQuery)}">
+                <button type="button" class="ch-search-clear" data-clear aria-label="${esc(L("chClearSearch"))}" ${lastQuery ? "" : "hidden"}>${ICONS.close}</button>
             </div>
-            <div class="ch-search-hint">Search Lingping members by name · tap a photo to see their profile</div>
+            <div class="ch-search-hint">${esc(L("chSearchHint"))}</div>
             <div class="ch-results" id="chResults" aria-live="polite"></div>`;
 
         body.querySelector("[data-close]").onclick = closeSheet;
@@ -302,15 +309,15 @@
         const q = lastQuery.trim();
 
         if (q.length < MIN_QUERY) {
-            box.innerHTML = `<div class="ch-empty">Type at least ${MIN_QUERY} letters of their name.</div>`;
+            box.innerHTML = `<div class="ch-empty">${esc(L("chTypeMore", { n: MIN_QUERY }))}</div>`;
             return;
         }
         if (state.loading && !results.length) {
-            box.innerHTML = `<div class="ch-empty">Searching…</div>`;
+            box.innerHTML = `<div class="ch-empty">${esc(L("chSearching"))}</div>`;
             return;
         }
         if (state.error) {
-            box.innerHTML = `<div class="ch-empty">Couldn't search right now. Please try again.</div>`;
+            box.innerHTML = `<div class="ch-empty">${esc(L("chSearchError"))}</div>`;
             return;
         }
 
@@ -319,28 +326,28 @@
             const added = isAdded(p.id);
             let action = "";
             if (isSelf) action = "";
-            else if (added) action = `<button type="button" class="ch-pill ch-pill-added" data-toggle="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${ICONS.check}<span>Added</span></button>`;
-            else action = `<button type="button" class="ch-pill ch-pill-add" data-toggle="${esc(p.id)}" ${isFull() ? "disabled" : ""}>Add</button>`;
+            else if (added) action = `<button type="button" class="ch-pill ch-pill-added" data-toggle="${esc(p.id)}" aria-label="${esc(L("chRemoveName", { name: p.name }))}">${ICONS.check}<span>${esc(L("chAdded"))}</span></button>`;
+            else action = `<button type="button" class="ch-pill ch-pill-add" data-toggle="${esc(p.id)}" ${isFull() ? "disabled" : ""}>${esc(L("chAdd"))}</button>`;
 
             return `
                 <div class="ch-result ${isSelf ? "ch-result-self" : ""}">
                     ${isSelf
                         ? avatarHtml(p, 44)
-                        : `<button type="button" class="ch-result-person" data-profile="${esc(p.id)}" aria-label="See ${esc(p.name)}'s profile">${avatarHtml(p, 44)}</button>`}
+                        : `<button type="button" class="ch-result-person" data-profile="${esc(p.id)}" aria-label="${esc(L("chSeeProfile", { name: p.name }))}">${avatarHtml(p, 44)}</button>`}
                     <div class="ch-result-text" ${isSelf ? "" : `data-profile="${esc(p.id)}"`}>
                         <div class="ch-result-name">${esc(p.name)}</div>
-                        <div class="ch-result-bio">${isSelf ? (opts.hostIsYou ? "That's you, already the host" : "Already the host") : esc(p.bio)}</div>
+                        <div class="ch-result-bio">${isSelf ? (opts.hostIsYou ? L("chThatsYou") : L("chAlreadyHost")) : esc(p.bio)}</div>
                     </div>
                     ${action}
                 </div>`;
         }).join("");
 
-        const fullNote = isFull() ? `<div class="ch-empty">You can add up to ${opts.max} co-hosts.</div>` : "";
+        const fullNote = isFull() ? `<div class="ch-empty">${esc(L("chMaxNote", { max: opts.max }))}</div>` : "";
 
         box.innerHTML = `
             ${rows}
             ${fullNote}
-            <div class="ch-nomatch"><strong>No match?</strong> Only Lingping members show up here. Ask your friend to sign up first.</div>`;
+            <div class="ch-nomatch"><strong>${esc(L("chNoMatch"))}</strong> ${esc(L("chNoMatchText"))}</div>`;
     }
 
     function onResultsClick(e) {
@@ -367,25 +374,25 @@
 
         body.innerHTML = `
             <div class="ch-sheet-head">
-                <button type="button" class="ch-back" data-back>${ICONS.back}<span>Search</span></button>
-                <button type="button" class="ch-icon-btn" data-close aria-label="Close">${ICONS.close}</button>
+                <button type="button" class="ch-back" data-back>${ICONS.back}<span>${esc(L("chSearch"))}</span></button>
+                <button type="button" class="ch-icon-btn" data-close aria-label="${esc(L("hsClose"))}">${ICONS.close}</button>
             </div>
             <div class="ch-profile">
                 <div class="ch-profile-avatar">${avatarHtml(p, 112)}</div>
                 <div class="ch-profile-name" id="chSheetTitle">${esc(p.name)}</div>
                 ${p.bio ? `<div class="ch-profile-bio">${esc(p.bio)}</div>` : ""}
                 <div class="ch-profile-more" id="chProfileMore">
-                    ${profileCache.has(id) ? profileDetailsHtml(profileCache.get(id), p.name) : `<div class="ch-empty">Loading profile…</div>`}
+                    ${profileCache.has(id) ? profileDetailsHtml(profileCache.get(id), p.name) : `<div class="ch-empty">${esc(L("chLoadingProfile"))}</div>`}
                 </div>
             </div>
             <div class="ch-profile-actions">
-                <div class="ch-profile-note">${esc(p.name)} will appear as a host on your event card and session page.</div>
+                <div class="ch-profile-note">${esc(L("chProfileNote", { name: p.name }))}</div>
                 ${added
-                    ? `<button type="button" class="ch-primary ch-primary-added" disabled>${ICONS.check}<span>${esc(p.name)} is a co-host</span></button>`
+                    ? `<button type="button" class="ch-primary ch-primary-added" disabled>${ICONS.check}<span>${esc(L("chIsCohost", { name: p.name }))}</span></button>`
                     : isFull()
-                        ? `<button type="button" class="ch-primary" disabled>You can add up to ${opts.max} co-hosts</button>`
-                        : `<button type="button" class="ch-primary" data-add>${ICONS.plus}<span>Add ${esc(p.name)} as co-host</span></button>`}
-                <button type="button" class="ch-text-btn" data-back>Not now</button>
+                        ? `<button type="button" class="ch-primary" disabled>${esc(L("chMaxNote", { max: opts.max }))}</button>`
+                        : `<button type="button" class="ch-primary" data-add>${ICONS.plus}<span>${esc(L("chAddNameAs", { name: p.name }))}</span></button>`}
+                <button type="button" class="ch-text-btn" data-back>${esc(L("chNotNow"))}</button>
             </div>`;
 
         body.querySelector("[data-close]").onclick = closeSheet;
@@ -418,12 +425,12 @@
                 </div>` : ""}
             ${topics.length ? `
                 <div class="ch-profile-section">
-                    <div class="ch-profile-section-title">Topics of Interest</div>
+                    <div class="ch-profile-section-title">${esc(L("chTopics"))}</div>
                     <div>${topics.map(t => `<span class="ch-topic">${esc(t)}</span>`).join("")}</div>
                 </div>` : ""}
             ${facts.length ? `
                 <div class="ch-profile-section">
-                    <div class="ch-profile-section-title">Fun Facts</div>
+                    <div class="ch-profile-section-title">${esc(L("chFunFacts"))}</div>
                     ${facts.map(fp => `
                         <div class="ch-fun">
                             <strong>${esc(fp.question)}</strong>
@@ -500,10 +507,10 @@
                 const name = cohosts.find(c => c.id === badId)?.name;
                 remove(badId);
                 showError(name
-                    ? `${name} couldn't be found, so we removed them. Please check and try again.`
+                    ? L("chNotFound", { name })
                     : message);
             } else {
-                showError(message || "Please check your co-hosts and try again.");
+                showError(message || L("chCheckCohosts"));
             }
             return true;
         }

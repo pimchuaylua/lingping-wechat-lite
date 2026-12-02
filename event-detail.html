@@ -14,10 +14,10 @@
     <meta property="og:type" content="website" />
 
     <script src="config.js"></script>
-    <script src="js/translate.js?v=20260911"></script>
-    <script src="js/translations.js?v=202611261"></script>
+    <script src="js/translate.js?v=202612024"></script>
+    <script src="js/translations.js?v=202612038"></script>
     <script src="js/hosts.js?v=9"></script>
-    <script src="js/booking.js?v=202611262"></script>
+    <script src="js/booking.js?v=202612021"></script>
     <script src="js/materials.js?v=202611101"></script>
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
@@ -25,12 +25,16 @@
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
     <script src="js/utils.js?v=20250210"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
-    <script src="js/event-card.js?v=202611261"></script>
+    <script src="js/event-card.js?v=202612012"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/policy-modal.css?v=20260525">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <script src="js/specials.js?v=202611262"></script>
+    <script src="js/specials.js?v=202612036"></script>
+    <script src="js/host-content.js?v=202612011"></script>
+    <script src="js/host-slots.js?v=202612038"></script>
+    <link rel="stylesheet" href="assets/host.css?v=202611262">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612038">
 </head>
 
 <body>
@@ -369,6 +373,8 @@
             document.title = `${s.title} | Lingping Club`;
 
             const isOnline = s?.levelName?.toLowerCase().includes("online");
+            // No host yet, still to come, not cancelled → members can claim it (js/host-slots.js).
+            const openSlot = !!window.HostSlots && HostSlots.isOpenSlot(s);
 
             const fullDescHTML = (s.fullDescription || s.description)
                 .split("\n")
@@ -399,7 +405,9 @@
                     </div>
                 </div>
                 <img class="event-photo" src="${s.photoUrl || 'https://via.placeholder.com/480x200'}">
-                <h1>${s.title}</h1>
+                ${openSlot
+                    ? `<div class="hs-detail-titlerow"><h1>${s.title}</h1>${HostSlots.openPillHtml()}</div>`
+                    : `<h1>${s.title}</h1>`}
 
                 <!-- Time -->
                 <div class="section">
@@ -547,6 +555,8 @@
             </div>
         `;
                 }).join("");
+            } else if (openSlot) {
+                hostsContainer.innerHTML = HostSlots.detailHostCardHtml(s);
             } else {
                 hostsContainer.innerHTML = `<div class="sub">${t("hostTBA")}</div>`;
             }
@@ -699,8 +709,39 @@
             return `${window.location.origin}${window.location.pathname}?sessionId=${s.id}`;
         }
 
+        // The host's own session: Share and Copy link use the personal invite
+        // message from the You're hosting screen (HostSlots.buildInviteMessage).
+        function hostInviteMessage() {
+            const hosting = s && (s.myStatus === "hosting" || isHostOfSession(s));
+            return hosting && window.HostSlots ? HostSlots.buildInviteMessage(s, s.options) : null;
+        }
+
+        async function copyText(text) {
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch (err) {
+                // No clipboard permission / older browser.
+                const tmp = document.createElement("textarea");
+                tmp.value = text;
+                tmp.setAttribute("readonly", "");
+                tmp.style.position = "fixed";
+                tmp.style.opacity = "0";
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand("copy");
+                tmp.remove();
+            }
+        }
+
         async function copyLink() {
             if (!s) return;
+
+            const invite = hostInviteMessage();
+            if (invite) {
+                await copyText(invite);
+                showToast(HostSlots.tr("hsInviteCopied"));
+                return;
+            }
 
             try {
                 await navigator.clipboard.writeText(getShareUrl());
@@ -813,14 +854,23 @@
         async function shareSession() {
             if (!s) return;
 
-            const text = buildShareText();
+            const invite = hostInviteMessage();
+            const text = invite || buildShareText();
 
             if (navigator.share) {
                 try {
                     await navigator.share({ text });
+                    return;
                 } catch (err) {
-                    // user canceled the share sheet
+                    // Closed the share sheet: nothing to do. Other errors fall
+                    // through to copying (host invite), as on the You're hosting screen.
+                    if (!invite || err?.name === "AbortError") return;
                 }
+            }
+
+            if (invite) {
+                await copyText(invite);
+                showToast(HostSlots.tr("hsInviteCopied"));
                 return;
             }
 
@@ -863,6 +913,14 @@
         async function init() {
             const sessionId = new URLSearchParams(window.location.search).get("sessionId");
 
+            // Opened from a list card: the card cached this session, so show it
+            // right away and refresh seats / attendees in the background.
+            if (sessionId && s?.id === sessionId) {
+                renderSession();
+                refreshSessionInfo();
+                return;
+            }
+
             if (sessionId) {
                 try {
                     s = await loadSessionById(sessionId);
@@ -889,6 +947,14 @@
         // Back/forward cache restores the old page as-is; refresh it too.
         window.addEventListener("pageshow", (e) => {
             if (e.persisted && s?.id) refreshSessionInfo();
+        });
+
+        // Back on this tab after claiming an open slot elsewhere: refetch so the
+        // host card goes and their name shows under "With".
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && s?.id && window.HostSlots && HostSlots.isOpenSlot(s)) {
+                refreshSessionInfo();
+            }
         });
     </script>
 

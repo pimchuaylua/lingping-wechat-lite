@@ -78,7 +78,7 @@ html {
 }
 
 .plans-included li::before {
-    content: "✓";
+    content: "\2713";
     color: var(--theme);
     font-weight: 700;
     flex-shrink: 0;
@@ -247,7 +247,7 @@ html {
 }
 
 .access-card li::before {
-    content: "✓";
+    content: "\2713";
     color: var(--theme);
     font-weight: 700;
     flex-shrink: 0;
@@ -258,7 +258,7 @@ html {
 }
 
 .access-card li.disabled::before {
-    content: "–";
+    content: "\2013";
     color: #ccc;
 }
 

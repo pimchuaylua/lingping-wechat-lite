@@ -373,7 +373,7 @@ nav a:hover {
 
 /* Arrow */
 .location-btn::after {
-    content: "▾";
+    content: "\25BE";
     font-size: 20px;
     margin-left: 1px;
 }
@@ -874,7 +874,7 @@ body {
 }
 
 .brand::before {
-    content: "✨";
+    content: "\2728";
     position: absolute;
     top: 0px;
     left: -2px;
@@ -885,7 +885,7 @@ body {
 
 /* sparkle hint */
 .brand::after {
-    content: "✨";
+    content: "\2728";
     position: absolute;
     bottom: 0px;
     right: -2px;

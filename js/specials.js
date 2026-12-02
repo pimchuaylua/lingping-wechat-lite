@@ -4,7 +4,6 @@
  * specialLabel on every session from GET /reading-sessions).
  *
  *   Specials.tagHtml(s) / Specials.photoTagHtml(s)  the ★ label pill
- *   Specials.loadRow(levelId)  the home "Specials" row (#specialsRow)
  *   Specials.openBookedSheet({ sessionId, bookData })  "You're booked!" sheet
  *       shown after a booking, with up to 2 specials to join. Called by
  *       showBookingSuccessModal() in js/booking.js.
@@ -95,43 +94,6 @@
         return userId ? `${url}${url.includes("?") ? "&" : "?"}userId=${encodeURIComponent(userId)}` : url;
     }
 
-    /* ---------------- Home: Specials row ---------------- */
-
-    let rowRequest = 0;
-
-    // Same level (Online / city) as the list. Renders nothing when there are
-    // no specials or the call fails.
-    async function loadRow(levelId) {
-        const host = document.getElementById("specialsRow");
-        if (!host) return;
-        const request = ++rowRequest;
-        let list = [];
-        try {
-            const params = new URLSearchParams({ special: "true", level: levelId });
-            const json = await getJson(withUser(`${cfg().BASE_URL}/reading-sessions?${params}`));
-            // A backend without specials ignores special=true and sends the normal list.
-            list = (json.data || []).filter(s => s.isSpecial === true && !s.canceledAt);
-        } catch (err) {
-            console.error(err);
-        }
-        if (request !== rowRequest) return; // the location changed meanwhile
-
-        host.hidden = !list.length;
-        host.innerHTML = list.length ? `
-            <h2 class="sp-heading">${STAR}<span>${esc(tx("specialsHeading", "Specials"))}</span></h2>
-            <div class="sp-scroller">${list.map(s => `
-                <a class="sp-card" href="event-detail.html?sessionId=${encodeURIComponent(s._id)}">
-                    ${avatarHtml(s, false)}
-                    <span class="sp-card-text">
-                        ${tagHtml(s)}
-                        <span class="sp-card-title">${esc(s.title)}</span>
-                        ${hostLineHtml(s)}
-                        <span class="sp-card-when">${esc(whenText(s.startTime))}</span>
-                    </span>
-                </a>`).join("")}
-            </div>` : "";
-    }
-
     /* ---------------- After booking: "You're booked!" sheet ---------------- */
 
     let overlay = null;
@@ -156,10 +118,12 @@
                 <button type="button" class="sp-calendar" id="spCalendarBtn" hidden>${CALENDAR}<span>${esc(tx("addToGoogleCalendar", "Add to Google Calendar"))}</span></button>
                 <div class="sp-suggest" id="spSuggest" hidden>
                     <hr class="sp-divider">
-                    <h3 class="sp-heading sp-heading--sheet">${STAR}<span>${esc(tx("dontMissSpecials", "Don't miss these specials"))}</span></h3>
+                    <h3 class="sp-heading sp-heading--sheet">${STAR}<span id="spSuggestTitle">${esc(tx("dontMissSpecials", "Don't miss these specials"))}</span></h3>
                     <p class="sp-suggest-sub">${esc(tx("dontMissSpecialsSub", "One-off sessions picked by the Lingping team. Spots go fast."))}</p>
                     <div class="sp-rows" id="spRows"></div>
                 </div>
+                <!-- "Feel like hosting that day?" (HostSlots.bookedHostSectionHtml) -->
+                <div class="bk-host-wrap" id="spHostSuggest" hidden></div>
                 <button type="button" class="btn-primary sp-done" id="spDoneBtn">${esc(tx("done", "Done"))}</button>
             </div>`;
         document.body.appendChild(overlay);
@@ -236,6 +200,7 @@
     }
 
     let suggestions = [];
+    let openSeq = 0;
 
     function openBookedSheet({ sessionId, bookData }) {
         const el = getSheet();
@@ -259,6 +224,10 @@
         const suggest = el.querySelector("#spSuggest");
         suggest.hidden = true;
         el.querySelector("#spRows").innerHTML = "";
+        const hostBox = el.querySelector("#spHostSuggest");
+        hostBox.hidden = true;
+        hostBox.innerHTML = "";
+        const opened = ++openSeq;
 
         const calendarBtn = el.querySelector("#spCalendarBtn");
         const calendarLink = bookData?.data?.googleCalendarLink;
@@ -278,16 +247,30 @@
             })
             .catch(err => console.error(err));
 
-        // Opens straight away; the specials section appears if any come back.
+        // Opens straight away. Specials and a same-day slot to host load in parallel;
+        // with a host suggestion the sheet shows 1 special ("Don't miss this special"),
+        // without one up to 2 as before. Either failing just hides its section.
         const params = new URLSearchParams({ limit: "2" });
-        getJson(withUser(`${cfg().BASE_URL}/reading-sessions/${encodeURIComponent(sessionId)}/special-suggestions?${params}`))
-            .then(json => {
-                suggestions = (json.data || []).filter(x => x.isSpecial === true);
-                if (!suggestions.length || el.hidden) return;
+        const specialsPromise = getJson(withUser(`${cfg().BASE_URL}/reading-sessions/${encodeURIComponent(sessionId)}/special-suggestions?${params}`))
+            .then(json => (json.data || []).filter(x => x.isSpecial === true))
+            .catch(err => { console.error(err); return []; });
+        const hostPromise = window.HostSlots ? HostSlots.loadHostSuggestion(sessionId) : Promise.resolve(null);
+
+        Promise.all([specialsPromise, hostPromise]).then(([specials, host]) => {
+            if (el.hidden || opened !== openSeq) return; // closed, or a newer booking reopened it
+            suggestions = host ? specials.slice(0, 1) : specials;
+            if (suggestions.length) {
+                el.querySelector("#spSuggestTitle").textContent = suggestions.length === 1 && host
+                    ? tx("dontMissSpecial", "Don't miss this special")
+                    : tx("dontMissSpecials", "Don't miss these specials");
                 el.querySelector("#spRows").innerHTML = suggestions.map(rowHtml).join("");
                 suggest.hidden = false;
-            })
-            .catch(err => console.error(err));
+            }
+            if (host) {
+                hostBox.innerHTML = HostSlots.bookedHostSectionHtml(host);
+                hostBox.hidden = false;
+            }
+        });
     }
 
     // The normal booking flow (Confirm Booking modal, guidelines, penalties);
@@ -307,5 +290,5 @@
         preBookingModal(id, formatReadingSessionToDisplay(raw, options));
     }
 
-    window.Specials = { tagHtml, photoTagHtml, loadRow, openBookedSheet, closeSheet };
+    window.Specials = { tagHtml, photoTagHtml, openBookedSheet, closeSheet };
 })();
