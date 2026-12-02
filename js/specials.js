@@ -4,7 +4,6 @@
  * specialLabel on every session from GET /reading-sessions).
  *
  *   Specials.tagHtml(s) / Specials.photoTagHtml(s)  the ★ label pill
- *   Specials.loadRow(levelId)  the home "Specials" row (#specialsRow)
  *   Specials.openBookedSheet({ sessionId, bookData })  "You're booked!" sheet
  *       shown after a booking, with up to 2 specials to join. Called by
  *       showBookingSuccessModal() in js/booking.js.
@@ -93,43 +92,6 @@
     function withUser(url) {
         const userId = localStorage.getItem("userId");
         return userId ? `${url}${url.includes("?") ? "&" : "?"}userId=${encodeURIComponent(userId)}` : url;
-    }
-
-    /* ---------------- Home: Specials row ---------------- */
-
-    let rowRequest = 0;
-
-    // Same level (Online / city) as the list. Renders nothing when there are
-    // no specials or the call fails.
-    async function loadRow(levelId) {
-        const host = document.getElementById("specialsRow");
-        if (!host) return;
-        const request = ++rowRequest;
-        let list = [];
-        try {
-            const params = new URLSearchParams({ special: "true", level: levelId });
-            const json = await getJson(withUser(`${cfg().BASE_URL}/reading-sessions?${params}`));
-            // A backend without specials ignores special=true and sends the normal list.
-            list = (json.data || []).filter(s => s.isSpecial === true && !s.canceledAt);
-        } catch (err) {
-            console.error(err);
-        }
-        if (request !== rowRequest) return; // the location changed meanwhile
-
-        host.hidden = !list.length;
-        host.innerHTML = list.length ? `
-            <h2 class="sp-heading">${STAR}<span>${esc(tx("specialsHeading", "Specials"))}</span></h2>
-            <div class="sp-scroller">${list.map(s => `
-                <a class="sp-card" href="event-detail.html?sessionId=${encodeURIComponent(s._id)}">
-                    ${avatarHtml(s, false)}
-                    <span class="sp-card-text">
-                        ${tagHtml(s)}
-                        <span class="sp-card-title">${esc(s.title)}</span>
-                        ${hostLineHtml(s)}
-                        <span class="sp-card-when">${esc(whenText(s.startTime))}</span>
-                    </span>
-                </a>`).join("")}
-            </div>` : "";
     }
 
     /* ---------------- After booking: "You're booked!" sheet ---------------- */
@@ -307,5 +269,5 @@
         preBookingModal(id, formatReadingSessionToDisplay(raw, options));
     }
 
-    window.Specials = { tagHtml, photoTagHtml, loadRow, openBookedSheet, closeSheet };
+    window.Specials = { tagHtml, photoTagHtml, openBookedSheet, closeSheet };
 })();

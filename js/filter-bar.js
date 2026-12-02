@@ -64,6 +64,8 @@ const FilterBar = (function () {
         document.getElementById('lpDtTabPerson')?.classList.toggle('lp-loc-tab--active', which === 'person');
         document.getElementById('lpCityWrap').classList.toggle('lp-show', which === 'person');
         document.getElementById('lpDtCityWrap')?.classList.toggle('lp-show', which === 'person');
+        // Lets the phone filter row switch layout while the city pill shows (home-compact.css).
+        document.querySelector('.lp-filterbar')?.classList.toggle('lp-in-person', which === 'person');
         if (which !== 'person') closeCityDrop();
         syncLocPressed();
 
@@ -206,6 +208,7 @@ const FilterBar = (function () {
             document.getElementById('lpDtTabPerson')?.classList.add('lp-loc-tab--active');
             document.getElementById('lpCityWrap').classList.add('lp-show');
             document.getElementById('lpDtCityWrap')?.classList.add('lp-show');
+            document.querySelector('.lp-filterbar')?.classList.add('lp-in-person');
             updateWhereLabel('person');
         } else {
             document.querySelector('.lp-citydrop-item')?.classList.add('lp-citydrop-item--active');

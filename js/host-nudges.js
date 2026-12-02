@@ -31,8 +31,12 @@
     }
 
     function dayHeaderHtml(date) {
-        const label = parseDay(date).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric" });
-        return `<h2 class="hn-day">${esc(label)}</h2>`;
+        const d = parseDay(date);
+        const label = d.toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric" });
+        // "Today · Tue, Dec 1"
+        const isToday = d.toDateString() === new Date().toDateString();
+        const todayWord = window.t && t("calToday") !== "calToday" ? t("calToday") : "Today";
+        return `<h2 class="hn-day">${esc(isToday ? `${todayWord} · ${label}` : label)}</h2>`;
     }
 
     // Empty state for the events list. The old "Host Anything, Anytime!" card

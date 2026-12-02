@@ -7,43 +7,47 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/png" href="assets/logos/favicon.png">
     <script src="config.js"></script>
-    <script src="js/translate.js?v=20260911"></script>
-    <script src="js/translations.js?v=202611261"></script>
+    <script src="js/translate.js?v=202612024"></script>
+    <script src="js/translations.js?v=202612032"></script>
     <script src="js/utils.js?v=20260113"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612022"></script>
+    <script src="js/host-slots.js?v=202612025"></script>
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612019">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612033">
 </head>
 
-<body class="hs-page">
+<body class="hs-page hs-page--slots">
     <main class="hs-wrap">
         <div class="hs-band">
             <div class="lp-backbar">
                 <div class="lp-backbar-left">
-                    <button type="button" class="lp-back" id="backBtn" aria-label="Back"></button>
-                    <h1 class="lp-backbar-title">Our weekly slots</h1>
+                    <button type="button" class="lp-back" id="backBtn" aria-label="Back" data-i18n-aria-label="hsBack"></button>
+                    <h1 class="lp-backbar-title" data-i18n="hsSlotsTitle">Our weekly slots</h1>
                 </div>
-                <button type="button" class="lp-back" id="infoBtn" aria-label="Why members host" aria-haspopup="dialog"></button>
+                <button type="button" class="lp-back" id="infoBtn" aria-label="Why members host" data-i18n-aria-label="hsWhyTitle" aria-haspopup="dialog"></button>
             </div>
-            <p class="hs-intro">These sessions run every week and need a host. Pick a date, bring a topic, and it's yours.</p>
-            <ul class="hs-reasonlist" id="reasonList" aria-label="Why members host"></ul>
-            <div class="hs-chiprow" id="cityChips" role="group" aria-label="City"></div>
-            <div class="hs-chiprow" id="langChips" role="group" aria-label="Language"></div>
+            <p class="hs-intro" data-i18n="hsSlotsIntro">These sessions run every week and need a host. Pick a date, bring a topic, and it's yours.</p>
+            <ul class="hs-reasonlist" id="reasonList" aria-label="Why members host" data-i18n-aria-label="hsWhyTitle"></ul>
+            <div class="hs-chiprow" id="cityChips" role="group" aria-label="City" data-i18n-aria-label="hsCityLabel"></div>
+            <div class="hs-chiprow" id="langChips" role="group" aria-label="Language" data-i18n-aria-label="hsLanguageLabel"></div>
+            <!-- Desktop (>= 1024px): Where / Jump to language / Level -->
+            <div class="hd-filters" id="deskFilters"></div>
         </div>
 
         <div class="hs-body">
             <div id="slotList" aria-live="polite">
-                <p class="hs-status">Loading open slots…</p>
+                <p class="hs-status" data-i18n="hsLoadingSlots">Loading open slots…</p>
             </div>
+            <!-- Desktop (>= 1024px): week calendars per schedule. Phones use #slotList. -->
+            <div class="hd-main" id="deskList" aria-live="polite"></div>
             <div class="hs-footer-box">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
-                <span>Want something not on the schedule, like a park walk or game night?
-                    <button type="button" class="hs-inline-link" id="footerHostLink" aria-haspopup="dialog">Host anything, anytime</button></span>
+                <span><span data-i18n="hsFooterText">Want something not on the schedule, like a park walk or game night?</span>
+                    <button type="button" class="hs-inline-link" id="footerHostLink" aria-haspopup="dialog" data-i18n="hsFooterLink">Host anything, anytime</button></span>
             </div>
         </div>
     </main>
@@ -53,15 +57,17 @@
 
         (function () {
             const H = HostSlots;
+            const tr = H.tr;
+            document.title = tr("hsSlotsTitle");
             const esc = H.esc;
-            const DAYS_AHEAD = 13; // today + 13 = the next 2 weeks
             const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Mon first
 
             let levels = [];      // [{ levelId, name }] Online first, then the city-picker order
             let schedules = [];   // see buildSchedules()
             let options = null;
             let city = "all";
-            let lang = "all";
+            let lang = "all";     // phone language filter
+            let level = "all";    // desktop level filter
 
             /* ---------- header ---------- */
 
@@ -91,12 +97,10 @@
 
             /* ---------- data ---------- */
 
-            function fmtISO(d) {
-                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-            }
-
-            async function fetchLevel(levelId, fromDate, toDate) {
-                const params = new URLSearchParams({ fromDate, toDate, level: levelId });
+            // status=future: every upcoming session for the level, however far ahead
+            // (the API ignores the date range then).
+            async function fetchLevel(levelId) {
+                const params = new URLSearchParams({ level: levelId, status: "future" });
                 const res = await fetch(withViewer(`${BASE_URL}/reading-sessions?${params}`), { headers: { "X-API-KEY": API_KEY } });
                 if (res.status === 404) return [];
                 if (!res.ok) throw new Error(`GET /reading-sessions (${levelId}) failed: ${res.status}`);
@@ -125,6 +129,7 @@
                                 key, levelId, langCode: ll.code, lang: ll.lang, level: ll.level,
                                 place: H.placeText(s, options), location: s.location,
                                 time: H.timeText(new Date(s.startTime)),
+                                levelCodes: (typeof groupLanguageLevels === "function" ? groupLanguageLevels(s.languages)[0]?.levels : null) || [],
                                 weekdays: new Set(), open: [], taken: []
                             });
                         }
@@ -146,18 +151,16 @@
 
             async function load() {
                 const list = document.getElementById("slotList");
-                list.innerHTML = `<p class="hs-status">Loading open slots…</p>`;
+                const desk = document.getElementById("deskList");
+                list.innerHTML = desk.innerHTML = `<p class="hs-status">${esc(tr("hsLoadingSlots"))}</p>`;
                 try {
                     const [cities, onlineId, opts] = await Promise.all([Cities.load(), Cities.loadOnlineLevelId(), loadSessionOptions()]);
                     options = opts;
-                    levels = [{ levelId: onlineId, name: "Online" }, ...cities.map(c => ({ levelId: c.levelId, name: c.name }))];
+                    levels = [{ levelId: onlineId, name: tr("tabOnline") }, ...cities.map(c => ({ levelId: c.levelId, name: H.cityLabel(c.name) }))];
 
-                    const from = new Date();
-                    const to = new Date();
-                    to.setDate(to.getDate() + DAYS_AHEAD);
                     const byLevel = await Promise.all(levels.map(async l => ({
                         levelId: l.levelId,
-                        sessions: await fetchLevel(l.levelId, fmtISO(from), fmtISO(to)).catch(err => {
+                        sessions: await fetchLevel(l.levelId).catch(err => {
                             console.error(err);
                             return []; // one city failing shouldn't hide the others
                         })
@@ -170,9 +173,9 @@
                     render();
                 } catch (err) {
                     console.error(err);
-                    list.innerHTML = `<div class="hs-status hs-status--error">Couldn't load the open slots.<br>
-                        <button type="button" class="hs-retry" id="retryBtn">Try again</button></div>`;
-                    document.getElementById("retryBtn").onclick = load;
+                    list.innerHTML = desk.innerHTML = `<div class="hs-status hs-status--error">${esc(tr("hsLoadError"))}<br>
+                        <button type="button" class="hs-retry" data-retry>${esc(tr("hsTryAgain"))}</button></div>`;
+                    document.querySelectorAll("[data-retry]").forEach(b => { b.onclick = load; });
                 }
             }
 
@@ -183,21 +186,33 @@
                 return H.filterChipHtml(kind, value, label, selected);
             }
 
+            // "Every Mon & Wed" / "每周一、周三" / "ทุกวันจันทร์และวันพุธ"
             function everyText(weekdays) {
+                const loc = H.locale();
                 const days = WEEKDAY_ORDER.filter(d => weekdays.has(d));
-                const name = d => { const x = new Date(2024, 0, 7 + d); return x.toLocaleDateString("en-US", { weekday: "short" }); };
+                const name = d => new Date(2024, 0, 7 + d).toLocaleDateString(loc, { weekday: loc === "th-TH" ? "long" : "short" });
                 const idx = days.map(d => WEEKDAY_ORDER.indexOf(d));
                 const consecutive = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
-                if (days.length === 7) return "Every day";
-                if (days.length >= 3 && consecutive) return `Every ${name(days[0])}–${name(days[days.length - 1])}`;
-                if (days.length <= 1) return `Every ${days.map(name).join("")}`;
-                return `Every ${days.slice(0, -1).map(name).join(", ")} & ${name(days[days.length - 1])}`;
+                if (days.length === 7) return tr("hsEveryDay");
+                const names = days.map(name);
+                let list;
+                if (days.length >= 3 && consecutive) {
+                    list = loc === "zh-CN" ? `${names[0]}至${names[names.length - 1]}` : `${names[0]}–${names[names.length - 1]}`;
+                } else if (names.length <= 1) {
+                    list = names.join("");
+                } else if (loc === "zh-CN") {
+                    list = names.join("、");
+                } else {
+                    const and = loc === "th-TH" ? "และ" : " & ";
+                    list = `${names.slice(0, -1).join(", ")}${and}${names[names.length - 1]}`;
+                }
+                return tr("hsEvery", { days: list });
             }
 
             function firstName(s) {
                 const h = (s.hosts || [])[0];
                 const name = h?.profile?.displayName || h?.displayName || "";
-                return name.split(/\s+/)[0] || "Taken";
+                return name.split(/\s+/)[0] || tr("hsTaken");
             }
 
             function scheduleHtml(sch) {
@@ -208,15 +223,16 @@
                         : H.dateTileHtml(new Date(s.startTime), {
                             cls: "hs-tile--taken",
                             foot: firstName(s),
-                            label: `${H.dayParts(new Date(s.startTime)).long}, hosted by ${firstName(s)}`
+                            label: tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime)).long, name: firstName(s) })
                         }))
                     .join("");
-                const where = sch.place.startsWith("Online") ? sch.place.replace(/^Online, /, "") : sch.place;
+                const onlinePrefix = `${tr("tabOnline")}, `;
+                const where = sch.place.startsWith(onlinePrefix) ? sch.place.slice(onlinePrefix.length) : sch.place;
                 return `
                     <article class="hs-sched">
                         <div class="hs-sched-head">
                             <h3 class="hs-sched-title">${H.flagHtml(sch.langCode)}<span>${esc(sch.lang)}${sch.level ? ` <span class="hs-muted">· ${esc(sch.level)}</span>` : ""}</span></h3>
-                            <span class="hs-sched-open">${sch.open.length} open</span>
+                            <span class="hs-sched-open">${esc(tr("hsOpenCount", { n: sch.open.length }))}</span>
                         </div>
                         <p class="hs-sched-when">${esc(everyText(sch.weekdays))} · ${esc(sch.time)}</p>
                         ${where ? `<p class="hs-sched-where">${esc(where)}</p>` : ""}
@@ -225,6 +241,11 @@
             }
 
             function render() {
+                renderPhone();
+                renderDesktop();
+            }
+
+            function renderPhone() {
                 const inCity = schedules.filter(s => city === "all" || s.levelId === city);
                 const langs = [...new Map(inCity.map(s => [s.langCode, s.lang.split(" & ")[0]])).entries()];
                 if (lang !== "all" && !langs.some(([code]) => code === lang)) lang = "all";
@@ -232,10 +253,10 @@
                 // Only cities that have open slots get a chip.
                 const cityLevels = levels.filter(l => schedules.some(s => s.levelId === l.levelId));
                 document.getElementById("cityChips").innerHTML =
-                    chipHtml("all", "All cities", city === "all", "city") +
+                    chipHtml("all", tr("allCities"), city === "all", "city") +
                     cityLevels.map(l => chipHtml(l.levelId, l.name, city === l.levelId, "city")).join("");
                 document.getElementById("langChips").innerHTML =
-                    chipHtml("all", "All languages", lang === "all", "lang") +
+                    chipHtml("all", tr("hsAllLanguages"), lang === "all", "lang") +
                     langs.map(([code, label]) => chipHtml(code, label, lang === code, "lang")).join("");
 
                 // Keep the selected chip in view in its sideways-scrolling row.
@@ -250,8 +271,8 @@
                 const list = document.getElementById("slotList");
 
                 if (!total) {
-                    list.innerHTML = `<p class="hs-empty">No open slots right now. Check back soon, or
-                        <button type="button" class="hs-inline-link" id="emptyHostLink" aria-haspopup="dialog">host your own event</button>.</p>`;
+                    list.innerHTML = `<p class="hs-empty">${esc(tr("hsEmptyBefore"))}
+                        <button type="button" class="hs-inline-link" id="emptyHostLink" aria-haspopup="dialog">${esc(tr("hsEmptyLink"))}</button></p>`;
                     document.getElementById("emptyHostLink").onclick = e => H.openHostSheet(e.currentTarget);
                     return;
                 }
@@ -264,14 +285,226 @@
                         <section class="hs-city" aria-labelledby="city-${esc(l.levelId)}">
                             <div class="hs-city-head">
                                 <h2 class="hs-city-title" id="city-${esc(l.levelId)}">${esc(l.name)}</h2>
-                                <span class="hs-city-count">${n} open</span>
+                                <span class="hs-city-count">${esc(tr("hsOpenCount", { n }))}</span>
                             </div>
                             ${items.map(scheduleHtml).join("")}
                         </section>`;
                 }).join("");
 
-                list.innerHTML = `<p class="hs-total">${total} open in the next 2 weeks</p>${sections}`;
+                list.innerHTML = `<p class="hs-total">${esc(H.trCount("hsUpcomingOpenOne", "hsUpcomingOpenMany", total))}</p>${sections}`;
             }
+
+
+            /* ---------- desktop (>= 1024px): week calendars ---------- */
+
+            const DAY_MS = 24 * 60 * 60 * 1000;
+            const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+            const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            function mondayOf(d) {
+                const x = startOfDay(d);
+                x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+                return x;
+            }
+            const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+            // "30 Nov – 6 Dec" / "7 – 13 Dec"; Chinese / Thai in their own format.
+            function rangeText(a, b) {
+                const loc = H.locale();
+                if (loc === "en-US") {
+                    const m = d => d.toLocaleDateString("en-GB", { month: "short" });
+                    return a.getMonth() === b.getMonth()
+                        ? `${a.getDate()} – ${b.getDate()} ${m(b)}`
+                        : `${a.getDate()} ${m(a)} – ${b.getDate()} ${m(b)}`;
+                }
+                const f = d => d.toLocaleDateString(loc, { day: "numeric", month: "short" });
+                return `${f(a)} – ${f(b)}`;
+            }
+
+            // The viewer's own timezone: times on this page are in it. "Bangkok time (GMT+7)"
+            function localTimeText() {
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+                const place = H.cityLabel(tz.split("/").pop().replace(/_/g, " "));
+                const mins = -new Date().getTimezoneOffset();
+                const hh = Math.trunc(Math.abs(mins) / 60), mm = Math.abs(mins) % 60;
+                const offset = `GMT${mins < 0 ? "-" : "+"}${hh}${mm ? ":" + String(mm).padStart(2, "0") : ""}`;
+                return tr("hsLocalTime", { city: place, offset });
+            }
+
+            const levelName = code => (typeof translatedLevelLabel === "function"
+                ? translatedLevelLabel(code, (typeof LEVEL_LABELS !== "undefined" && LEVEL_LABELS[code]) || code)
+                : code);
+
+            function hostInitialHtml(s) {
+                const h = (s.hosts || [])[0];
+                const name = firstName(s);
+                const pic = h?.profile?.profilePic;
+                return `<span class="hd-ava" aria-hidden="true"><span>${esc((Array.from(name)[0] || "?").toUpperCase())}</span>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span><span class="hd-host-name">${esc(name)}</span>`;
+            }
+
+            function dayCellHtml(day, sch, byDay, todayKey) {
+                const key = dayKey(day);
+                const isToday = key === todayKey;
+                const past = day < startOfDay(new Date());
+                const num = `<span class="hd-num">${day.getDate()}</span>`;
+                const todayTag = isToday ? `<span class="hd-today">${esc(tr("calToday"))}</span>` : "";
+                const entry = byDay.get(key);
+                if (entry && entry.open) {
+                    const s = entry.s;
+                    return `<a class="hd-day hd-day--open" href="${H.claimUrl(s._id)}" aria-label="${esc(H.tileLabel(s, options))}">
+                        <span class="hd-day-top">${num}<span class="hd-day-time">${esc(H.timeText(new Date(s.startTime)))}</span></span>
+                        <span class="hd-hostbtn" aria-hidden="true">${esc(H.COPY.host)}</span>
+                    </a>`;
+                }
+                if (entry) {
+                    const s = entry.s;
+                    const label = tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime)).long, name: firstName(s) });
+                    return `<div class="hd-day hd-day--taken" role="img" aria-label="${esc(label)}">
+                        <span class="hd-day-top">${num}${todayTag}</span>
+                        <span class="hd-host">${hostInitialHtml(s)}</span>
+                    </div>`;
+                }
+                return `<div class="hd-day hd-day--none${past ? " hd-day--past" : ""}" aria-hidden="true"><span class="hd-day-top">${num}${todayTag}</span></div>`;
+            }
+
+            function calendarCardHtml(sch, weeks) {
+                const byDay = new Map();
+                sch.taken.forEach(s => byDay.set(dayKey(new Date(s.startTime)), { s, open: false }));
+                sch.open.forEach(s => byDay.set(dayKey(new Date(s.startTime)), { s, open: true }));
+                const todayKey = dayKey(new Date());
+                const loc = H.locale();
+                const head = WEEKDAY_ORDER.map((_, i) => {
+                    const name = addDays(weeks[0], i).toLocaleDateString(loc, { weekday: "short" });
+                    return `<div class="hd-wd">${esc(loc === "en-US" ? name.toUpperCase() : name)}</div>`;
+                }).join("");
+                const rows = weeks.map((mon, i) => {
+                    const label = i === 0 ? tr("hsThisWeek") : i === 1 ? tr("hsNextWeek") : "";
+                    const range = rangeText(mon, addDays(mon, 6));
+                    const cells = [0, 1, 2, 3, 4, 5, 6].map(n => dayCellHtml(addDays(mon, n), sch, byDay, todayKey)).join("");
+                    return `<div class="hd-weeklabel">${label ? `<b>${esc(label)}</b><span>${esc(range)}</span>` : `<b>${esc(range)}</b>`}</div>${cells}`;
+                }).join("");
+
+                const isOnline = sch.place.startsWith(`${tr("tabOnline")}`);
+                const cityName = levels.find(l => l.levelId === sch.levelId)?.name || "";
+                const placePill = isOnline
+                    ? `${H.icon("laptop", 14, 2)}<span>${esc(sch.place.replace(`${tr("tabOnline")}, `, `${tr("tabOnline")} · `))}</span>`
+                    : `${H.icon("pin", 14, 2)}<span>${esc([sch.location, cityName].filter(Boolean).join(", "))}</span>`;
+                return `
+                    <article class="hd-card">
+                        <div class="hd-card-head">
+                            <div class="hd-when">
+                                <span class="hd-time">${esc(sch.time)}</span>
+                                <span class="hd-every">${esc(everyText(sch.weekdays))}</span>
+                                <span class="hd-tz">${esc(localTimeText())}</span>
+                            </div>
+                            <div class="hd-pills">
+                                ${sch.level ? `<span class="hd-pill">${esc(sch.level)}</span>` : ""}
+                                <span class="hd-pill">${placePill}</span>
+                            </div>
+                        </div>
+                        <div class="hd-cal">
+                            <div class="hd-weeklabel" aria-hidden="true"></div>${head}
+                            ${rows}
+                        </div>
+                    </article>`;
+            }
+
+            function deskChipHtml(attr, value, label, selected, extra = "") {
+                return `<button type="button" class="hd-chip" data-${attr}="${esc(value)}" aria-pressed="${selected}">${label}${extra}</button>`;
+            }
+
+            function renderDesktop() {
+                const inCity = schedules.filter(s => city === "all" || s.levelId === city);
+                const presentLevels = (typeof LEVEL_ORDER !== "undefined" ? LEVEL_ORDER : [])
+                    .filter(code => inCity.some(s => s.levelCodes.includes(code)));
+                if (level !== "all" && !presentLevels.includes(level)) level = "all";
+                const shown = inCity.filter(s => level === "all" || s.levelCodes.includes(level));
+
+                // Languages, in order of their first open slot.
+                const groups = new Map();
+                shown.forEach(s => {
+                    if (!groups.has(s.langCode)) groups.set(s.langCode, { code: s.langCode, name: s.lang.split(" & ")[0], items: [] });
+                    groups.get(s.langCode).items.push(s);
+                });
+                const openCount = list => list.reduce((n, s) => n + s.open.length, 0);
+
+                // Left panel: Where / Jump to language / Level
+                const cityLevels = levels.filter(l => schedules.some(s => s.levelId === l.levelId));
+                document.getElementById("deskFilters").innerHTML = `
+                    <p class="hd-flabel" id="hdWhere">${esc(tr("hsDeskWhere"))}</p>
+                    <div class="hd-chips" role="group" aria-labelledby="hdWhere">
+                        ${deskChipHtml("dcity", "all", esc(tr("allCities")), city === "all")}
+                        ${cityLevels.map(l => deskChipHtml("dcity", l.levelId, esc(l.name), city === l.levelId)).join("")}
+                    </div>
+                    ${groups.size ? `
+                    <p class="hd-flabel" id="hdJump">${esc(tr("hsDeskJump"))}</p>
+                    <div class="hd-chips" role="group" aria-labelledby="hdJump">
+                        ${[...groups.values()].map(g => `<button type="button" class="hd-chip" data-djump="${esc(g.code)}">${H.flagHtml(g.code)}<span>${esc(g.name)}</span><span class="hd-chip-count" aria-label="${esc(H.trCount("hsNeedPillOne", "hsNeedPillMany", openCount(g.items)))}">${openCount(g.items)}</span></button>`).join("")}
+                    </div>` : ""}
+                    ${presentLevels.length > 1 ? `
+                    <p class="hd-flabel" id="hdLevel">${esc(tr("hsDeskLevel"))}</p>
+                    <div class="hd-chips" role="group" aria-labelledby="hdLevel">
+                        ${deskChipHtml("dlevel", "all", esc(tr("allLevels")), level === "all")}
+                        ${presentLevels.map(code => deskChipHtml("dlevel", code, esc(levelName(code)), level === code)).join("")}
+                    </div>` : ""}`;
+
+                const main = document.getElementById("deskList");
+                const total = openCount(shown);
+                if (!total) {
+                    main.innerHTML = `<p class="hs-empty">${esc(tr("hsEmptyBefore"))}
+                        <button type="button" class="hs-inline-link" data-empty-host aria-haspopup="dialog">${esc(tr("hsEmptyLink"))}</button></p>`;
+                    return;
+                }
+
+                // One shared set of weeks: this week's Monday → the week of the last session shown.
+                const last = shown.flatMap(s => [...s.open, ...s.taken]).reduce((m, s) => Math.max(m, new Date(s.startTime).getTime()), 0);
+                const first = mondayOf(new Date());
+                const weeks = [];
+                for (let w = first; w.getTime() <= last; w = addDays(w, 7)) weeks.push(w);
+                const cityName = city === "all" ? tr("allCities") : (levels.find(l => l.levelId === city)?.name || "");
+
+                main.innerHTML = `
+                    <div class="hd-top">
+                        <div>
+                            <p class="hd-kicker">${esc(cityName)} · ${esc(rangeText(weeks[0], addDays(weeks[weeks.length - 1], 6)))}</p>
+                            <h2 class="hd-title">${esc(H.trCount("hsNeedHostOne", "hsNeedHostMany", total))}</h2>
+                        </div>
+                        <ul class="hd-legend">
+                            <li><span class="hd-key hd-key--open"></span>${esc(tr("hsLegendOpen"))}</li>
+                            <li><span class="hd-key hd-key--taken"></span>${esc(tr("hsLegendHosted"))}</li>
+                            <li><span class="hd-key hd-key--none"></span>${esc(tr("hsLegendNone"))}</li>
+                        </ul>
+                    </div>
+                    ${[...groups.values()].map(g => `
+                        <section class="hd-lang" id="hd-lang-${esc(g.code)}" aria-labelledby="hd-lang-title-${esc(g.code)}">
+                            <div class="hd-lang-head">
+                                <span class="hd-lang-flag">${H.flagHtml(g.code)}</span>
+                                <h3 class="hd-lang-title" id="hd-lang-title-${esc(g.code)}">${esc(g.name)}</h3>
+                                <span class="hd-need">${esc(H.trCount("hsNeedPillOne", "hsNeedPillMany", openCount(g.items)))}</span>
+                                <span class="hd-weekly">${esc(H.trCount("hsWeeklyOne", "hsWeeklyMany", g.items.length))}</span>
+                            </div>
+                            ${g.items.map(sch => calendarCardHtml(sch, weeks)).join("")}
+                        </section>`).join("")}`;
+            }
+
+            document.getElementById("deskFilters").addEventListener("click", e => {
+                const c = e.target.closest("[data-dcity]");
+                const l = e.target.closest("[data-dlevel]");
+                const j = e.target.closest("[data-djump]");
+                if (c) { city = c.dataset.dcity; render(); }
+                else if (l) { level = l.dataset.dlevel; render(); }
+                else if (j) {
+                    const target = document.getElementById(`hd-lang-${j.dataset.djump}`);
+                    if (target) {
+                        target.scrollIntoView({ behavior: "smooth", block: "start" });
+                        target.setAttribute("tabindex", "-1");
+                        target.focus({ preventScroll: true });
+                    }
+                }
+            });
+            document.getElementById("deskList").addEventListener("click", e => {
+                const b = e.target.closest("[data-empty-host]");
+                if (b) H.openHostSheet(b);
+            });
 
             document.getElementById("cityChips").addEventListener("click", e => {
                 const chip = e.target.closest("[data-city]");

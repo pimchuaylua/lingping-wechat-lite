@@ -47,6 +47,7 @@
      * (sets textContent), data-i18n-html (sets innerHTML — only for
      * dictionary entries that intentionally contain markup like <br>/<b>),
      * data-i18n-placeholder (sets the placeholder attribute), or
+     * data-i18n-aria-label (sets aria-label, for icon-only buttons),
      * data-i18n-label (sets the label attribute — needed for <optgroup>,
      * whose visible text is an attribute, not content) under `root`
      * (defaults to the whole document). Static markup gets translated
@@ -65,6 +66,10 @@
         });
         (root || document).querySelectorAll('[data-i18n-placeholder]').forEach(el => {
             el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
+        });
+        // Icon-only buttons: their accessible name.
+        (root || document).querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+            el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria-label')));
         });
     }
     window.applyTranslations = applyTranslations;

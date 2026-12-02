@@ -13,16 +13,16 @@
             location.replace(`login.html?returnUrl=${encodeURIComponent(location.href)}`);
         }
     </script>
-    <script src="js/translate.js?v=20260911"></script>
-    <script src="js/translations.js?v=202611261"></script>
+    <script src="js/translate.js?v=202612024"></script>
+    <script src="js/translations.js?v=202612032"></script>
     <script src="js/utils.js?v=20260113"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
     <script src="js/booking.js?v=202612021"></script>
     <script src="js/event-card.js?v=202612012"></script>
-    <script src="js/cohost-picker.js?v=202611093"></script>
+    <script src="js/cohost-picker.js?v=202612025"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612022"></script>
-    <link rel="stylesheet" href="assets/mainpage_style.css?v=202611111">
+    <script src="js/host-slots.js?v=202612025"></script>
+    <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612019">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612033">
 </head>
 
 <body class="hs-page">
@@ -38,13 +38,13 @@
         <div class="hs-band" id="headerBand">
             <div class="lp-backbar">
                 <div class="lp-backbar-left">
-                    <button type="button" class="lp-back" id="backBtn" aria-label="Back"></button>
-                    <h1 class="lp-backbar-title" id="barTitle">Host this session</h1>
+                    <button type="button" class="lp-back" id="backBtn" aria-label="Back" data-i18n-aria-label="hsBack"></button>
+                    <h1 class="lp-backbar-title" id="barTitle" data-i18n="hsHostThisSession">Host this session</h1>
                 </div>
             </div>
         </div>
         <div id="claimRoot" aria-live="polite">
-            <p class="hs-status">Loading…</p>
+            <p class="hs-status" data-i18n="hsLoading">Loading…</p>
         </div>
     </main>
     <div class="hs-toast" id="toast" role="status" hidden></div>
@@ -54,6 +54,8 @@
 
         (function () {
             const H = HostSlots;
+            const tr = H.tr;
+            document.title = tr("hsHostThisSession");
             const esc = H.esc;
             const userId = localStorage.getItem("userId");
             const sessionId = new URLSearchParams(location.search).get("sessionId");
@@ -135,7 +137,7 @@
 
             function statusHtml(text, linkToSlots = true) {
                 return `<div class="hc-taken"><p class="hc-taken-text">${esc(text)}</p>
-                    ${linkToSlots ? `<a class="btn-primary" href="${H.LINKS.slots}">See all weekly slots</a>` : ""}</div>`;
+                    ${linkToSlots ? `<a class="btn-primary" href="${H.LINKS.slots}">${esc(tr("hsSeeAllSlots"))}</a>` : ""}</div>`;
             }
 
             /* ---------- 5a: the form ---------- */
@@ -147,20 +149,20 @@
                         ${summaryHtml(s)}
 
                         <div class="hc-field">
-                            <label class="hc-label" for="topic">What do you want to talk about?</label>
+                            <label class="hc-label" for="topic">${esc(tr("hsTopicLabel"))}</label>
                             <input class="hc-input" id="topic" name="topic" type="text" maxlength="${TOPIC_MAX}" required
                                 autocomplete="off" aria-describedby="topicError" value="${esc(draft.topic || "")}">
                             <p class="hc-error" id="topicError" hidden></p>
                         </div>
 
                         <div class="hc-field">
-                            <label class="hc-label" for="desc">A line or two for members <span class="hc-label-opt">(optional)</span></label>
+                            <label class="hc-label" for="desc">${esc(tr("hsDescLabel"))} <span class="hc-label-opt">${esc(tr("hsOptional"))}</span></label>
                             <textarea class="hc-textarea" id="desc" name="desc" maxlength="${DESC_MAX}" aria-describedby="descCount">${esc(draft.desc || "")}</textarea>
                             <div class="hc-count" id="descCount"></div>
                         </div>
 
                         <div class="hc-field">
-                            <span class="hc-label" id="photoLabel">Cover photo <span class="hc-label-opt">(optional)</span></span>
+                            <span class="hc-label" id="photoLabel">${esc(tr("hsPhotoLabel"))} <span class="hc-label-opt">${esc(tr("hsOptional"))}</span></span>
                             <div id="photoBox"></div>
                             <input type="file" id="photoInput" accept="image/jpeg,image/png" class="hc-file" aria-labelledby="photoLabel" tabindex="-1">
                             <p class="hc-error" id="photoError" role="alert" hidden></p>
@@ -172,12 +174,12 @@
 
                         <label class="hc-check">
                             <input type="checkbox" id="agree" aria-describedby="agreeError">
-                            <span>I'll be there 5 min early. If plans change, I'll let Lingping know at least 24 hours before.</span>
+                            <span>${esc(tr("hsAgree"))}</span>
                         </label>
                         <p class="hc-error" id="agreeError" hidden></p>
 
-                        <button type="submit" class="btn-primary hc-submit" id="submitBtn">Host this session</button>
-                        <p class="hc-note">It goes live straight away. First come, first served.</p>
+                        <button type="submit" class="btn-primary hc-submit" id="submitBtn">${esc(tr("hsHostThisSession"))}</button>
+                        <p class="hc-note">${esc(tr("hsGoesLive"))}</p>
                         <p class="hc-error hc-save-error" id="saveError" role="alert" hidden></p>
                     </form>`;
 
@@ -204,7 +206,7 @@
 
                 CohostPicker.mount(document.getElementById("cohostMount"), {
                     hostId: userId,
-                    hostName: localStorage.getItem("username") || "You",
+                    hostName: localStorage.getItem("username") || tr("hsYouName"),
                     hostPic: "",
                     max: 3
                 });
@@ -234,13 +236,13 @@
                 if (!btn) return;
                 btn.disabled = busy;
                 btn.setAttribute("aria-busy", String(busy));
-                btn.innerHTML = busy ? `<span class="hc-spinner" aria-hidden="true"></span><span>Saving…</span>` : "Host this session";
+                btn.innerHTML = busy ? `<span class="hc-spinner" aria-hidden="true"></span><span>${esc(tr("hsSaving"))}</span>` : esc(tr("hsHostThisSession"));
             }
 
             function showSaveError(message) {
                 const el = document.getElementById("saveError");
                 if (!el) return;
-                el.textContent = message || "Couldn't save. Please try again.";
+                el.textContent = message || tr("hsSaveError");
                 el.hidden = false;
             }
 
@@ -255,19 +257,19 @@
                     box.innerHTML = `
                         <button type="button" class="hc-photo-add" data-photo-pick aria-describedby="photoHint">
                             <span aria-hidden="true">${H.icon("image", 24, 1.8)}</span>
-                            <span class="hc-photo-add-title">Add a cover photo</span>
-                            <span class="hc-photo-hint" id="photoHint">JPG or PNG, up to 5 MB. No photo? We'll use the usual one.</span>
+                            <span class="hc-photo-add-title">${esc(tr("hsPhotoAdd"))}</span>
+                            <span class="hc-photo-hint" id="photoHint">${esc(tr("hsPhotoHint"))}</span>
                         </button>`;
                     return;
                 }
                 box.innerHTML = `
                     <div class="hc-photo-preview">
-                        <img src="${esc(src)}" alt="Your cover photo">
-                        ${photo.uploading ? `<span class="hc-photo-status"><span class="hc-spinner" aria-hidden="true"></span>Uploading…</span>` : ""}
+                        <img src="${esc(src)}" alt="${esc(tr("hsPhotoAlt"))}">
+                        ${photo.uploading ? `<span class="hc-photo-status"><span class="hc-spinner" aria-hidden="true"></span>${esc(tr("hsPhotoUploading"))}</span>` : ""}
                     </div>
                     <div class="hc-photo-actions">
-                        <button type="button" class="hc-photo-btn" data-photo-pick>Change photo</button>
-                        <button type="button" class="hc-photo-btn" data-photo-remove>Remove</button>
+                        <button type="button" class="hc-photo-btn" data-photo-pick>${esc(tr("hsPhotoChange"))}</button>
+                        <button type="button" class="hc-photo-btn" data-photo-remove>${esc(tr("hsPhotoRemove"))}</button>
                     </div>`;
             }
 
@@ -275,8 +277,8 @@
                 const file = e.target.files[0];
                 e.target.value = ""; // picking the same file again still fires change
                 if (!file) return;
-                if (!PHOTO_TYPES.includes(file.type)) return setError("photo", "Please pick a JPG or PNG photo.");
-                if (file.size > PHOTO_MAX_BYTES) return setError("photo", "That photo is over 5 MB. Please pick a smaller one.");
+                if (!PHOTO_TYPES.includes(file.type)) return setError("photo", tr("hsPhotoType"));
+                if (file.size > PHOTO_MAX_BYTES) return setError("photo", tr("hsPhotoSize"));
                 setError("photo", "");
 
                 const previewUrl = URL.createObjectURL(file);
@@ -293,7 +295,7 @@
                     console.error("Cover photo upload failed", err);
                     photo = { url: "", uploading: null, failed: true };
                     renderPhotoBox();
-                    setError("photo", "Couldn't upload the photo. Try again, or tap Host this session to use the usual photo.");
+                    setError("photo", tr("hsPhotoFailed"));
                 }).finally(() => URL.revokeObjectURL(previewUrl));
             }
 
@@ -318,10 +320,10 @@
                 const desc = document.getElementById("desc").value.trim();
                 const agreed = document.getElementById("agree").checked;
 
-                const topicMsg = !topic ? "Please add a topic."
-                    : topic.length < TOPIC_MIN ? `Please use at least ${TOPIC_MIN} characters.` : "";
+                const topicMsg = !topic ? tr("hsErrTopic")
+                    : topic.length < TOPIC_MIN ? tr("hsErrTopicShort", { min: TOPIC_MIN }) : "";
                 setError("topic", topicMsg);
-                setError("agree", agreed ? "" : "Please tick the box to confirm.");
+                setError("agree", agreed ? "" : tr("hsErrAgree"));
                 const firstBad = topicMsg ? document.getElementById("topic") : !agreed ? document.getElementById("agree") : null;
                 if (firstBad) {
                     firstBad.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -383,7 +385,7 @@
                     if (after && !hostIdsOf(after).includes(userId)) return showTaken(fresh);
 
                     try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) { }
-                    showConfirmation(after || { ...fresh, title: topic, fullDescription: desc || fresh.fullDescription, photoUrl: photo.url || fresh.photoUrl, hosts: [{ _id: userId, displayName: localStorage.getItem("username") || "You" }] });
+                    showConfirmation(after || { ...fresh, title: topic, fullDescription: desc || fresh.fullDescription, photoUrl: photo.url || fresh.photoUrl, hosts: [{ _id: userId, displayName: localStorage.getItem("username") || tr("hsYouName") }] });
                 } catch (err) {
                     console.error(err);
                     setBusy(false);
@@ -395,20 +397,18 @@
 
             async function showTaken(s) {
                 saveDraft();
-                document.getElementById("barTitle").textContent = "Host this session";
+                document.getElementById("barTitle").textContent = tr("hsHostThisSession");
                 root.innerHTML = `
                     <div class="hc-taken">
-                        <p class="hc-taken-text">Someone just took this slot. Here are other open dates for this session:</p>
-                        <div id="otherDates"><p class="hs-status">Looking for other dates…</p></div>
-                        <a class="btn-primary" href="${H.LINKS.slots}">See all weekly slots</a>
+                        <p class="hc-taken-text">${esc(tr("hsTakenText"))}</p>
+                        <div id="otherDates"><p class="hs-status">${esc(tr("hsLookingDates"))}</p></div>
+                        <a class="btn-primary" href="${H.LINKS.slots}">${esc(tr("hsSeeAllSlots"))}</a>
                     </div>`;
                 const box = document.getElementById("otherDates");
                 if (!s) { box.innerHTML = ""; return; }
                 try {
-                    const from = new Date(), to = new Date();
-                    to.setDate(to.getDate() + 13);
-                    const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-                    const params = new URLSearchParams({ fromDate: fmt(from), toDate: fmt(to), level: levelIdOf(s) });
+                    // Any upcoming date of the same schedule, however far ahead.
+                    const params = new URLSearchParams({ level: levelIdOf(s), status: "future" });
                     const res = await fetch(`${BASE_URL}/reading-sessions?${params}`, { headers });
                     const json = res.ok ? await res.json() : { data: [] };
                     const key = H.scheduleKey(s, options);
@@ -420,7 +420,7 @@
                         ? `<div class="hs-grid">${others.map(x => H.dateTileHtml(new Date(x.startTime), {
                             tag: "a", href: H.claimUrl(x._id), label: H.tileLabel(x, options), foot: H.COPY.host
                         })).join("")}</div>`
-                        : `<p class="hs-status">No other open dates for this session right now.</p>`;
+                        : `<p class="hs-status">${esc(tr("hsNoOtherDates"))}</p>`;
                 } catch (err) {
                     console.error(err);
                     box.innerHTML = "";
@@ -466,32 +466,32 @@
                 const I = H.icon;
 
                 document.getElementById("headerBand").hidden = true;
-                document.title = "You're hosting!";
+                document.title = tr("hsDoneTitle");
                 root.innerHTML = `
                     <div class="hd-wrap">
-                        <a class="hd-home" href="index.html">${I("back", 22, 2)}<span>Home</span></a>
+                        <a class="hd-home" href="index.html">${I("back", 22, 2)}<span>${esc(tr("hsHome"))}</span></a>
                         <div class="hd-check" aria-hidden="true">${I("check", 28, 2.6)}</div>
-                        <h1 class="hd-title" tabindex="-1" id="hdTitle">You're hosting!</h1>
-                        <p class="hd-sub">Your session is live. Members can join now.</p>
+                        <h1 class="hd-title" tabindex="-1" id="hdTitle">${esc(tr("hsDoneTitle"))}</h1>
+                        <p class="hd-sub">${esc(tr("hsDoneSub"))}</p>
 
                         <div class="hd-preview"><div class="card" id="previewCard" style="cursor:pointer">
                             ${buildEventCard(card, { isOnline: !!s.online || s.type === "online", viewer: null })}
                         </div></div>
 
                         <section class="hd-box" aria-labelledby="inviteTitle">
-                            <h2 class="hd-box-title" id="inviteTitle">Invite people you like</h2>
-                            <p class="hd-box-text">Hosting is more fun with friends in the room. Share your session.</p>
+                            <h2 class="hd-box-title" id="inviteTitle">${esc(tr("hsInviteTitle"))}</h2>
+                            <p class="hd-box-text">${esc(tr("hsInviteText"))}</p>
                             <div class="hd-share">
-                                <button type="button" id="copyBtn">${I("copy", 20)}<span>Copy link</span></button>
-                                <button type="button" id="moreBtn">${I("share", 20)}<span>More</span></button>
+                                <button type="button" id="copyBtn">${I("copy", 20)}<span>${esc(tr("hsCopyLink"))}</span></button>
+                                <button type="button" id="moreBtn">${I("share", 20)}<span>${esc(tr("hsMore"))}</span></button>
                             </div>
                         </section>
 
                         <ul class="hd-links">
-                            <li><button type="button" class="hs-linkrow" id="calendarBtn">${I("calendar", 20)}<span>Add to calendar</span></button></li>
-                            <li><a class="hs-linkrow" href="${H.LINKS.tips}">${I("book", 20)}<span>Tips for a great session</span></a></li>
-                            <li><a class="hs-linkrow" href="${H.LINKS.slots}">${I("plus", 20)}<span>Host another date</span></a></li>
-                            <li><a class="hs-linkrow hs-linkrow--red" href="${H.LINKS.contact}">${I("undo", 20)}<span>Plans changed? Contact us<small>We'll free up the slot for you</small></span></a></li>
+                            <li><button type="button" class="hs-linkrow" id="calendarBtn">${I("calendar", 20)}<span>${esc(tr("hsAddCalendar"))}</span></button></li>
+                            <li><a class="hs-linkrow" href="${H.LINKS.tips}">${I("book", 20)}<span>${esc(tr("hsTips"))}</span></a></li>
+                            <li><a class="hs-linkrow" href="${H.LINKS.slots}">${I("plus", 20)}<span>${esc(tr("hsHostAnother"))}</span></a></li>
+                            <li><a class="hs-linkrow hs-linkrow--red" href="${H.LINKS.contact}">${I("undo", 20)}<span>${esc(tr("hsPlansChanged"))}<small>${esc(tr("hsFreeSlot"))}</small></span></a></li>
                         </ul>
                     </div>`;
                 document.getElementById("hdTitle").focus();
@@ -502,7 +502,7 @@
                 };
                 document.getElementById("copyBtn").onclick = async () => {
                     await copyText(shareUrl);
-                    toast("Link copied");
+                    toast(tr("hsLinkCopied"));
                 };
                 document.getElementById("moreBtn").onclick = () => shareInvite(H.buildInviteMessage(s, options));
                 document.getElementById("calendarBtn").onclick = () => {
@@ -525,7 +525,7 @@
                     }
                 }
                 await copyText(message);
-                toast("Invite message copied");
+                toast(tr("hsInviteCopied"));
             }
 
             async function copyText(text) {
@@ -558,25 +558,25 @@
 
             async function init() {
                 if (!sessionId) {
-                    root.innerHTML = statusHtml("We couldn't find this slot.");
+                    root.innerHTML = statusHtml(tr("hsNotFound"));
                     return;
                 }
                 try {
                     [session, options] = await Promise.all([getSession(), loadSessionOptions()]);
                 } catch (err) {
                     console.error(err);
-                    root.innerHTML = `<div class="hs-status hs-status--error">Couldn't load this slot.<br>
-                        <button type="button" class="hs-retry" id="retryBtn">Try again</button></div>`;
+                    root.innerHTML = `<div class="hs-status hs-status--error">${esc(tr("hsLoadSlotError"))}<br>
+                        <button type="button" class="hs-retry" id="retryBtn">${esc(tr("hsTryAgain"))}</button></div>`;
                     document.getElementById("retryBtn").onclick = init;
                     return;
                 }
                 if (!session) {
-                    root.innerHTML = statusHtml("We couldn't find this slot.");
+                    root.innerHTML = statusHtml(tr("hsNotFound"));
                 } else if (hostIdsOf(session).includes(userId)) {
                     showConfirmation(session);
                 } else if (!H.isOpenSlot(session)) {
                     if (session.canceledAt || new Date(session.startTime) <= new Date()) {
-                        root.innerHTML = statusHtml("This session isn't open for hosting any more.");
+                        root.innerHTML = statusHtml(tr("hsNotOpen"));
                     } else {
                         showTaken(session);
                     }

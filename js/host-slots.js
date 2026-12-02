@@ -11,57 +11,51 @@
  *   HostSlots.openHostSheet(trigger)      "What do you want to host?" sheet
  *   HostSlots.openWhySheet(trigger)       "Why members host" sheet
  *   HostSlots.setUpcomingCount(n)             the "N upcoming slots" pill in the Host sheet
- *   HostSlots.homeCardHtml(slots, count, opts)   1B hosting card on index.html
  *   HostSlots.openSlotCardHtml(s, { isOnline, viewer })   "Topic: you choose" card in the day list
  *   HostSlots.claimUrl(id) / slotsUrl(levelId) / loginUrl(returnTo)
  *
  * Needs js/host-content.js (icons, Bring an Idea chips, links). The day-list card
  * also needs js/event-card.js and js/render-langague-level.js, like the normal card.
- * Copy is English only for now; it all lives in COPY below.
+ * Copy (en / zh / th) lives in js/translations.js; tr(key, vars) reads it.
  */
 (function () {
     const C = window.HostContent;
 
-    const COPY = {
-        hostSheetTitle: "What do you want to host?",
-        weeklyTitle: "Weekly session",
-        weeklyText: "We set the time, you bring the topic. Pick an open slot in the schedule.",
-        ownTitle: "Your own event",
-        ownText: "Any time, any place, any idea. Pick a starting point:",
-        whyLink: "Why do members host?",
-        upcomingSlots: n => `${n} upcoming ${n === 1 ? "slot" : "slots"}`,
-        close: "Close",
+    // All copy is in js/translations.js (en / zh / th). tr() looks a key up in
+    // the site language and fills {name} placeholders.
+    function tr(key, vars) {
+        const text = typeof t === "function" ? t(key) : key;
+        return vars ? String(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text;
+    }
+    const trCount = (oneKey, manyKey, n) => tr(n === 1 ? oneKey : manyKey, { n });
 
-        whyTitle: "Why members host",
-        whySub: "We asked our hosts what they get out of it. Here's what they said.",
-        needTitle: "What do I need to do?",
-        needText: "Pick a topic, bring a few questions, get everyone chatting. Relaxed, no teaching needed. Not a class, just a good conversation.",
-        seeOpenSlots: "See open slots",
+    // City names from GET /levels are English; same keys as the home city picker (filter-bar.js).
+    const CITY_KEYS = { "Bangkok": "cityBangkok", "Chiang Mai": "cityChiangMai", "Phuket": "cityPhuket", "Chengdu": "cityChengdu", "Guangzhou": "cityGuangzhou", "Hong Kong": "cityHongKong" };
+    const cityLabel = name => (CITY_KEYS[name] ? tr(CITY_KEYS[name]) : name);
 
-        needsHost: "NEEDS A HOST",
-        cardTitle: "Host a discussion",
-        cardText: "Talk about what you love, connect with others, share knowledge, and explore new perspectives.",
-        host: "Host",
-        ownEventLink: "Or host your own event: any time, any place",
-        seeWeekly: "See our weekly slots",
-        whyHost: "Why host?",
-
-        topicYouChoose: "Topic: you choose",
-        openToHost: "Open to host",
-        with: "With",
-        you: "You?",
-        hostThis: "Host this"
+    // Short names the pages use (H.COPY.host …), read in the current language.
+    const COPY_KEYS = {
+        hostSheetTitle: "hsHostSheetTitle", weeklyTitle: "hsWeeklyTitle", weeklyText: "hsWeeklyText",
+        ownTitle: "hsOwnTitle", ownText: "hsOwnText", whyLink: "hsWhyLink", close: "hsClose",
+        whyTitle: "hsWhyTitle", whySub: "hsWhySub", needTitle: "hsNeedTitle", needText: "hsNeedText",
+        seeOpenSlots: "hsSeeOpenSlots", host: "hsHost", whyHost: "hsWhyHost",
+        topicYouChoose: "hsTopicYouChoose", openToHost: "hsOpenToHost", with: "hsWith", you: "hsYou", hostThis: "hsHostThis"
     };
+    const COPY = { upcomingSlots: n => trCount("hsUpcomingOne", "hsUpcomingMany", n) };
+    Object.entries(COPY_KEYS).forEach(([name, key]) => Object.defineProperty(COPY, name, { get: () => tr(key), enumerable: true }));
 
-    // Exact copy from the prompt (Part 6a). Also the slots page's reasons list.
+    // The five reasons (Why host sheet + slots page list). Titles/texts: hsReason1Title … in translations.js.
     // ink: title colour in the Why sheet; iconInk: icon colour in both places.
     const REASONS = [
-        { title: "Talk about what you love", text: "Choose topics you're passionate about and start conversations that interest you.", tint: "#FFF4E2", ink: "#3A2205", iconInk: "#8A4B00", icon: "chat" },
-        { title: "Connect with people you like", text: "Bring friends together, meet interesting people, and build friendships.", tint: "#EEF0FB", ink: "#262C66", iconInk: "#343C82", icon: "users" },
-        { title: "Share what you know", text: "Share your knowledge, culture, and experiences. Help others learn.", tint: "#E8F3EE", ink: "#1F4A3C", iconInk: "#2E5E4E", icon: "heart" },
-        { title: "Grow your skills", text: "Build confidence, communication, leadership, and social skills.", tint: "#F3EEF5", ink: "#46304F", iconInk: "#5A3D66", icon: "trend" },
-        { title: "Explore new perspectives", text: "Discover different cultures, exchange ideas, and see the world differently.", tint: "#F2F1EE", ink: "#2B2B2B", iconInk: "#444444", icon: "globe" }
-    ];
+        { tint: "#FFF4E2", ink: "#3A2205", iconInk: "#8A4B00", icon: "chat" },
+        { tint: "#EEF0FB", ink: "#262C66", iconInk: "#343C82", icon: "users" },
+        { tint: "#E8F3EE", ink: "#1F4A3C", iconInk: "#2E5E4E", icon: "heart" },
+        { tint: "#F3EEF5", ink: "#46304F", iconInk: "#5A3D66", icon: "trend" },
+        { tint: "#F2F1EE", ink: "#2B2B2B", iconInk: "#444444", icon: "globe" }
+    ].map((r, i) => Object.defineProperties(r, {
+        title: { get: () => tr(`hsReason${i + 1}Title`), enumerable: true },
+        text: { get: () => tr(`hsReason${i + 1}Text`), enumerable: true }
+    }));
 
     const EXTRA_ICONS = {
         heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
@@ -136,7 +130,10 @@
     function dayParts(d) {
         const weekday = d.toLocaleDateString(locale(), { weekday: "short" });
         const month = d.toLocaleDateString(locale(), { month: "short" });
-        return { weekday: weekday.toUpperCase(), shortWeekday: weekday, day: String(d.getDate()), month, long: `${weekday} ${d.getDate()} ${month}` };
+        const long = locale() === "en-US"
+            ? `${weekday} ${d.getDate()} ${month}`
+            : d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
+        return { weekday: weekday.toUpperCase(), shortWeekday: weekday, day: String(d.getDate()), month, long };
     }
 
     // "Thai" + "Beginner" from languages[{ language, proficiencyLevel }].
@@ -166,7 +163,7 @@
     function placeText(s, options) {
         if (s.online || s.type === "online") {
             const platform = platformLabel(s.online, options);
-            return platform ? `Online, ${platform}` : "Online";
+            return platform ? `${tr("tabOnline")}, ${platform}` : tr("tabOnline");
         }
         return s.location || "";
     }
@@ -386,7 +383,7 @@
         try { return localStorage.getItem("lastSelectedLocation") || ""; } catch (e) { return ""; }
     }
 
-    /* ---------------- Home: hosting card (1B) ---------------- */
+    /* ---------------- Date tiles (slots page, claim page) ---------------- */
 
     function dateTileHtml(d, { tag = "span", href = "", label = "", foot = "", cls = "" } = {}) {
         const p = dayParts(d);
@@ -403,46 +400,7 @@
     function tileLabel(s, options) {
         const d = startOf(s);
         const ll = langLevel(s.languages, options);
-        return `${COPY.host} ${[ll.lang, ll.level].filter(Boolean).join(" ")} on ${dayParts(d).long}, ${timeText(d)}`;
-    }
-
-    // slots: all upcoming open slots, sorted. count: all of them.
-    function homeCardHtml(slots, count, options) {
-        if (!slots.length) return "";
-        const rows = slots.slice(0, 2).map(s => {
-            const d = startOf(s);
-            const ll = langLevel(s.languages, options);
-            const place = placeText(s, options);
-            return `
-                <li class="hs-row">
-                    ${dateTileHtml(d, { cls: "hs-tile--sm" })}
-                    <span class="hs-row-body">
-                        <span class="hs-row-title">${esc(ll.lang)}${ll.level ? ` <span class="hs-muted">· ${esc(ll.level)}</span>` : ""}</span>
-                        <span class="hs-row-sub">${esc(timeText(d))}${place ? ` · ${esc(place)}` : ""}</span>
-                    </span>
-                    <a class="hs-host-btn" href="${claimUrl(s.id || s._id)}" aria-label="${esc(tileLabel(s, options))}">${esc(COPY.host)}</a>
-                </li>`;
-        }).join("");
-
-        return `
-            <section class="hs-card" aria-labelledby="hsCardTitle">
-                <div class="hs-card-top">
-                    <div class="hs-card-badges">
-                        <span class="hs-needs">${esc(COPY.needsHost)}</span>
-                        <span class="hs-count">${esc(COPY.upcomingSlots(count))}</span>
-                    </div>
-                    <h2 class="hs-card-title" id="hsCardTitle">${esc(COPY.cardTitle)}</h2>
-                    <p class="hs-card-text">${esc(COPY.cardText)}</p>
-                </div>
-                <ul class="hs-rows">${rows}</ul>
-                <button type="button" class="hs-ownlink" onclick="HostSlots.openHostSheet(this)">
-                    <span>${esc(COPY.ownEventLink)}</span>${icon("chevronRight", 16, 2.2)}
-                </button>
-                <div class="hs-card-btns">
-                    <a class="btn-primary hs-btn-weekly" href="${slotsUrl(currentLevelId())}">${esc(COPY.seeWeekly)}</a>
-                    <button type="button" class="hs-btn-why" onclick="HostSlots.openWhySheet(this)">${esc(COPY.whyHost)}</button>
-                </div>
-            </section>`;
+        return tr("hsTileLabel", { what: [ll.lang, ll.level].filter(Boolean).join(" "), date: dayParts(d).long, time: timeText(d) });
     }
 
     /* ---------------- Day list: "Topic: you choose" card (3c) ---------------- */
@@ -507,7 +465,12 @@
     }
 
     // "7:00–8:00 PM", or "11:00 AM–12:30 PM" when AM/PM differ. In the session's timezone.
+    // Chinese / Thai use the 24-hour clock: "19:00–20:00".
     function timeRangeText(start, end, tz) {
+        if (locale() !== "en-US") {
+            const f = d => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+            return `${f(start)}–${f(end)}`;
+        }
         const fmt = d => {
             const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(d);
             const get = type => parts.find(p => p.type === type)?.value || "";
@@ -524,18 +487,18 @@
         return new URL(`event-detail.html?sessionId=${encodeURIComponent(sessionId)}&utm_source=host_invite`, location.href).href;
     }
 
-    // Plain-text invite (no markdown). Never includes the meeting link, room
+    // Plain-text invite (no markdown), in the site language. Never includes the meeting link, room
     // number or password: those are only for booked members.
     function buildInviteMessage(s, options) {
         const tz = sessionTimeZone(s);
         const start = new Date(s.startTimeISO || s.startTime);
         const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
-        const date = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(start);
+        const date = new Intl.DateTimeFormat(locale(), { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(start);
 
         let placeLine;
         if (s.online || s.type === "online") {
             const platform = platformLabel(s.online, options || s.options);
-            placeLine = platform ? `💻 Online · ${platform}` : "💻 Online";
+            placeLine = platform ? `💻 ${tr("tabOnline")} · ${platform}` : `💻 ${tr("tabOnline")}`;
         } else {
             const location = String(s.location || "").trim();
             const city = String(s.city || s.levelName || (typeof s.level === "string" ? s.level : "") || "").trim();
@@ -547,12 +510,12 @@
         }
 
         return [
-            `Hi! I'll be hosting ${stripTitleSuffix(s.title)}. I'd love to personally invite you to join!`,
+            tr("hsInviteHello", { title: stripTitleSuffix(s.title) }),
             "",
             `🗓 ${date} · ${timeRangeText(start, end, tz)} (${tzLabel(tz, start)})`,
             placeLine,
             "",
-            `Details & RSVP here: ${inviteUrl(s._id || s.id)}`
+            tr("hsInviteRsvp", { url: inviteUrl(s._id || s.id) })
         ].join("\n");
     }
 
@@ -566,18 +529,18 @@
     function detailHostCardHtml(s) {
         const d = startOf(s);
         const ll = langLevel(s.languages, s.options);
-        const aria = `Host this session: ${[ll.lang, ll.level].filter(Boolean).join(" ")}, ${dayParts(d).long} ${timeText(d)}`;
+        const aria = tr("hsHostThisSessionAria", { what: [ll.lang, ll.level].filter(Boolean).join(" "), date: dayParts(d).long, time: timeText(d) });
         return `
             <div class="hs-detail-card">
                 <div class="hs-detail-row">
                     <span class="hs-detail-plus" aria-hidden="true">${icon("plus", 20, 2.4)}</span>
                     <div>
-                        <h3 class="hs-detail-title">No host yet. You?</h3>
-                        <p class="hs-detail-text">Pick the topic and lead the conversation. Talk about what you love, connect with others, share knowledge, and explore new perspectives.</p>
+                        <h3 class="hs-detail-title">${esc(tr("hsNoHostTitle"))}</h3>
+                        <p class="hs-detail-text">${esc(tr("hsNoHostText"))}</p>
                     </div>
                 </div>
                 <div class="hs-detail-btns">
-                    <a class="hs-detail-host" href="${claimUrl(s.id || s._id)}" aria-label="${esc(aria)}">Host this session</a>
+                    <a class="hs-detail-host" href="${claimUrl(s.id || s._id)}" aria-label="${esc(aria)}">${esc(tr("hsHostThisSession"))}</a>
                     <button type="button" class="hs-detail-why" aria-haspopup="dialog" onclick="HostSlots.openWhySheet(this)">${esc(COPY.whyHost)}</button>
                 </div>
             </div>`;
@@ -585,13 +548,13 @@
 
     window.HostSlots = {
         openPillHtml, detailHostCardHtml,
-        buildInviteMessage, stripTitleSuffix, sessionTimeZone,
+        buildInviteMessage, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
         COPY, REASONS, LINKS,
         isOpenSlot, startOf, langLevel, placeText, platformLabel, scheduleKey, flagHtml, flagCircleHtml,
         FILTER_STYLES, filterChipHtml,
         dayParts, timeText, dateTileHtml, tileLabel, icon, esc,
         claimUrl, slotsUrl, loginUrl,
         openHostSheet, openWhySheet, closeSheet, setUpcomingCount,
-        homeCardHtml, openSlotCardHtml
+        openSlotCardHtml
     };
 })();

@@ -9,13 +9,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="icon" type="image/png" href="assets/logos/favicon.png">
     <!-- Styles -->
-    <link rel="stylesheet" href="assets/mainpage_style.css?v=202611111">
+    <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
 
     <!-- Config & Booking -->
     <script src="config.js"></script>
     <script src="js/dropdown.js?v=202611111"></script>
-    <script src="js/translate.js?v=20260911"></script>
-    <script src="js/translations.js?v=202611261"></script>
+    <script src="js/translate.js?v=202612024"></script>
+    <script src="js/translations.js?v=202612032"></script>
     <script src="js/auth.js?v=20260312"></script>
     <script src="js/booking.js?v=202612021"></script>
     <script src="js/utils.js?v=20250210?v=20260113"></script>
@@ -31,8 +31,9 @@
     <link rel="stylesheet" href="assets/feed_style.css?v=202611263">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612019">
-    <script src="js/specials.js?v=202611262"></script>
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612033">
+    <link rel="stylesheet" href="assets/home-compact.css?v=202612029">
+    <script src="js/specials.js?v=202612023"></script>
 
     <meta property="og:title" content="Lingping Club" />
     <meta property="og:description"
@@ -42,7 +43,7 @@
     <meta property="og:type" content="website" />
 </head>
 
-<body class="has-bottomnav">
+<body class="has-bottomnav lp-home">
     <div class="container">
         <div id="header"></div>
 
@@ -60,7 +61,7 @@
             <!-- Desktop has no bottom bar, so + Host sits with the tabs. -->
             <button type="button" class="lp-browsetab lp-browsetab--host" aria-haspopup="dialog" onclick="HostSlots.openHostSheet(this)">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                <span>Host</span>
+                <span data-i18n="navHostTab">Host</span>
             </button>
         </div>
 
@@ -208,11 +209,11 @@
                     </div>
                 </div>
 
-                <button type="button" class="lp-searchbar" id="lpSearchbar" onclick="FilterBar.toggleSearchExpand()">
-                    <svg class="lp-mag" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2.4">
-                        <circle cx="11" cy="11" r="7" />
-                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                <button type="button" class="lp-searchbar" id="lpSearchbar" aria-label="Filters" data-i18n-aria-label="btnFilters" aria-controls="lpSearchExpand" onclick="FilterBar.toggleSearchExpand()">
+                    <svg class="lp-mag" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2" stroke-linecap="round">
+                        <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="17" x2="20" y2="17" />
+                        <circle cx="9" cy="7" r="2.4" fill="#fff" /><circle cx="15" cy="17" r="2.4" fill="#fff" />
                     </svg>
                     <span class="lp-searchbar-label" data-i18n="searchStart">Start exploring</span>
                     <span class="lp-badge" id="lpSearchBadge" hidden>0</span>
@@ -254,11 +255,8 @@
             </div>
         </div>
 
-        <!-- Specials (js/specials.js): hidden when there are none -->
-        <section class="sp-row-wrap" id="specialsRow" aria-label="Specials" hidden></section>
-
-        <!-- Open weekly slots that need a host (js/host-slots.js): empty when none are coming up -->
-        <div class="hs-card-wrap" id="hostSlotsCard"></div>
+        <!-- "This week at Lingping": specials + host card (js/home-strip.js). Hidden when empty. -->
+        <section class="hb-strip" id="homeStrip" aria-labelledby="homeStripTitle" hidden></section>
 
         <!-- 🔹 Events -->
         <div id="eventList"></div>
@@ -329,7 +327,7 @@
                 <span class="lp-bottomnav-plus" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 </span>
-                <span>Host</span>
+                <span data-i18n="navHostTab">Host</span>
             </button>
             <button type="button" class="lp-bottomnav-item" id="lpNavFeed" onclick="setBrowseTab('feed')">
                 <span class="lp-bottomnav-icon">
@@ -532,10 +530,11 @@
 
     <script src="js/event-card.js?v=202612012"></script>
     <script src="js/cities.js?v=202611111"></script>
-    <script src="js/filter-bar.js?v=202611261"></script>
+    <script src="js/filter-bar.js?v=202612026"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-nudges.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612022"></script>
+    <script src="js/host-nudges.js?v=202612023"></script>
+    <script src="js/host-slots.js?v=202612025"></script>
+    <script src="js/home-strip.js?v=202612024"></script>
     <script src="js/feed-share.js?v=20261012"></script>
     <script src="js/feed.js?v=202611261"></script>
     <script>
@@ -892,39 +891,10 @@
         window.refreshSessionCards = () => loadSessions();
 
         async function loadSessions() {
-            Specials.loadRow(currentLevel);
+            HomeStrip.load(currentLevel);
             const raw = await getReadingSessions(currentFromDate, currentToDate);
             sessions = mapSessions(raw);
             renderEvents();
-            renderHostSlotsCard();
-        }
-
-        /* ---------------- HOSTING CARD: open weekly slots (js/host-slots.js) ---------------- */
-
-        let hostCardSeq = 0;
-
-        // Every upcoming open slot for the selected mode/city, however far ahead.
-        // status=future makes the API ignore dates and return all future sessions.
-        async function renderHostSlotsCard() {
-            const seq = ++hostCardSeq;
-            const el = document.getElementById("hostSlotsCard");
-
-            let upcoming = [];
-            try {
-                const params = new URLSearchParams({ level: currentLevel, status: "future" });
-                const res = await fetch(`${BASE_URL}/reading-sessions?${params}`, { headers: { "X-API-KEY": API_KEY } });
-                const json = res.ok ? await res.json() : { data: [] }; // 404 = no sessions
-                upcoming = mapSessions(Array.isArray(json.data) ? json.data : []);
-            } catch (err) {
-                console.error("Failed to load upcoming open slots", err);
-            }
-            if (seq !== hostCardSeq) return; // the city changed meanwhile
-
-            const open = upcoming
-                .filter(HostSlots.isOpenSlot)
-                .sort((a, b) => new Date(a.startTimeISO) - new Date(b.startTimeISO));
-            HostSlots.setUpcomingCount(open.length);
-            el.innerHTML = HostSlots.homeCardHtml(open, open.length, eventOptions);
         }
 
         // Back from claiming a slot (bfcache): reload so the claimed slot disappears.
@@ -992,8 +962,7 @@
 
             sessions = mapSessions(raw);
             renderEvents();
-            renderHostSlotsCard();
-            Specials.loadRow(currentLevel);
+            HomeStrip.load(currentLevel);
         }
 
         Auth.renderNav();
