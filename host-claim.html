@@ -14,14 +14,14 @@
         }
     </script>
     <script src="js/translate.js?v=202612024"></script>
-    <script src="js/translations.js?v=202612038"></script>
-    <script src="js/utils.js?v=20260113"></script>
+    <script src="js/translations.js?v=202612045"></script>
+    <script src="js/utils.js?v=202612045"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
-    <script src="js/booking.js?v=202612021"></script>
-    <script src="js/event-card.js?v=202612012"></script>
+    <script src="js/booking.js?v=202612045"></script>
+    <script src="js/event-card.js?v=202612045"></script>
     <script src="js/cohost-picker.js?v=202612025"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612038"></script>
+    <script src="js/host-slots.js?v=202612045"></script>
     <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612038">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612041">
 </head>
 
 <body class="hs-page">
@@ -126,12 +126,13 @@
             function whenText(s) {
                 const start = new Date(s.startTime);
                 const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
-                return `${H.timeText(start)} – ${H.timeText(end)} (${Utils.getTimeZoneName()})`;
+                const tz = H.zoneFor(s); // device time online, the city's time in person
+                return `${H.timeText(start, tz)} – ${H.timeText(end, tz)} (${Utils.sessionZoneName(s)})`;
             }
 
             function summaryHtml(s) {
                 const d = new Date(s.startTime);
-                const p = H.dayParts(d);
+                const p = H.dayParts(d, H.zoneFor(s));
                 const ll = H.langLevel(s.languages, options);
                 const place = H.placeText(s, options);
                 return `
@@ -142,7 +143,7 @@
                             <span class="hc-tile-month">${esc(p.month)}</span>
                         </span>
                         <div>
-                            <p class="hc-summary-title">${esc(ll.lang)}${ll.level ? ` <span class="hs-muted">· ${esc(ll.level)}</span>` : ""}</p>
+                            <p class="hc-summary-title">${esc(ll.lang)} ${H.levelTagHtml(ll.levels, options)}</p>
                             <p class="hc-summary-sub">${esc(p.long)} · ${esc(whenText(s))}${place ? ` · ${esc(place)}` : ""}</p>
                         </div>
                     </div>`;
@@ -459,6 +460,7 @@
                         .slice(0, 3);
                     box.innerHTML = others.length
                         ? `<div class="hs-grid">${others.map(x => H.dateTileHtml(new Date(x.startTime), {
+                            tz: H.zoneFor(x),
                             tag: "a", href: H.claimUrl(x._id), label: H.tileLabel(x, options), foot: H.COPY.host
                         })).join("")}</div>`
                         : `<p class="hs-status">${esc(tr("hsNoOtherDates"))}</p>`;

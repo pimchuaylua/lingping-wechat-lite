@@ -549,14 +549,15 @@ function formatReadingSessionToDisplay(s, eventOptions) {
         ? hostObjects.map(h => h.name).join(", ")
         : "TBA";
 
-    console.log(s);
+    // Online: the device's time; in person: the event's local time (Utils.sessionTimeZone).
+    const tz = Utils.sessionTimeZone(s);
     return {
         id: s._id,
         startTimeISO: s.startTime,
-        startTime: start, // 🔑 keep for sorting
-        date: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`,
-        startTime: `${Utils.formatTime(start)}`,
-        time: `${Utils.formatTime(start)}–${Utils.formatTime(end)}`,
+        tz,
+        date: Utils.dateKey(start, tz),
+        startTime: `${Utils.formatTime(start, tz)}`,
+        time: `${Utils.formatTime(start, tz)}–${Utils.formatTime(end, tz)}`,
         title: s.title,
         description: s.shortDescription,
         fullDescription: s.fullDescription,
@@ -594,7 +595,7 @@ function mapBookingsToSessions(bookings, eventOptions) {
         .map(b => {
             return formatReadingSessionToDisplay(b.readingSession, eventOptions);
         })
-        .sort((a, b) => a.startTime - b.startTime); // 🔽 order by time
+        .sort((a, b) => new Date(a.startTimeISO) - new Date(b.startTimeISO)); // 🔽 order by time
 }
 
 
@@ -770,7 +771,7 @@ function preBookingModal(sessionId, session) {
 
     document.getElementById("modalSessionName").innerText = session.title;
     document.getElementById("modalSessionDate").innerText = Utils.formatDate(session.date);
-    document.getElementById("modalSessionTime").innerText = `${session.time} (${Utils.getTimeZoneName()})`;
+    document.getElementById("modalSessionTime").innerText = `${session.time} (${Utils.sessionZoneName(session)})`;
 
     const isOnline = session.levelName?.toLowerCase().includes("online");
     document.getElementById("modalSessionLocation").innerText = isOnline

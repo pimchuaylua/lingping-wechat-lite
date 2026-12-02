@@ -13,6 +13,8 @@
  *   HostSlots.setUpcomingCount(n)             the "N upcoming slots" pill in the Host sheet
  *   HostSlots.openSlotCardHtml(s, { isOnline, viewer })   "Topic: you choose" card in the day list
  *   HostSlots.claimUrl(id) / slotsUrl(levelId) / loginUrl(returnTo)
+ *   HostSlots.zoneFor(session)            time zone to show it in: the device's for online,
+ *                                         the city's for in person. timeText/dayParts/… take it.
  *
  * Needs js/host-content.js (icons, Bring an Idea chips, links). The day-list card
  * also needs js/event-card.js and js/render-langague-level.js, like the normal card.
@@ -122,24 +124,80 @@
         return lang === "zh" ? "zh-CN" : lang === "th" ? "th-TH" : "en-US";
     }
 
-    function timeText(d) {
-        return d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+    /* ---------------- Time zones ----------------
+       Online sessions show the viewer's own (device) time; in-person sessions show
+       the city's time, so "7 PM in Hong Kong" reads 7 PM wherever you look from.
+       Every date/time helper below takes the zone; zoneFor(session) picks it. */
+
+    const DEVICE_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch (e) { return undefined; } })();
+
+    function zoneFor(s) {
+        if (!s) return DEVICE_TZ;
+        return s.online || s.type === "online" ? DEVICE_TZ : sessionTimeZone(s);
+    }
+
+    // Calendar parts of a moment in a zone: { year, month (0-11), day, weekday (0 = Sun), hour, minute }.
+    const WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    function zonedParts(d, tz) {
+        const parts = new Intl.DateTimeFormat("en-US", {
+            timeZone: tz, year: "numeric", month: "numeric", day: "numeric",
+            weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23"
+        }).formatToParts(d);
+        const get = type => parts.find(p => p.type === type)?.value;
+        return {
+            year: Number(get("year")), month: Number(get("month")) - 1, day: Number(get("day")),
+            weekday: WEEKDAY_INDEX[get("weekday")], hour: Number(get("hour")) % 24, minute: Number(get("minute"))
+        };
+    }
+    // "2026-11-5"-style key of the local date in a zone (month 0-based, like Date#getMonth).
+    const dayKeyIn = (d, tz) => { const p = zonedParts(d, tz); return `${p.year}-${p.month}-${p.day}`; };
+
+    function timeText(d, tz) {
+        return d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", timeZone: tz });
     }
 
     // → { weekday: "MON", day: "1", month: "Dec", long: "Mon 1 Dec" }
-    function dayParts(d) {
-        const weekday = d.toLocaleDateString(locale(), { weekday: "short" });
-        const month = d.toLocaleDateString(locale(), { month: "short" });
+    function dayParts(d, tz) {
+        const weekday = d.toLocaleDateString(locale(), { weekday: "short", timeZone: tz });
+        const month = d.toLocaleDateString(locale(), { month: "short", timeZone: tz });
+        const day = String(zonedParts(d, tz).day);
         const long = locale() === "en-US"
-            ? `${weekday} ${d.getDate()} ${month}`
-            : d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
-        return { weekday: weekday.toUpperCase(), shortWeekday: weekday, day: String(d.getDate()), month, long };
+            ? `${weekday} ${day} ${month}`
+            : d.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short", timeZone: tz });
+        return { weekday: weekday.toUpperCase(), shortWeekday: weekday, day, month, long };
+    }
+
+    // "ICT" / "HKT" / "CST", else the browser's short name ("GMT+9").
+    function zoneShort(tz, date = new Date()) {
+        if (window.Utils && Utils.getTimeZoneName) return Utils.getTimeZoneName(tz, "");
+        return tzLabel(tz || DEVICE_TZ || "Asia/Bangkok", date);
+    }
+
+    // "Bangkok time (GMT+7)" / "Hong Kong time (GMT+8)". place: the session's city for
+    // in person (Hong Kong sessions are stored as Asia/Shanghai); else from the zone id.
+    function zoneLabel(tz, date = new Date(), place = "") {
+        // Same wording as event times site-wide ("Bangkok time, GMT+7").
+        if (window.Utils && Utils.getTimeZoneName) return Utils.getTimeZoneName(tz || DEVICE_TZ, place);
+        const id = tz || DEVICE_TZ || "Asia/Bangkok";
+        place = place || cityLabel(id.split("/").pop().replace(/_/g, " "));
+        let offset = "";
+        try {
+            offset = new Intl.DateTimeFormat("en-US", { timeZone: id, timeZoneName: "shortOffset" })
+                .formatToParts(date).find(p => p.type === "timeZoneName")?.value || "";
+        } catch (e) { /* older browsers: no shortOffset */ }
+        if (!offset || offset === "GMT") {
+            const z = zonedParts(date, id);
+            const mins = Math.round((Date.UTC(z.year, z.month, z.day, z.hour, z.minute) - Math.floor(date.getTime() / 60000) * 60000) / 60000);
+            const hh = Math.trunc(Math.abs(mins) / 60), mm = Math.abs(mins) % 60;
+            offset = mins === 0 ? "GMT" : `GMT${mins < 0 ? "-" : "+"}${hh}${mm ? ":" + String(mm).padStart(2, "0") : ""}`;
+        }
+        return tr("hsLocalTime", { city: place, offset });
     }
 
     // "Thai" + "Beginner" from languages[{ language, proficiencyLevel }].
     function langLevel(languages, options) {
         const groups = typeof groupLanguageLevels === "function" ? groupLanguageLevels(languages || []) : [];
-        if (!groups.length) return { code: "", lang: "", level: "" };
+        if (!groups.length) return { code: "", lang: "", level: "", levels: [] };
         const label = code => {
             const meta = (typeof LANG_META !== "undefined" && LANG_META[code]) || null;
             const api = typeof findMeta === "function" ? findMeta(options?.languages, code)?.label : null;
@@ -149,8 +207,19 @@
         return {
             code: groups[0].code,
             lang: groups.map(g => label(g.code)).join(" & "),
-            level: typeof levelRangeLabel === "function" ? levelRangeLabel(groups[0].levels, options) : ""
+            level: typeof levelRangeLabel === "function" ? levelRangeLabel(groups[0].levels, options) : "",
+            levels: groups[0].levels
         };
+    }
+
+    // The level as on the home page's language chips (render-langague-level.js):
+    // the coloured level bars + "Int – Native". Needs assets/chip_style.css.
+    // pill: true → in a grey pill like the home chip; otherwise inline.
+    function levelTagHtml(levels, options, { pill = false } = {}) {
+        if (!levels || !levels.length) return "";
+        const label = typeof levelRangeLabel === "function" ? levelRangeLabel(levels, options) : "";
+        const bars = typeof levelBarHtml === "function" ? levelBarHtml(levels, options) : "";
+        return `<span class="hs-level${pill ? " hs-level--pill" : ""}">${bars}${label ? `<span class="lang-level-label">${esc(label)}</span>` : ""}</span>`;
     }
 
     function platformLabel(online, options) {
@@ -173,8 +242,8 @@
     // online). In-person venues often change week to week, so they aren't part of it.
     function scheduleKey(s, options) {
         const ll = langLevel(s.languages, options);
-        const d = startOf(s);
-        const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+        const z = zonedParts(startOf(s), zoneFor(s));
+        const hhmm = `${String(z.hour).padStart(2, "0")}:${String(z.minute).padStart(2, "0")}`;
         const where = s.online || s.type === "online" ? placeText(s, options) : "in-person";
         return [ll.code, ll.level, where, hhmm].join("|");
     }
@@ -227,9 +296,13 @@
             en: { flag: "en", tint: "#EEF0FB", ink: "#343C82" },
             zh: { flag: "zh", tint: "#FFF4E2", ink: "#8A4B00" }
         },
+        level: { all: { icon: "trend", tint: "#F3EEF5", ink: "#5A3D66" } },
+        platform: { all: { icon: "laptop", tint: "#EEF0FB", ink: "#343C82" } },
         FALLBACK: {
             city: { icon: "pin", tint: "#F2F1EE", ink: "#444444" },
-            lang: { icon: "chat", tint: "#F2F1EE", ink: "#444444" }
+            lang: { icon: "chat", tint: "#F2F1EE", ink: "#444444" },
+            level: { icon: "trend", tint: "#F3EEF5", ink: "#5A3D66" },
+            platform: { icon: "laptop", tint: "#EEF0FB", ink: "#343C82" }
         }
     };
 
@@ -388,8 +461,8 @@
 
     /* ---------------- Date tiles (slots page, claim page) ---------------- */
 
-    function dateTileHtml(d, { tag = "span", href = "", label = "", foot = "", cls = "" } = {}) {
-        const p = dayParts(d);
+    function dateTileHtml(d, { tag = "span", href = "", label = "", foot = "", cls = "", tz } = {}) {
+        const p = dayParts(d, tz);
         const attrs = tag === "a"
             ? ` href="${href}" aria-label="${esc(label)}"`
             : label ? ` role="img" aria-label="${esc(label)}"` : ` aria-hidden="true"`;
@@ -403,14 +476,15 @@
     function tileLabel(s, options) {
         const d = startOf(s);
         const ll = langLevel(s.languages, options);
-        return tr("hsTileLabel", { what: [ll.lang, ll.level].filter(Boolean).join(" "), date: dayParts(d).long, time: timeText(d) });
+        const tz = zoneFor(s);
+        return tr("hsTileLabel", { what: [ll.lang, ll.level].filter(Boolean).join(" "), date: dayParts(d, tz).long, time: timeText(d, tz) });
     }
 
     /* ---------------- Day list: "Topic: you choose" card (3c) ---------------- */
 
     // Same rows as buildEventCard (js/event-card.js), with the host row replaced.
     function openSlotCardHtml(s, { isOnline, viewer }) {
-        const readableDateTime = `${Utils.formatDate(s.date)} · ${s.shortTime} (${Utils.getTimeZoneName()})`;
+        const readableDateTime = `${Utils.formatDate(s.date)} · ${s.shortTime} (${Utils.sessionZoneName(s)})`;
         const place = isOnline
             ? `🌐 ${t("tabOnline")} · ${esc(platformLabel(s.online, s.options) || "Tencent")}`
             : s.location ? `📍 ${esc(s.location)}` : "";
@@ -444,6 +518,11 @@
     const TZ_LABELS = { "Asia/Bangkok": "ICT", "Asia/Hong_Kong": "HKT", "Asia/Shanghai": "CST", "Asia/Chongqing": "CST" };
 
     function sessionTimeZone(s) {
+        // Same rule as the rest of the site (js/utils.js), when it's loaded.
+        if (window.Utils && Utils.sessionTimeZone && !(s.online || s.type === "online")) {
+            const z = Utils.sessionTimeZone(s);
+            if (z) return z;
+        }
         const tz = s.timezone || CITY_TIMEZONES[String(s.city || s.levelName || s.level || "").toLowerCase()] || "Asia/Bangkok";
         try {
             new Intl.DateTimeFormat("en-US", { timeZone: tz });
@@ -493,7 +572,7 @@
     // Plain-text invite (no markdown), in the site language. Never includes the meeting link, room
     // number or password: those are only for booked members.
     function buildInviteMessage(s, options) {
-        const tz = sessionTimeZone(s);
+        const tz = zoneFor(s) || "Asia/Bangkok"; // online: the host's device time; in person: the city's
         const start = new Date(s.startTimeISO || s.startTime);
         const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
         const date = new Intl.DateTimeFormat(locale(), { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(start);
@@ -515,7 +594,7 @@
         return [
             tr("hsInviteHello", { title: stripTitleSuffix(s.title) }),
             "",
-            `🗓 ${date} · ${timeRangeText(start, end, tz)} (${tzLabel(tz, start)})`,
+            `🗓 ${date} · ${timeRangeText(start, end, tz)} (${window.Utils && Utils.sessionZoneName ? Utils.sessionZoneName(s) : tzLabel(tz, start)})`,
             placeLine,
             "",
             tr("hsInviteRsvp", { url: inviteUrl(s._id || s.id) })
@@ -526,7 +605,6 @@
 
     const HOUR_MS = 60 * 60 * 1000;
     const endOf = s => startOf(s).getTime() + (s.durationMins || 60) * 60000;
-    const localDay = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
     // One open slot to host on the booked session's day, or null.
     // Same local date and level, not overlapping, not already booked/waitlisted/hosting,
@@ -534,7 +612,8 @@
     // (within 60 min of the booked one ending), then the soonest.
     function pickHostSuggestion(booked, daySessions, profile, options) {
         const bStart = startOf(booked).getTime(), bEnd = endOf(booked);
-        const day = localDay(startOf(booked));
+        const tz = zoneFor(booked);
+        const day = dayKeyIn(startOf(booked), tz);
         const minStart = Date.now() + 2 * HOUR_MS;
         const fluent = new Set((profile?.languages || []).filter(l => l.role === "fluent").map(l => l.code));
         const bookedPlace = placeText(booked, options);
@@ -542,7 +621,7 @@
         const scored = (daySessions || [])
             .filter(s => isOpenSlot(s)
                 && s._id !== booked._id
-                && localDay(startOf(s)) === day
+                && dayKeyIn(startOf(s), tz) === day
                 && (endOf(s) <= bStart || startOf(s).getTime() >= bEnd)
                 && (s.myStatus ?? "none") === "none"
                 && startOf(s).getTime() >= minStart)
@@ -599,7 +678,8 @@
 
     function bookedHostSectionHtml({ s, samePlaceAfter, options }) {
         const d = startOf(s);
-        const p = dayParts(d);
+        const tz = zoneFor(s);
+        const p = dayParts(d, tz);
         const ll = langLevel(s.languages, options);
         const where = samePlaceAfter ? tr("bkRightAfter") : placeText(s, options);
         return `
@@ -618,8 +698,8 @@
                         <span class="hs-tile-day">${esc(p.day)}</span>
                     </span>
                     <span class="bk-slot-body">
-                        <span class="bk-slot-title">${esc(ll.lang)}${ll.level ? ` <span class="hs-muted">· ${esc(ll.level)}</span>` : ""}</span>
-                        <span class="bk-slot-sub">${esc([timeText(d), where].filter(Boolean).join(" · "))}</span>
+                        <span class="bk-slot-title">${esc(ll.lang)} ${levelTagHtml(ll.levels, options)}</span>
+                        <span class="bk-slot-sub">${esc([timeText(d, tz), where].filter(Boolean).join(" · "))}</span>
                     </span>
                     <a class="hs-host-btn bk-host-btn" href="${claimUrl(s._id)}" aria-label="${esc(tileLabel(s, options))}">${esc(COPY.host)}</a>
                 </div>
@@ -636,7 +716,8 @@
     function detailHostCardHtml(s) {
         const d = startOf(s);
         const ll = langLevel(s.languages, s.options);
-        const aria = tr("hsHostThisSessionAria", { what: [ll.lang, ll.level].filter(Boolean).join(" "), date: dayParts(d).long, time: timeText(d) });
+        const tz = zoneFor(s);
+        const aria = tr("hsHostThisSessionAria", { what: [ll.lang, ll.level].filter(Boolean).join(" "), date: dayParts(d, tz).long, time: timeText(d, tz) });
         return `
             <div class="hs-detail-card">
                 <div class="hs-detail-row">
@@ -658,7 +739,8 @@
         pickHostSuggestion, loadHostSuggestion, bookedHostSectionHtml,
         buildInviteMessage, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
         COPY, REASONS, LINKS,
-        isOpenSlot, startOf, langLevel, placeText, platformLabel, scheduleKey, flagHtml, flagCircleHtml,
+        isOpenSlot, startOf, langLevel, levelTagHtml,
+        zoneFor, zonedParts, dayKeyIn, zoneShort, zoneLabel, placeText, platformLabel, scheduleKey, flagHtml, flagCircleHtml,
         FILTER_STYLES, filterChipHtml,
         dayParts, timeText, dateTileHtml, tileLabel, icon, esc,
         claimUrl, slotsUrl, loginUrl,

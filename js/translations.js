@@ -581,6 +581,9 @@ const TRANSLATIONS = {
     buy50Hours: { en: "Buy 50 Hours", zh: "购买 50 小时", th: "ซื้อ 50 ชั่วโมง" },
     hoursActivateImmediately: { en: "Hours activate immediately after payment.", zh: "课时将在付款后立即生效。", th: "ชั่วโมงเรียนเริ่มใช้งานได้ทันทีหลังชำระเงิน" },
 
+    // ---- time zone next to event times: "(Bangkok time, GMT+7)" (Utils.getTimeZoneName) ----
+    tzReadable: { en: "{city} time, {offset}", zh: "{city}时间，{offset}", th: "เวลา{city}, {offset}" },
+
     // ---- city search box (In Person dropdown) ----
     searchCity: { en: "Search cities", zh: "搜索城市...", th: "ค้นหาเมือง" },
     noCitiesFound: { en: "No cities found", zh: "未找到城市", th: "ไม่พบเมือง" },
@@ -665,6 +668,8 @@ const TRANSLATIONS = {
     // Our weekly slots, desktop calendar view
     hsDeskWhere: { en: "Where", zh: "地点", th: "ที่ไหน" },
     hsDeskJump: { en: "Jump to language", zh: "跳到语言", th: "ไปที่ภาษา" },
+    hsPlatformLabel: { en: "Platform", zh: "平台", th: "แพลตฟอร์ม" },
+    hsAllPlatforms: { en: "All platforms", zh: "所有平台", th: "ทุกแพลตฟอร์ม" },
     hsDeskLevel: { en: "Level", zh: "级别", th: "ระดับ" },
     hsNeedHostOne: { en: "{n} slot needs a host", zh: "{n} 个时段需要主持人", th: "{n} ช่วงเวลารอโฮสต์" },
     hsNeedHostMany: { en: "{n} slots need a host", zh: "{n} 个时段需要主持人", th: "{n} ช่วงเวลารอโฮสต์" },

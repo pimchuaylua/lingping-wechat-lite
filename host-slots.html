@@ -8,16 +8,17 @@
     <link rel="icon" type="image/png" href="assets/logos/favicon.png">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612024"></script>
-    <script src="js/translations.js?v=202612038"></script>
-    <script src="js/utils.js?v=20260113"></script>
+    <script src="js/translations.js?v=202612045"></script>
+    <script src="js/utils.js?v=202612045"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612038"></script>
+    <script src="js/host-slots.js?v=202612045"></script>
+    <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612038">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612041">
 </head>
 
 <body class="hs-page hs-page--slots">
@@ -34,6 +35,8 @@
             <ul class="hs-reasonlist" id="reasonList" aria-label="Why members host" data-i18n-aria-label="hsWhyTitle"></ul>
             <div class="hs-chiprow" id="cityChips" role="group" aria-label="City" data-i18n-aria-label="hsCityLabel"></div>
             <div class="hs-chiprow" id="langChips" role="group" aria-label="Language" data-i18n-aria-label="hsLanguageLabel"></div>
+            <div class="hs-chiprow" id="levelChips" role="group" aria-label="Level" data-i18n-aria-label="hsDeskLevel" hidden></div>
+            <div class="hs-chiprow" id="platformChips" role="group" aria-label="Platform" data-i18n-aria-label="hsPlatformLabel" hidden></div>
             <!-- Desktop (>= 1024px): Where / Jump to language / Level -->
             <div class="hd-filters" id="deskFilters"></div>
         </div>
@@ -65,9 +68,13 @@
             let levels = [];      // [{ levelId, name }] Online first, then the city-picker order
             let schedules = [];   // see buildSchedules()
             let options = null;
-            let city = "all";
-            let lang = "all";     // phone language filter
-            let level = "all";    // desktop level filter
+            // Filters, kept in the URL so a link can be shared, e.g.
+            // host-slots.html?city=online&lang=zh&level=intermediate&platform=tencent
+            let city = "all";     // level id (the URL uses the city slug)
+            let lang = "all";     // language code
+            let level = "all";    // beginner | upper_beginner | intermediate | advanced
+            let platform = "all"; // zoom | tencent | google_meet (online sessions only)
+            const urlParams = new URLSearchParams(location.search);
 
             /* ---------- header ---------- */
 
@@ -128,13 +135,15 @@
                             map.set(key, {
                                 key, levelId, langCode: ll.code, lang: ll.lang, level: ll.level,
                                 place: H.placeText(s, options), location: s.location,
-                                time: H.timeText(new Date(s.startTime)),
+                                tz: H.zoneFor(s), // device time online, the city's time in person
+                                time: H.timeText(new Date(s.startTime), H.zoneFor(s)),
+                                platform: s.online || s.type === "online" ? (s.online?.platform || "") : "",
                                 levelCodes: (typeof groupLanguageLevels === "function" ? groupLanguageLevels(s.languages)[0]?.levels : null) || [],
                                 weekdays: new Set(), venues: new Set(), open: [], taken: []
                             });
                         }
                         const sch = map.get(key);
-                        sch.weekdays.add(new Date(s.startTime).getDay());
+                        sch.weekdays.add(H.zonedParts(new Date(s.startTime), sch.tz).weekday);
                         if (!(s.online || s.type === "online") && s.location) sch.venues.add(s.location.trim());
                         (H.isOpenSlot(s) ? sch.open : sch.taken).push(s);
                     });
@@ -157,7 +166,9 @@
                 try {
                     const [cities, onlineId, opts] = await Promise.all([Cities.load(), Cities.loadOnlineLevelId(), loadSessionOptions()]);
                     options = opts;
-                    levels = [{ levelId: onlineId, name: tr("tabOnline") }, ...cities.map(c => ({ levelId: c.levelId, name: H.cityLabel(c.name) }))];
+                    const slug = name => String(name).toLowerCase().trim().replace(/\s+/g, "-");
+                    levels = [{ levelId: onlineId, name: tr("tabOnline"), slug: "online" },
+                        ...cities.map(c => ({ levelId: c.levelId, name: H.cityLabel(c.name), slug: slug(c.name) }))];
 
                     const byLevel = await Promise.all(levels.map(async l => ({
                         levelId: l.levelId,
@@ -168,9 +179,16 @@
                     })));
                     schedules = buildSchedules(byLevel);
 
-                    // Default to ?city= (from home), else the city picked on home.
-                    const wanted = new URLSearchParams(location.search).get("city") || localStorage.getItem("lastSelectedLocation");
-                    city = levels.some(l => l.levelId === wanted) && schedules.some(s => s.levelId === wanted) ? wanted : "all";
+                    // ?city= (a slug like "bangkok", or a level id from home), else the city picked on home.
+                    const urlCity = urlParams.get("city");
+                    const byUrl = urlCity && levels.find(l => l.levelId === urlCity || l.slug === urlCity.toLowerCase());
+                    const saved = localStorage.getItem("lastSelectedLocation");
+                    city = urlCity === "all" ? "all"
+                        : byUrl ? byUrl.levelId
+                        : levels.some(l => l.levelId === saved) && schedules.some(s => s.levelId === saved) ? saved : "all";
+                    lang = urlParams.get("lang") || "all";
+                    level = urlParams.get("level") || "all";
+                    platform = urlParams.get("platform") || "all";
                     render();
                 } catch (err) {
                     console.error(err);
@@ -220,11 +238,12 @@
                 const tiles = [...sch.open.map(s => ({ s, open: true })), ...sch.taken.map(s => ({ s, open: false }))]
                     .sort((a, b) => new Date(a.s.startTime) - new Date(b.s.startTime))
                     .map(({ s, open }) => open
-                        ? H.dateTileHtml(new Date(s.startTime), { tag: "a", href: H.claimUrl(s._id), label: H.tileLabel(s, options), foot: H.COPY.host })
+                        ? H.dateTileHtml(new Date(s.startTime), { tag: "a", href: H.claimUrl(s._id), label: H.tileLabel(s, options), foot: H.COPY.host, tz: sch.tz })
                         : H.dateTileHtml(new Date(s.startTime), {
+                            tz: sch.tz,
                             cls: "hs-tile--taken",
                             foot: firstName(s),
-                            label: tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime)).long, name: firstName(s) })
+                            label: tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime), sch.tz).long, name: firstName(s) })
                         }))
                     .join("");
                 const onlinePrefix = `${tr("tabOnline")}, `;
@@ -233,7 +252,7 @@
                 return `
                     <article class="hs-sched">
                         <div class="hs-sched-head">
-                            <h3 class="hs-sched-title">${H.flagHtml(sch.langCode)}<span>${esc(sch.lang)}${sch.level ? ` <span class="hs-muted">· ${esc(sch.level)}</span>` : ""}</span></h3>
+                            <h3 class="hs-sched-title">${H.flagHtml(sch.langCode)}<span>${esc(sch.lang)}</span>${H.levelTagHtml(sch.levelCodes, options)}</h3>
                             <span class="hs-sched-open">${esc(tr("hsOpenCount", { n: sch.open.length }))}</span>
                         </div>
                         <p class="hs-sched-when">${esc(everyText(sch.weekdays))} · ${esc(sch.time)}</p>
@@ -243,14 +262,42 @@
             }
 
             function render() {
+                syncUrl();
                 renderPhone();
                 renderDesktop();
             }
 
-            function renderPhone() {
+            // The address bar always matches the filters, so it can be copied and shared.
+            function syncUrl() {
+                const url = new URL(location.href);
+                const set = (key, value) => (value && value !== "all" ? url.searchParams.set(key, value) : url.searchParams.delete(key));
+                set("city", city === "all" ? "" : (levels.find(l => l.levelId === city)?.slug || city));
+                set("lang", lang);
+                set("level", level);
+                set("platform", platform);
+                history.replaceState(history.state, "", url);
+            }
+
+            // City first; then the language / level / platform choices come from that city.
+            function facets() {
                 const inCity = schedules.filter(s => city === "all" || s.levelId === city);
                 const langs = [...new Map(inCity.map(s => [s.langCode, s.lang.split(" & ")[0]])).entries()];
-                if (lang !== "all" && !langs.some(([code]) => code === lang)) lang = "all";
+                if (lang !== "all" && !langs.some(([code]) => code === lang)) {
+                    langs.push([lang, H.langLevel([{ language: lang }], options).lang || lang]); // from a link, nothing open right now
+                }
+                const levelCodes = (typeof LEVEL_ORDER !== "undefined" ? LEVEL_ORDER : [])
+                    .filter(code => code === level || inCity.some(s => s.levelCodes.includes(code)));
+                const platforms = [...new Set([...inCity.map(s => s.platform).filter(Boolean), ...(platform !== "all" ? [platform] : [])])];
+                const shown = inCity.filter(s =>
+                    (lang === "all" || s.langCode === lang) &&
+                    (level === "all" || s.levelCodes.includes(level)) &&
+                    (platform === "all" || s.platform === platform));
+                return { inCity, langs, levelCodes, platforms, shown };
+            }
+            const platformName = code => H.platformLabel({ platform: code }, options) || code;
+
+            function renderPhone() {
+                const { langs, levelCodes, platforms, shown } = facets();
 
                 // Only cities that have open slots get a chip.
                 const cityLevels = levels.filter(l => schedules.some(s => s.levelId === l.levelId));
@@ -260,6 +307,15 @@
                 document.getElementById("langChips").innerHTML =
                     chipHtml("all", tr("hsAllLanguages"), lang === "all", "lang") +
                     langs.map(([code, label]) => chipHtml(code, label, lang === code, "lang")).join("");
+                // Level and platform rows only when there's a choice to make (or one is set by a link).
+                const levelRow = document.getElementById("levelChips");
+                levelRow.hidden = levelCodes.length < 2 && level === "all";
+                levelRow.innerHTML = chipHtml("all", tr("allLevels"), level === "all", "level") +
+                    levelCodes.map(code => chipHtml(code, levelName(code), level === code, "level")).join("");
+                const platformRow = document.getElementById("platformChips");
+                platformRow.hidden = platforms.length < 2 && platform === "all";
+                platformRow.innerHTML = chipHtml("all", tr("hsAllPlatforms"), platform === "all", "platform") +
+                    platforms.map(code => chipHtml(code, platformName(code), platform === code, "platform")).join("");
 
                 // Keep the selected chip in view in its sideways-scrolling row.
                 document.querySelectorAll(".hs-chiprow [aria-pressed='true']").forEach(chip => {
@@ -268,7 +324,6 @@
                     if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - 16;
                 });
 
-                const shown = inCity.filter(s => lang === "all" || s.langCode === lang);
                 const total = shown.reduce((n, s) => n + s.open.length, 0);
                 const list = document.getElementById("slotList");
 
@@ -322,15 +377,6 @@
                 return `${f(a)} – ${f(b)}`;
             }
 
-            // The viewer's own timezone: times on this page are in it. "Bangkok time (GMT+7)"
-            function localTimeText() {
-                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-                const place = H.cityLabel(tz.split("/").pop().replace(/_/g, " "));
-                const mins = -new Date().getTimezoneOffset();
-                const hh = Math.trunc(Math.abs(mins) / 60), mm = Math.abs(mins) % 60;
-                const offset = `GMT${mins < 0 ? "-" : "+"}${hh}${mm ? ":" + String(mm).padStart(2, "0") : ""}`;
-                return tr("hsLocalTime", { city: place, offset });
-            }
 
             const levelName = code => (typeof translatedLevelLabel === "function"
                 ? translatedLevelLabel(code, (typeof LEVEL_LABELS !== "undefined" && LEVEL_LABELS[code]) || code)
@@ -357,7 +403,7 @@
                     const s = entry.s;
                     const venue = venueLine(sch, s);
                     return `<a class="hd-day hd-day--open" href="${H.claimUrl(s._id)}" aria-label="${esc([H.tileLabel(s, options), venue].filter(Boolean).join(" · "))}">
-                        <span class="hd-day-top">${num}<span class="hd-day-time">${esc(H.timeText(new Date(s.startTime)))}</span></span>
+                        <span class="hd-day-top">${num}<span class="hd-day-time">${esc(H.timeText(new Date(s.startTime), sch.tz))}</span></span>
                         ${venue ? `<span class="hd-venue">${esc(venue)}</span>` : ""}
                         <span class="hd-hostbtn" aria-hidden="true">${esc(H.COPY.host)}</span>
                     </a>`;
@@ -365,7 +411,7 @@
                 if (entry) {
                     const s = entry.s;
                     const venue = venueLine(sch, s);
-                    const label = [tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime)).long, name: firstName(s) }), venue].filter(Boolean).join(" · ");
+                    const label = [tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime), sch.tz).long, name: firstName(s) }), venue].filter(Boolean).join(" · ");
                     return `<div class="hd-day hd-day--taken" role="img" aria-label="${esc(label)}">
                         <span class="hd-day-top">${num}${todayTag}</span>
                         ${venue ? `<span class="hd-venue">${esc(venue)}</span>` : ""}
@@ -377,8 +423,9 @@
 
             function calendarCardHtml(sch, weeks) {
                 const byDay = new Map();
-                sch.taken.forEach(s => byDay.set(dayKey(new Date(s.startTime)), { s, open: false }));
-                sch.open.forEach(s => byDay.set(dayKey(new Date(s.startTime)), { s, open: true }));
+                // Each session lands on its date in the schedule's zone (the city's for in person).
+                sch.taken.forEach(s => byDay.set(H.dayKeyIn(new Date(s.startTime), sch.tz), { s, open: false }));
+                sch.open.forEach(s => byDay.set(H.dayKeyIn(new Date(s.startTime), sch.tz), { s, open: true }));
                 const todayKey = dayKey(new Date());
                 const loc = H.locale();
                 const head = WEEKDAY_ORDER.map((_, i) => {
@@ -405,10 +452,10 @@
                             <div class="hd-when">
                                 <span class="hd-time">${esc(sch.time)}</span>
                                 <span class="hd-every">${esc(everyText(sch.weekdays))}</span>
-                                <span class="hd-tz">${esc(localTimeText())}</span>
+                                <span class="hd-tz">${esc(H.zoneLabel(sch.tz, new Date(), isOnline ? "" : cityName))}</span>
                             </div>
                             <div class="hd-pills">
-                                ${sch.level ? `<span class="hd-pill">${esc(sch.level)}</span>` : ""}
+                                ${H.levelTagHtml(sch.levelCodes, options, { pill: true })}
                                 <span class="hd-pill">${placePill}</span>
                             </div>
                         </div>
@@ -424,11 +471,7 @@
             }
 
             function renderDesktop() {
-                const inCity = schedules.filter(s => city === "all" || s.levelId === city);
-                const presentLevels = (typeof LEVEL_ORDER !== "undefined" ? LEVEL_ORDER : [])
-                    .filter(code => inCity.some(s => s.levelCodes.includes(code)));
-                if (level !== "all" && !presentLevels.includes(level)) level = "all";
-                const shown = inCity.filter(s => level === "all" || s.levelCodes.includes(level));
+                const { inCity, langs, levelCodes: presentLevels, platforms, shown } = facets();
 
                 // Languages, in order of their first open slot.
                 const groups = new Map();
@@ -446,16 +489,27 @@
                         ${deskChipHtml("dcity", "all", esc(tr("allCities")), city === "all")}
                         ${cityLevels.map(l => deskChipHtml("dcity", l.levelId, esc(l.name), city === l.levelId)).join("")}
                     </div>
-                    ${groups.size ? `
-                    <p class="hd-flabel" id="hdJump">${esc(tr("hsDeskJump"))}</p>
-                    <div class="hd-chips" role="group" aria-labelledby="hdJump">
-                        ${[...groups.values()].map(g => `<button type="button" class="hd-chip" data-djump="${esc(g.code)}">${H.flagHtml(g.code)}<span>${esc(g.name)}</span><span class="hd-chip-count" aria-label="${esc(H.trCount("hsNeedPillOne", "hsNeedPillMany", openCount(g.items)))}">${openCount(g.items)}</span></button>`).join("")}
+                    ${langs.length > 1 || lang !== "all" ? `
+                    <p class="hd-flabel" id="hdLang">${esc(tr("hsLanguageLabel"))}</p>
+                    <div class="hd-chips" role="group" aria-labelledby="hdLang">
+                        ${deskChipHtml("dlang", "all", esc(tr("hsAllLanguages")), lang === "all")}
+                        ${langs.map(([code, name]) => {
+                            const n = openCount(inCity.filter(s => s.langCode === code));
+                            return deskChipHtml("dlang", code, `${H.flagHtml(code)}<span>${esc(name)}</span>`, lang === code,
+                                `<span class="hd-chip-count" aria-label="${esc(H.trCount("hsNeedPillOne", "hsNeedPillMany", n))}">${n}</span>`);
+                        }).join("")}
                     </div>` : ""}
-                    ${presentLevels.length > 1 ? `
+                    ${presentLevels.length > 1 || level !== "all" ? `
                     <p class="hd-flabel" id="hdLevel">${esc(tr("hsDeskLevel"))}</p>
                     <div class="hd-chips" role="group" aria-labelledby="hdLevel">
                         ${deskChipHtml("dlevel", "all", esc(tr("allLevels")), level === "all")}
-                        ${presentLevels.map(code => deskChipHtml("dlevel", code, esc(levelName(code)), level === code)).join("")}
+                        ${presentLevels.map(code => deskChipHtml("dlevel", code, `${typeof levelBarHtml === "function" ? levelBarHtml([code], options) : ""}<span>${esc(levelName(code))}</span>`, level === code)).join("")}
+                    </div>` : ""}
+                    ${platforms.length > 1 || platform !== "all" ? `
+                    <p class="hd-flabel" id="hdPlatform">${esc(tr("hsPlatformLabel"))}</p>
+                    <div class="hd-chips" role="group" aria-labelledby="hdPlatform">
+                        ${deskChipHtml("dplatform", "all", esc(tr("hsAllPlatforms")), platform === "all")}
+                        ${platforms.map(code => deskChipHtml("dplatform", code, `${H.icon("laptop", 15, 2)}<span>${esc(platformName(code))}</span>`, platform === code)).join("")}
                     </div>` : ""}`;
 
                 const main = document.getElementById("deskList");
@@ -500,17 +554,14 @@
             document.getElementById("deskFilters").addEventListener("click", e => {
                 const c = e.target.closest("[data-dcity]");
                 const l = e.target.closest("[data-dlevel]");
-                const j = e.target.closest("[data-djump]");
-                if (c) { city = c.dataset.dcity; render(); }
-                else if (l) { level = l.dataset.dlevel; render(); }
-                else if (j) {
-                    const target = document.getElementById(`hd-lang-${j.dataset.djump}`);
-                    if (target) {
-                        target.scrollIntoView({ behavior: "smooth", block: "start" });
-                        target.setAttribute("tabindex", "-1");
-                        target.focus({ preventScroll: true });
-                    }
-                }
+                const g = e.target.closest("[data-dlang]");
+                const pf = e.target.closest("[data-dplatform]");
+                if (c) city = c.dataset.dcity;
+                else if (l) level = l.dataset.dlevel;
+                else if (g) lang = g.dataset.dlang;
+                else if (pf) platform = pf.dataset.dplatform;
+                else return;
+                render();
             });
             document.getElementById("deskList").addEventListener("click", e => {
                 const b = e.target.closest("[data-empty-host]");
@@ -527,6 +578,18 @@
                 const chip = e.target.closest("[data-lang]");
                 if (!chip) return;
                 lang = chip.dataset.lang;
+                render();
+            });
+            document.getElementById("levelChips").addEventListener("click", e => {
+                const chip = e.target.closest("[data-level]");
+                if (!chip) return;
+                level = chip.dataset.level;
+                render();
+            });
+            document.getElementById("platformChips").addEventListener("click", e => {
+                const chip = e.target.closest("[data-platform]");
+                if (!chip) return;
+                platform = chip.dataset.platform;
                 render();
             });
 
