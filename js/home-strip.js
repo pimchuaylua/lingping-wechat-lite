@@ -1,20 +1,19 @@
 /**
  * home-strip.js
- * "This week at Lingping" on the home page (H-B): one sideways strip with the
+ * "Coming up at Lingping" on the home page (H-B): one sideways strip with the
  * specials and a "Host a discussion" card, replacing the old Specials row and
  * the big hosting card.
  *
  *   HomeStrip.load(levelId)  fetch + render into #homeStrip for the selected
  *                            mode/city (same level as the day list).
  *
- * Order: first special, the host card (when there are open slots in the next
- * 7 days), then the other specials, soonest first; 6 cards at most. Nothing
+ * Order: first special, the host card (when there are any upcoming open
+ * slots), then the other specials, soonest first; 6 cards at most. Nothing
  * to show → the whole strip (heading included) is hidden.
  * Needs js/host-slots.js (isOpenSlot, links, icons).
  */
 (function () {
     const MAX_CARDS = 6;
-    const HOST_WINDOW_DAYS = 7;
 
     const esc = v => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const STAR = '<svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
@@ -117,13 +116,12 @@
             .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
 
         const open = futureRaw.filter(HostSlots.isOpenSlot);
-        const weekEnd = now + HOST_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-        const openThisWeek = open.filter(s => new Date(s.startTime).getTime() <= weekEnd).length;
         HostSlots.setUpcomingCount(open.length); // the Host sheet's "N upcoming slots" pill
 
         const cards = [];
         if (specials[0]) cards.push(specialCardHtml(specials[0]));
-        if (openThisWeek) cards.push(hostCardHtml(openThisWeek, levelId));
+        // Every upcoming open slot, however far ahead (same count as the slots page).
+        if (open.length) cards.push(hostCardHtml(open.length, levelId));
         specials.slice(1).forEach(s => { if (cards.length < MAX_CARDS) cards.push(specialCardHtml(s)); });
 
         el.hidden = !cards.length;

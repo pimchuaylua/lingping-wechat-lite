@@ -2,7 +2,7 @@
    Lingping" strip (js/home-strip.js). Phones and tablets only (< 1024px);
    desktop keeps its search-pill bar. Scoped to body.lp-home (index.html). */
 
-/* ---------- "This week at Lingping" strip (all widths) ---------- */
+/* ---------- "Coming up at Lingping" strip (all widths) ---------- */
 
 .hb-strip[hidden] { display: none; }
 .hb-strip { margin: 2px 0 6px; }

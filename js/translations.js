@@ -633,8 +633,8 @@ const TRANSLATIONS = {
     hsReason5Title: { en: "Explore new perspectives", zh: "探索新视角", th: "เปิดมุมมองใหม่" },
     hsReason5Text: { en: "Discover different cultures, exchange ideas, and see the world differently.", zh: "了解不同文化，交流想法，换个角度看世界。", th: "ค้นพบวัฒนธรรมที่แตกต่าง แลกเปลี่ยนความคิด และมองโลกในมุมใหม่" },
 
-    // Home: "This week at Lingping" strip
-    hbHeading: { en: "This week at Lingping", zh: "本周 Lingping 活动", th: "สัปดาห์นี้ที่ Lingping" },
+    // Home: "Coming up at Lingping" strip
+    hbHeading: { en: "Coming up at Lingping", zh: "Lingping 近期活动", th: "เร็ว ๆ นี้ที่ Lingping" },
     hbOpenSlotsOne: { en: "{n} open slot", zh: "{n} 个空缺时段", th: "ว่าง {n} ช่วงเวลา" },
     hbOpenSlotsMany: { en: "{n} open slots", zh: "{n} 个空缺时段", th: "ว่าง {n} ช่วงเวลา" },
     hbHostTitle: { en: "Host a discussion", zh: "主持一场讨论", th: "เป็นโฮสต์วงสนทนา" },
