@@ -675,6 +675,7 @@ const TRANSLATIONS = {
     hsLegendOpen: { en: "Needs a host", zh: "需要主持人", th: "รอโฮสต์" },
     hsLegendHosted: { en: "Hosted", zh: "已有主持人", th: "มีโฮสต์แล้ว" },
     hsLegendNone: { en: "No session / past", zh: "无活动 / 已过", th: "ไม่มีเซสชัน / ผ่านไปแล้ว" },
+    hsVenueVaries: { en: "Venue changes each week", zh: "每周地点不同", th: "สถานที่เปลี่ยนทุกสัปดาห์" },
     hsThisWeek: { en: "This week", zh: "本周", th: "สัปดาห์นี้" },
     hsNextWeek: { en: "Next week", zh: "下周", th: "สัปดาห์หน้า" },
     hsLocalTime: { en: "{city} time ({offset})", zh: "{city}时间（{offset}）", th: "เวลา{city} ({offset})" },

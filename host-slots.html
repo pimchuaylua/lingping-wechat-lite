@@ -8,16 +8,16 @@
     <link rel="icon" type="image/png" href="assets/logos/favicon.png">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612024"></script>
-    <script src="js/translations.js?v=202612037"></script>
+    <script src="js/translations.js?v=202612038"></script>
     <script src="js/utils.js?v=20260113"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612036"></script>
+    <script src="js/host-slots.js?v=202612038"></script>
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612037">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612038">
 </head>
 
 <body class="hs-page hs-page--slots">
@@ -130,11 +130,12 @@
                                 place: H.placeText(s, options), location: s.location,
                                 time: H.timeText(new Date(s.startTime)),
                                 levelCodes: (typeof groupLanguageLevels === "function" ? groupLanguageLevels(s.languages)[0]?.levels : null) || [],
-                                weekdays: new Set(), open: [], taken: []
+                                weekdays: new Set(), venues: new Set(), open: [], taken: []
                             });
                         }
                         const sch = map.get(key);
                         sch.weekdays.add(new Date(s.startTime).getDay());
+                        if (!(s.online || s.type === "online") && s.location) sch.venues.add(s.location.trim());
                         (H.isOpenSlot(s) ? sch.open : sch.taken).push(s);
                     });
                 });
@@ -227,7 +228,8 @@
                         }))
                     .join("");
                 const onlinePrefix = `${tr("tabOnline")}, `;
-                const where = sch.place.startsWith(onlinePrefix) ? sch.place.slice(onlinePrefix.length) : sch.place;
+                const where = sch.venues.size > 1 ? tr("hsVenueVaries")
+                    : sch.place.startsWith(onlinePrefix) ? sch.place.slice(onlinePrefix.length) : sch.place;
                 return `
                     <article class="hs-sched">
                         <div class="hs-sched-head">
@@ -341,6 +343,9 @@
                 return `<span class="hd-ava" aria-hidden="true"><span>${esc((Array.from(name)[0] || "?").toUpperCase())}</span>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span><span class="hd-host-name">${esc(name)}</span>`;
             }
 
+            // The venue on each day, when this weekly session moves between venues.
+            const venueLine = (sch, s) => (sch.venues.size > 1 ? String(s.location || "").trim() : "");
+
             function dayCellHtml(day, sch, byDay, todayKey) {
                 const key = dayKey(day);
                 const isToday = key === todayKey;
@@ -350,16 +355,20 @@
                 const entry = byDay.get(key);
                 if (entry && entry.open) {
                     const s = entry.s;
-                    return `<a class="hd-day hd-day--open" href="${H.claimUrl(s._id)}" aria-label="${esc(H.tileLabel(s, options))}">
+                    const venue = venueLine(sch, s);
+                    return `<a class="hd-day hd-day--open" href="${H.claimUrl(s._id)}" aria-label="${esc([H.tileLabel(s, options), venue].filter(Boolean).join(" · "))}">
                         <span class="hd-day-top">${num}<span class="hd-day-time">${esc(H.timeText(new Date(s.startTime)))}</span></span>
+                        ${venue ? `<span class="hd-venue">${esc(venue)}</span>` : ""}
                         <span class="hd-hostbtn" aria-hidden="true">${esc(H.COPY.host)}</span>
                     </a>`;
                 }
                 if (entry) {
                     const s = entry.s;
-                    const label = tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime)).long, name: firstName(s) });
+                    const venue = venueLine(sch, s);
+                    const label = [tr("hsHostedBy", { date: H.dayParts(new Date(s.startTime)).long, name: firstName(s) }), venue].filter(Boolean).join(" · ");
                     return `<div class="hd-day hd-day--taken" role="img" aria-label="${esc(label)}">
                         <span class="hd-day-top">${num}${todayTag}</span>
+                        ${venue ? `<span class="hd-venue">${esc(venue)}</span>` : ""}
                         <span class="hd-host">${hostInitialHtml(s)}</span>
                     </div>`;
                 }
@@ -387,7 +396,9 @@
                 const cityName = levels.find(l => l.levelId === sch.levelId)?.name || "";
                 const placePill = isOnline
                     ? `${H.icon("laptop", 14, 2)}<span>${esc(sch.place.replace(`${tr("tabOnline")}, `, `${tr("tabOnline")} · `))}</span>`
-                    : `${H.icon("pin", 14, 2)}<span>${esc([sch.location, cityName].filter(Boolean).join(", "))}</span>`;
+                    : sch.venues.size > 1
+                        ? `${H.icon("pin", 14, 2)}<span>${esc([cityName, tr("hsVenueVaries")].filter(Boolean).join(" · "))}</span>`
+                        : `${H.icon("pin", 14, 2)}<span>${esc([sch.location, cityName].filter(Boolean).join(", "))}</span>`;
                 return `
                     <article class="hd-card">
                         <div class="hd-card-head">

@@ -969,3 +969,18 @@ body.hs-page {
 .hc-hint { margin: -2px 0 8px; font-size: 13px; line-height: 1.4; color: #5F5F5F; }
 .hc-label--sub { margin-top: 12px; font-size: 14px; }
 .hc-venue .hc-input[aria-invalid="true"] { border-color: var(--hs-red); }
+
+/* Desktop calendar: venue on the day, for weekly sessions that move between venues */
+@media (min-width: 1024px) {
+    .hd-venue {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        margin: 2px 0 6px;
+        font-size: 12px;
+        line-height: 1.3;
+        color: #5F5F5F;
+    }
+    .hd-day--open .hd-venue { color: #6B4A12; }
+}

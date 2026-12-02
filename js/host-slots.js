@@ -169,11 +169,14 @@
     }
 
     // Same language + level + place + local start time = the same weekly session.
+    // Same weekly session = same language, level and start time (plus the platform
+    // online). In-person venues often change week to week, so they aren't part of it.
     function scheduleKey(s, options) {
         const ll = langLevel(s.languages, options);
         const d = startOf(s);
         const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-        return [ll.code, ll.level, placeText(s, options), hhmm].join("|");
+        const where = s.online || s.type === "online" ? placeText(s, options) : "in-person";
+        return [ll.code, ll.level, where, hhmm].join("|");
     }
 
     /* ---------------- Flags (inline SVG, 22×15) ---------------- */
