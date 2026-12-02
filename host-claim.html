@@ -14,7 +14,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612024"></script>
-    <script src="js/translations.js?v=202612036"></script>
+    <script src="js/translations.js?v=202612037"></script>
     <script src="js/utils.js?v=20260113"></script>
     <script src="js/render-langague-level.js?v=202611111"></script>
     <script src="js/booking.js?v=202612021"></script>
@@ -30,7 +30,7 @@
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612036">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612037">
 </head>
 
 <body class="hs-page">
@@ -96,6 +96,16 @@
 
             const levelIdOf = s => s.levelId || s.level?._id || s.level;
 
+            // In-person session whose venue the office hasn't set yet: the host may add it.
+            const LOC_MAX = 120;
+            function venueToBeAnnounced(s) {
+                if (!s || s.online || s.type === "online") return false;
+                return /^(to be announced|tba|tbd)?$/i.test(String(s.location || "").trim());
+            }
+            function isWebUrl(v) {
+                try { return ["http:", "https:"].includes(new URL(v).protocol); } catch (e) { return false; }
+            }
+
             /* ---------- draft: kept while they move between dates ---------- */
 
             function readDraft() {
@@ -105,7 +115,10 @@
                 const topic = document.getElementById("topic");
                 const desc = document.getElementById("desc");
                 if (!topic) return;
-                try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ topic: topic.value, desc: desc.value, photoUrl: photo.url })); } catch (e) { }
+                try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+                    topic: topic.value, desc: desc.value, photoUrl: photo.url,
+                    location: document.getElementById("loc")?.value || "", locationUrl: document.getElementById("locUrl")?.value || ""
+                })); } catch (e) { }
             }
 
             /* ---------- shared bits ---------- */
@@ -161,6 +174,18 @@
                             <div class="hc-count" id="descCount"></div>
                         </div>
 
+                        ${venueToBeAnnounced(s) ? `
+                        <div class="hc-field hc-venue">
+                            <label class="hc-label" for="loc">${esc(tr("hsLocLabel"))} <span class="hc-label-opt">${esc(tr("hsOptional"))}</span></label>
+                            <p class="hc-hint" id="locHint">${esc(tr("hsLocHint"))}</p>
+                            <input class="hc-input" id="loc" type="text" maxlength="${LOC_MAX}" autocomplete="off"
+                                placeholder="${esc(tr("hsLocPlaceholder"))}" aria-describedby="locHint" value="${esc(draft.location || "")}">
+                            <label class="hc-label hc-label--sub" for="locUrl">${esc(tr("hsLocUrlLabel"))} <span class="hc-label-opt">${esc(tr("hsOptional"))}</span></label>
+                            <input class="hc-input" id="locUrl" type="url" inputmode="url" autocomplete="off"
+                                placeholder="https://maps.app.goo.gl/…" aria-describedby="locUrlError" value="${esc(draft.locationUrl || "")}">
+                            <p class="hc-error" id="locUrlError" hidden></p>
+                        </div>` : ""}
+
                         <div class="hc-field">
                             <span class="hc-label" id="photoLabel">${esc(tr("hsPhotoLabel"))} <span class="hc-label-opt">${esc(tr("hsOptional"))}</span></span>
                             <div id="photoBox"></div>
@@ -189,6 +214,11 @@
                 count();
                 topic.addEventListener("input", () => { saveDraft(); if (topic.value.trim().length >= TOPIC_MIN) setError("topic", ""); });
                 desc.addEventListener("input", () => { saveDraft(); count(); });
+                document.getElementById("loc")?.addEventListener("input", saveDraft);
+                document.getElementById("locUrl")?.addEventListener("input", e => {
+                    saveDraft();
+                    if (!e.target.value.trim() || isWebUrl(e.target.value.trim())) setError("locUrl", "");
+                });
                 photo = { url: draft.photoUrl || "", uploading: null, failed: false };
                 renderPhotoBox();
                 document.getElementById("photoInput").addEventListener("change", onPhotoPicked);
@@ -319,12 +349,19 @@
                 const topic = document.getElementById("topic").value.trim();
                 const desc = document.getElementById("desc").value.trim();
                 const agreed = document.getElementById("agree").checked;
+                const locEl = document.getElementById("loc");
+                const location = locEl ? locEl.value.trim() : "";
+                const locationUrl = locEl ? document.getElementById("locUrl").value.trim() : "";
 
                 const topicMsg = !topic ? tr("hsErrTopic")
                     : topic.length < TOPIC_MIN ? tr("hsErrTopicShort", { min: TOPIC_MIN }) : "";
+                const urlMsg = locationUrl && !isWebUrl(locationUrl) ? tr("hsErrUrl") : "";
                 setError("topic", topicMsg);
+                if (locEl) setError("locUrl", urlMsg);
                 setError("agree", agreed ? "" : tr("hsErrAgree"));
-                const firstBad = topicMsg ? document.getElementById("topic") : !agreed ? document.getElementById("agree") : null;
+                const firstBad = topicMsg ? document.getElementById("topic")
+                    : urlMsg ? document.getElementById("locUrl")
+                    : !agreed ? document.getElementById("agree") : null;
                 if (firstBad) {
                     firstBad.scrollIntoView({ behavior: "smooth", block: "center" });
                     firstBad.focus({ preventScroll: true });
@@ -359,12 +396,16 @@
                     // PATCH rejects unknown top-level fields, so title goes in translations.
                     const text = { title: topic };
                     if (desc) text.fullDescription = desc;
+                    // Venue: only for in-person sessions still "To be announced" (left blank → unchanged).
+                    const setVenue = venueToBeAnnounced(fresh) && locEl;
+                    if (setVenue && location) text.location = location;
                     const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(sessionId)}?userId=${encodeURIComponent(userId)}`, {
                         method: "PATCH",
                         headers,
                         body: JSON.stringify({
                             hostIds: [userId, ...CohostPicker.getIds()],
                             ...(photo.url ? { photoUrl: photo.url } : {}),
+                            ...(setVenue && locationUrl ? { locationUrl } : {}),
                             translations: { en_US: text, zh_CN: text }
                         })
                     });
@@ -385,7 +426,7 @@
                     if (after && !hostIdsOf(after).includes(userId)) return showTaken(fresh);
 
                     try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) { }
-                    showConfirmation(after || { ...fresh, title: topic, fullDescription: desc || fresh.fullDescription, photoUrl: photo.url || fresh.photoUrl, hosts: [{ _id: userId, displayName: localStorage.getItem("username") || tr("hsYouName") }] });
+                    showConfirmation(after || { ...fresh, title: topic, fullDescription: desc || fresh.fullDescription, photoUrl: photo.url || fresh.photoUrl, location: (setVenue && location) || fresh.location, locationUrl: (setVenue && locationUrl) || fresh.locationUrl, hosts: [{ _id: userId, displayName: localStorage.getItem("username") || tr("hsYouName") }] });
                 } catch (err) {
                     console.error(err);
                     setBusy(false);
