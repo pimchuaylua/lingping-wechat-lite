@@ -419,15 +419,8 @@
         composer.hidden = false;
         input.placeholder = placeholderFor();
         document.getElementById("replyInputLabel").textContent = placeholderFor();
-        const desktop = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+        // Enter always adds a new line (phones and desktop); the send button sends.
         input.addEventListener("input", () => { autoGrow(); updateFoot(); });
-        input.addEventListener("keydown", e => {
-            // Desktop: Enter sends, Shift+Enter is a new line. Phones: Enter is a new line.
-            if (e.key === "Enter" && !e.shiftKey && desktop() && !e.isComposing) {
-                e.preventDefault();
-                composer.requestSubmit();
-            }
-        });
         document.getElementById("replyingCancel").addEventListener("click", () => { clearReplying(); input.focus(); });
         composer.addEventListener("submit", e => { e.preventDefault(); send(); });
         updateFoot();
