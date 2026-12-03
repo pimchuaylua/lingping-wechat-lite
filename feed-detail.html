@@ -12,24 +12,42 @@
 
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/feed_style.css?v=202611112">
+    <link rel="stylesheet" href="assets/feed-interactions.css?v=202612050">
 
     <script src="config.js"></script>
-    <script src="js/translate.js?v=202612024"></script>
-    <script src="js/translations.js?v=202612045"></script>
+    <script src="js/translate.js?v=202612051"></script>
+    <script src="js/translations.js?v=202612050"></script>
 </head>
 
 <body>
     <div class="feed-detail-header">
         <div class="lp-backbar">
-            <button type="button" class="lp-back" aria-label="Back" onclick="goBack()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-            <h1 class="lp-backbar-title" data-i18n="tabFeed">Feed</h1>
+            <button type="button" class="lp-back" aria-label="Back to feed" data-i18n-aria-label="frBackToFeed" onclick="goBack()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <h1 class="lp-backbar-title" id="feedDetailTitle" data-i18n="tabFeed">Feed</h1>
         </div>
-        <button class="feed-share-btn" id="feedDetailShareBtn" aria-label="Share" hidden>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
-        </button>
     </div>
 
-    <div class="feed-detail-body" id="feedDetailBody"></div>
+    <div class="feed-detail-body fi-detail-body" id="feedDetailBody"></div>
+
+    <!-- Reply composer (js/feed-detail.js) -->
+    <form class="fi-composer" id="replyComposer" hidden novalidate>
+        <div class="fi-composer-inner">
+            <div class="fi-replying" id="replyingRow" hidden>
+                <span id="replyingText"></span>
+                <button type="button" class="fi-cancel" id="replyingCancel" aria-label="Cancel reply" data-i18n-aria-label="frCancelReply">
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="fi-composer-row">
+                <label class="fi-sr" for="replyInput" id="replyInputLabel">Reply</label>
+                <textarea class="fi-input" id="replyInput" rows="1" maxlength="1200" aria-describedby="replyFoot"></textarea>
+                <button type="submit" class="fi-send" id="replySend" aria-label="Send reply" data-i18n-aria-label="frSendReply" disabled>
+                    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </button>
+            </div>
+            <div class="fi-composer-foot" id="replyFoot" aria-live="polite"></div>
+        </div>
+    </form>
 
     <div class="feed-viewer" id="feedPhotoViewer" hidden>
         <button class="feed-viewer-close" onclick="closePhotoViewer()" aria-label="Close">
@@ -56,7 +74,8 @@
         }
     </script>
     <script src="js/feed-share.js?v=20261012"></script>
-    <script src="js/feed-detail.js?v=20261013"></script>
+    <script src="js/feed-interactions.js?v=202612052"></script>
+    <script src="js/feed-detail.js?v=202612051"></script>
 </body>
 
 </html>

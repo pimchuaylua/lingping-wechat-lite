@@ -175,11 +175,10 @@
                 <button type="button" class="feed-more-btn" hidden data-i18n="more">More</button>
                 ${buildPhotosHtml(post.photoUrls, post._id)}
                 ${sessionRow}
-                <div class="feed-card-actions">
-                    <button type="button" class="feed-share-btn" aria-label="Share">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
-                    </button>
-                </div>
+                <!-- Reactions and replies (js/feed-interactions.js) -->
+                <div data-fi-summary></div>
+                <div data-fi-actions></div>
+                <div data-fi-preview></div>
             </div>
         `;
     }
@@ -326,6 +325,14 @@
 
         list.innerHTML = filtered.map(buildPostCard).join("");
 
+        // Summary row, Like / Reply / Share and the reply preview on each card.
+        if (window.FeedInteractions) {
+            list.querySelectorAll(".feed-card").forEach(card => {
+                const post = feedPosts.find(p => p._id === card.getAttribute("data-post-id"));
+                if (post) FeedInteractions.mountCard(card, post, { mode: "feed" });
+            });
+        }
+
         list.querySelectorAll(".feed-card").forEach(card => {
             card.addEventListener("click", (e) => {
                 if (e.target.closest(".feed-session-row")) return;
@@ -339,12 +346,11 @@
                     return;
                 }
 
-                if (e.target.closest(".feed-share-btn")) {
-                    if (typeof openPostShare === "function") openPostShare(post);
-                    return;
-                }
+                // Buttons and links inside the card handle themselves.
+                if (e.target.closest("button, a")) return;
 
                 localStorage.setItem("selectedFeedPost", JSON.stringify(post));
+                try { sessionStorage.setItem("feedScrollY", String(window.scrollY)); } catch (err) { }
                 window.location.href = `feed-detail.html?postId=${encodeURIComponent(post._id)}`;
             });
         });
@@ -359,6 +365,15 @@
         document.getElementById("feedLoadMoreWrap").hidden = feedPosts.length < feedLimit;
 
         if (typeof applyTranslations === "function") applyTranslations(list);
+
+        // Back from a post: return to the same place in the feed.
+        try {
+            const y = sessionStorage.getItem("feedScrollY");
+            if (y !== null) {
+                sessionStorage.removeItem("feedScrollY");
+                requestAnimationFrame(() => window.scrollTo(0, Number(y) || 0));
+            }
+        } catch (err) { }
     }
 
     function renderFeedSkeleton() {
@@ -381,7 +396,9 @@
 
     async function fetchFeed(limit) {
         const { BASE_URL, API_KEY } = window.CONFIG;
-        const res = await fetch(`${BASE_URL}/feed?limit=${limit}`, {
+        // userId fills myReaction on each post. TODO: replace with JWT.
+        const uid = localStorage.getItem("userId");
+        const res = await fetch(`${BASE_URL}/feed?limit=${limit}${uid ? `&userId=${encodeURIComponent(uid)}` : ""}`, {
             headers: { "X-API-KEY": API_KEY }
         });
         if (!res.ok) throw new Error("Failed to load feed");
@@ -579,6 +596,14 @@
         }
         renderComingUp();
     }
+
+    // Back from a post (page restored from the back/forward cache): refetch so new
+    // reactions and replies show, keeping the scroll position.
+    window.addEventListener("pageshow", e => {
+        if (!e.persisted || !feedPosts.length) return;
+        try { sessionStorage.setItem("feedScrollY", String(window.scrollY)); } catch (err) { }
+        loadFeedList();
+    });
 
     window.initFeedTab = function () {
         renderFeedSkeleton();
