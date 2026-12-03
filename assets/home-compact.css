@@ -54,11 +54,17 @@
 }
 .hb-tag svg { flex-shrink: 0; color: #F7A84A; }
 .hb-tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Host photo overlapping the photo's bottom-left edge by half its height. */
-.hb-avatar {
+/* Host photos (up to 2, overlapping) on the photo's bottom-left edge, half over it. */
+.hb-avatars {
     position: absolute;
     left: 8px;
     bottom: -15px;
+    display: flex;
+}
+.hb-avatars .hb-avatar + .hb-avatar { margin-left: -8px; }
+.hb-avatars .hb-avatar + .hb-avatar { background: #DCE9FF; color: #1E4E8C; }
+.hb-avatar {
+    position: relative;
     width: 30px;
     height: 30px;
     border-radius: 50%;

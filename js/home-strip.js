@@ -65,10 +65,15 @@
 
     /* ---------------- cards ---------------- */
 
-    function specialCardHtml(s) {
-        const host = (s.hosts || [])[0];
+    // One host photo (their initial underneath, shown if the photo is missing or fails).
+    function hostAvatarHtml(host) {
         const pic = host?.profile?.profilePic || "";
         const initial = esc((Array.from(firstName(host))[0] || "").toUpperCase());
+        return `<span class="hb-avatar"><span>${initial}</span>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
+    }
+
+    function specialCardHtml(s) {
+        const hosts = (s.hosts || []).slice(0, 2); // the first 2 hosts, overlapping
         const names = hostNames(s.hosts);
         const label = s.specialLabel || tx("specialTag", "Special");
         return `
@@ -76,7 +81,7 @@
                 <span class="hb-photo">
                     ${s.photoUrl ? `<img src="${esc(s.photoUrl)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
                     <span class="hb-tag">${STAR}<span>${esc(label)}</span></span>
-                    ${host ? `<span class="hb-avatar" aria-hidden="true"><span>${initial}</span>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>` : ""}
+                    ${hosts.length ? `<span class="hb-avatars" aria-hidden="true">${hosts.map(hostAvatarHtml).join("")}</span>` : ""}
                 </span>
                 <span class="hb-title">${esc(s.title)}</span>
                 <span class="hb-sub">${esc([names, whenText(s)].filter(Boolean).join(" · "))}</span>

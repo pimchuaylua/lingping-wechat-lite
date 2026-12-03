@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612048">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
 </head>
 
 <body class="hs-page hs-page--slots">
@@ -231,10 +231,13 @@
                 return tr("hsEvery", { days: list });
             }
 
+            const hostFirstName = h => String(h?.profile?.displayName || h?.displayName || "").trim().split(/\s+/)[0];
+
+            // Every host's first name: "Pim", "Pim & Lin", "Pim, Lin & Mai".
             function firstName(s) {
-                const h = (s.hosts || [])[0];
-                const name = h?.profile?.displayName || h?.displayName || "";
-                return name.split(/\s+/)[0] || tr("hsTaken");
+                const names = (s.hosts || []).map(hostFirstName).filter(Boolean);
+                if (!names.length) return tr("hsTaken");
+                return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
             }
 
             function scheduleHtml(sch) {
@@ -385,11 +388,16 @@
                 ? translatedLevelLabel(code, (typeof LEVEL_LABELS !== "undefined" && LEVEL_LABELS[code]) || code)
                 : code);
 
+            // All hosts: up to 3 overlapping photos (initial if none), then every name.
             function hostInitialHtml(s) {
-                const h = (s.hosts || [])[0];
-                const name = firstName(s);
-                const pic = h?.profile?.profilePic;
-                return `<span class="hd-ava" aria-hidden="true"><span>${esc((Array.from(name)[0] || "?").toUpperCase())}</span>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span><span class="hd-host-name">${esc(name)}</span>`;
+                const hosts = s.hosts || [];
+                const avatars = hosts.slice(0, 3).map(h => {
+                    const pic = h?.profile?.profilePic;
+                    const initial = (Array.from(hostFirstName(h) || "?")[0] || "?").toUpperCase();
+                    return `<span class="hd-ava"><span>${esc(initial)}</span>${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
+                }).join("");
+                const extra = hosts.length > 3 ? `<span class="hd-ava hd-ava--more">+${hosts.length - 3}</span>` : "";
+                return `<span class="hd-avas" aria-hidden="true">${avatars}${extra}</span><span class="hd-host-name">${esc(firstName(s))}</span>`;
             }
 
             // The venue on each day, when this weekly session moves between venues.

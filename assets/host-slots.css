@@ -1007,3 +1007,24 @@ body.hs-page {
 @media (min-width: 1024px) {
     .hd-lang-title--event { font-size: 26px; }
 }
+
+/* Desktop calendar: every host on a hosted day (photos overlap, names wrap to 2 lines) */
+@media (min-width: 1024px) {
+    .hd-day--taken .hd-host { flex-direction: column; align-items: flex-start; gap: 4px; }
+    .hd-avas { display: flex; }
+    .hd-avas .hd-ava { border: 2px solid #EFEDEA; box-sizing: content-box; }
+    .hd-avas .hd-ava + .hd-ava { margin-left: -8px; }
+    .hd-avas .hd-ava:nth-child(2) { background: #DCE9FF; color: #1E4E8C; }
+    .hd-avas .hd-ava:nth-child(3) { background: #D8F5E3; color: #1F7A3F; }
+    .hd-ava--more { background: #fff; color: #5F5F5F; font-size: 11px; }
+    .hd-day--taken .hd-host-name {
+        white-space: normal;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        line-height: 1.25;
+    }
+}
+/* Phone tiles: all host names, up to 2 lines */
+.hs-tile--taken .hs-tile-foot { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; line-height: 1.2; }
