@@ -4,7 +4,10 @@
  * Uses the post cached in localStorage ("selectedFeedPost", set by feed.js
  * on card tap) when it matches, avoiding a network round-trip. Otherwise
  * (e.g. a shared link) fetches GET /feed/:id.
- * Replies are not built — no backend support exists for them yet.
+ * Reactions, the reply thread and the reply composer: js/feed-interactions.js
+ * (FeedInteractions) + the thread code at the end of this file.
+ *   ?reply=1                    focus the composer on arrival
+ *   &replyTo=<id>&replyToName=  start with "Replying to <name>"
  */
 
 (async function () {
@@ -22,9 +25,6 @@
         return;
     }
 
-    const shareBtn = document.getElementById("feedDetailShareBtn");
-    shareBtn.hidden = false;
-    shareBtn.addEventListener("click", () => openPostShare(post));
 
     async function loadPost(id) {
         let cached = null;
@@ -36,11 +36,17 @@
 
         // No postId = legacy link from before posts had their own URL.
         if (!id) return cached;
-        if (cached && cached._id === id) return cached;
+        if (cached && cached._id === id) return cached; // fresh counts are fetched right after
 
+        return fetchPost(id);
+    }
+
+    // userId fills myReaction. TODO: replace with JWT.
+    async function fetchPost(id) {
         const { BASE_URL, API_KEY } = window.CONFIG;
+        const uid = localStorage.getItem("userId");
         try {
-            const res = await fetch(`${BASE_URL}/feed/${encodeURIComponent(id)}`, {
+            const res = await fetch(`${BASE_URL}/feed/${encodeURIComponent(id)}${uid ? `?userId=${encodeURIComponent(uid)}` : ""}`, {
                 headers: { "X-API-KEY": API_KEY }
             });
             if (!res.ok) return null;
@@ -180,6 +186,12 @@
 
     const sessionRow = sessionCardHtml(post.session, "feed-detail-session-row");
 
+    const FI = window.FeedInteractions;
+    const authorName = author.displayName || FI.tr("frMember", "Lingping member");
+    document.getElementById("feedDetailTitle").textContent = FI.tr("frPostTitle", "{name}'s post", { name: authorName });
+    document.getElementById("feedDetailTitle").removeAttribute("data-i18n");
+    document.title = `${FI.tr("frPostTitle", "{name}'s post", { name: authorName })} | Lingping Club`;
+
     body.innerHTML = `
         <div class="feed-card feed-detail-card">
             <div class="feed-card-header">
@@ -196,9 +208,12 @@
                 ${place ? `<div class="feed-location-pill" style="background:${pillColor.bg};color:${pillColor.text}"><span class="feed-location-pin">📍</span>${escapeHtml(place)}</div>` : ""}
             </div>
             <div class="feed-body feed-detail-text">${linkify(escapeHtml(post.thoughts || ""))}</div>
+            ${photosHtml}
+            ${sessionRow}
+            <div data-fi-summary></div>
+            <div data-fi-actions></div>
         </div>
-        ${photosHtml}
-        ${sessionRow}
+        <section class="fi-thread" id="replyThread" aria-label="Replies"></section>
     `;
 
     if (typeof applyTranslations === "function") applyTranslations(body);
@@ -244,4 +259,289 @@
         }
         touchStartX = null;
     });
+})();
+
+
+/* ---------------- Reactions, reply thread and composer ---------------- */
+(function () {
+    const FI = window.FeedInteractions;
+    const params = new URLSearchParams(location.search);
+    const postId = params.get("postId");
+    const body = document.getElementById("feedDetailBody");
+    const thread = () => document.getElementById("replyThread");
+    const composer = document.getElementById("replyComposer");
+    const input = document.getElementById("replyInput");
+    const sendBtn = document.getElementById("replySend");
+    const foot = document.getElementById("replyFoot");
+    const replyingRow = document.getElementById("replyingRow");
+    const MAX = 1000, COUNT_FROM = 900;
+
+    let post = null;
+    let card = null;           // FeedInteractions.mountCard handle
+    let replyingTo = null;     // { _id, name, topId }
+    let sending = false;
+    let nextCursor = null;
+    const tops = new Map();    // top-level reply id → { item, childrenEl, moreBtn, cursor, shown }
+
+    // Wait for the post card above to render, then attach.
+    const ready = setInterval(() => {
+        const cardEl = body.querySelector(".feed-detail-card");
+        if (!cardEl) {
+            if (body.querySelector(".feed-empty")) clearInterval(ready);
+            return;
+        }
+        clearInterval(ready);
+        start(cardEl);
+    }, 30);
+
+    async function start(cardEl) {
+        try { post = JSON.parse(localStorage.getItem("selectedFeedPost") || "null"); } catch (e) { post = null; }
+        if (!post || (postId && post._id !== postId)) post = { _id: postId };
+        card = FI.mountCard(cardEl, post, { mode: "detail", onReply: () => startReply(null), onRepliesLink: () => thread().scrollIntoView({ behavior: "smooth" }) });
+
+        // Fresh counts and myReaction for this viewer.
+        const { BASE_URL, API_KEY } = window.CONFIG;
+        const uid = localStorage.getItem("userId");
+        fetch(`${BASE_URL}/feed/${encodeURIComponent(post._id)}${uid ? `?userId=${encodeURIComponent(uid)}` : ""}`, { headers: { "X-API-KEY": API_KEY } })
+            .then(r => (r.ok ? r.json() : null))
+            .then(json => {
+                if (!json?.data) return;
+                Object.assign(post, json.data);
+                FI.normalize(post);
+                card.render();
+                localStorage.setItem("selectedFeedPost", JSON.stringify(post));
+            })
+            .catch(() => { });
+
+        setUpComposer();
+        loadThread();
+
+        if (params.get("replyTo")) startReply({ _id: params.get("replyTo"), user: { displayName: params.get("replyToName") || "" } });
+        else if (params.get("reply") === "1") setTimeout(() => input.focus(), 50);
+    }
+
+    /* ---------- thread ---------- */
+
+    async function loadThread(cursor) {
+        const el = thread();
+        const loadMore = el.querySelector(".fi-load-more");
+        if (loadMore) loadMore.disabled = true;
+        try {
+            const data = await FI.api.getReplies(post._id, { limit: 20, cursor });
+            if (!cursor) el.innerHTML = "";
+            loadMore?.remove();
+            (data.items || []).forEach(item => el.appendChild(topItemEl(item)));
+            nextCursor = data.nextCursor || null;
+            if (nextCursor) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "fi-load-more";
+                btn.textContent = FI.tr("frLoadMore", "Load more replies");
+                btn.addEventListener("click", () => loadThread(nextCursor));
+                el.appendChild(btn);
+            }
+            showEmptyIfNeeded();
+        } catch (err) {
+            console.error("Failed to load replies", err);
+            if (loadMore) loadMore.disabled = false;
+            if (!cursor) el.innerHTML = `<p class="fi-empty">${FI.tr("frRepliesError", "Couldn't load replies.")}</p>`;
+        }
+    }
+
+    function showEmptyIfNeeded() {
+        const el = thread();
+        const has = el.querySelector(".fi-thread-item");
+        el.querySelector(".fi-empty")?.remove();
+        if (!has) {
+            const p = document.createElement("p");
+            p.className = "fi-empty";
+            p.textContent = FI.tr("frNoReplies", "No replies yet. Start the conversation!");
+            el.prepend(p);
+        }
+    }
+
+    function topItemEl(item) {
+        const wrap = document.createElement("div");
+        wrap.className = "fi-thread-item";
+        wrap.appendChild(FI.replyEl(item, { size: 32, onReply: r => startReply(r, item._id) }));
+        const childrenEl = document.createElement("div");
+        childrenEl.className = "fi-children";
+        wrap.appendChild(childrenEl);
+        const state = { item, childrenEl, moreBtn: null, cursor: item.moreChildrenCursor || null, shown: 0 };
+        tops.set(item._id, state);
+        (item.children || []).forEach(child => addChild(state, child));
+        updateMore(state);
+        return wrap;
+    }
+
+    function addChild(state, child) {
+        state.childrenEl.appendChild(FI.replyEl(child, { size: 24, child: true, onReply: r => startReply(r, state.item._id) }));
+        state.shown += 1;
+        return state.childrenEl.lastChild;
+    }
+
+    function updateMore(state) {
+        const left = (state.item.childCount || 0) - state.shown;
+        if (left <= 0) { state.moreBtn?.remove(); state.moreBtn = null; return; }
+        if (!state.moreBtn) {
+            state.moreBtn = document.createElement("button");
+            state.moreBtn.type = "button";
+            state.moreBtn.className = "fi-more-children";
+            state.moreBtn.addEventListener("click", () => loadMoreChildren(state));
+        }
+        state.moreBtn.textContent = FI.tr(left === 1 ? "frMoreRepliesOne" : "frMoreReplies", left === 1 ? "View 1 more reply" : "View {n} more replies", { n: left });
+        state.childrenEl.appendChild(state.moreBtn);
+    }
+
+    async function loadMoreChildren(state) {
+        state.moreBtn.disabled = true;
+        try {
+            const data = await FI.api.getReplies(post._id, { parentReplyId: state.item._id, cursor: state.cursor, limit: 20 });
+            const have = new Set([...state.childrenEl.querySelectorAll(".fi-reply")].map(e => e.dataset.replyId));
+            (data.items || []).filter(c => !have.has(c._id)).forEach(c => addChild(state, c));
+            state.cursor = data.nextCursor || null;
+            if (!state.cursor) state.shown = Math.max(state.shown, state.item.childCount || 0);
+        } catch (err) {
+            console.error(err);
+            FI.toast(FI.tr("frRepliesError", "Couldn't load replies."));
+        }
+        if (state.moreBtn) state.moreBtn.disabled = false;
+        updateMore(state);
+    }
+
+    /* ---------- composer ---------- */
+
+    function placeholderFor(name) {
+        return FI.tr("frReplyTo", "Reply to {name}…", { name: name || (post.author?.displayName || FI.tr("frMember", "Lingping member")) });
+    }
+
+    function setUpComposer() {
+        composer.hidden = false;
+        input.placeholder = placeholderFor();
+        document.getElementById("replyInputLabel").textContent = placeholderFor();
+        const desktop = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+        input.addEventListener("input", () => { autoGrow(); updateFoot(); });
+        input.addEventListener("keydown", e => {
+            // Desktop: Enter sends, Shift+Enter is a new line. Phones: Enter is a new line.
+            if (e.key === "Enter" && !e.shiftKey && desktop() && !e.isComposing) {
+                e.preventDefault();
+                composer.requestSubmit();
+            }
+        });
+        document.getElementById("replyingCancel").addEventListener("click", () => { clearReplying(); input.focus(); });
+        composer.addEventListener("submit", e => { e.preventDefault(); send(); });
+        updateFoot();
+        setTimeout(syncLangPill, 300); // the pill is added on DOMContentLoaded
+        window.addEventListener("resize", syncLangPill);
+    }
+
+    // translate.js's floating language button sits bottom-right; keep it above the composer.
+    function syncLangPill() {
+        const pill = document.getElementById("lpLangFloat");
+        if (pill && !composer.hidden) pill.style.bottom = `${composer.offsetHeight + 12}px`;
+    }
+
+    function autoGrow() {
+        input.style.height = "auto";
+        input.style.height = `${Math.min(input.scrollHeight + 2, parseFloat(getComputedStyle(input).maxHeight) || 140)}px`;
+        syncLangPill();
+    }
+
+    function updateFoot(error) {
+        const len = input.value.length;
+        const trimmed = input.value.trim();
+        sendBtn.disabled = sending || !trimmed || len > MAX;
+        foot.innerHTML = "";
+        if (error) {
+            const e = document.createElement("span");
+            e.className = "fi-composer-error";
+            e.textContent = error;
+            foot.appendChild(e);
+        }
+        if (len > COUNT_FROM) {
+            const c = document.createElement("span");
+            c.className = `fi-count${len > MAX ? " is-over" : ""}`;
+            c.textContent = `${len} / ${MAX}`;
+            foot.appendChild(c);
+        }
+        syncLangPill();
+    }
+
+    // reply = the reply tapped (top-level or child); topId = its top-level reply.
+    function startReply(reply, topId) {
+        if (!localStorage.getItem("userId")) return FI.goToLogin();
+        if (!reply) { clearReplying(); input.focus(); return; }
+        const name = reply.user?.displayName || "";
+        replyingTo = { _id: reply._id, name, topId: topId || reply._id };
+        document.getElementById("replyingText").innerHTML = "";
+        const label = FI.tr("frReplyingTo", "Replying to {name}", { name: "\u0000" }).split("\u0000");
+        const t = document.getElementById("replyingText");
+        t.append(document.createTextNode(label[0] || ""));
+        const b = document.createElement("b");
+        b.textContent = name;
+        t.append(b, document.createTextNode(label[1] || ""));
+        replyingRow.hidden = false;
+        syncLangPill();
+        input.placeholder = placeholderFor(name);
+        input.focus();
+    }
+
+    function clearReplying() {
+        replyingTo = null;
+        replyingRow.hidden = true;
+        syncLangPill();
+        input.placeholder = placeholderFor();
+    }
+
+    async function send() {
+        const text = input.value.trim();
+        if (!text || input.value.length > MAX || sending) return updateFoot();
+        if (!localStorage.getItem("userId")) return FI.goToLogin();
+        sending = true;
+        updateFoot();
+        try {
+            const reply = await FI.api.postReply(post._id, text, replyingTo?._id);
+            let added;
+            if (replyingTo && tops.has(replyingTo.topId)) {
+                // Nested: the server keeps one level, so it goes under the top-level reply that holds the tapped one.
+                const state = tops.get(replyingTo.topId);
+                state.item.childCount = (state.item.childCount || 0) + 1;
+                state.moreBtn?.remove(); state.moreBtn = null;
+                added = addChild(state, reply);
+                updateMore(state);
+            } else {
+                thread().querySelector(".fi-empty")?.remove();
+                const loadMore = thread().querySelector(".fi-load-more");
+                added = topItemEl({ ...reply, childCount: 0, children: [] });
+                thread().insertBefore(added, loadMore || null);
+                if (!replyingTo) {
+                    // Keep the feed card's preview in step (newest 2 top-level replies).
+                    post.previewReplies = [...(post.previewReplies || []), reply].slice(-2);
+                }
+            }
+            post.replyCount = (post.replyCount || 0) + 1;
+            card.render();
+            localStorage.setItem("selectedFeedPost", JSON.stringify(post));
+
+            input.value = "";
+            autoGrow();
+            clearReplying();
+            added.scrollIntoView({ behavior: "smooth", block: "center" });
+            added.classList.add("fi-highlight");
+            setTimeout(() => added.classList.remove("fi-highlight"), 1700);
+            sending = false;
+            updateFoot();
+        } catch (err) {
+            sending = false;
+            if (err.status === 401) return FI.goToLogin();
+            const messages = {
+                REPLY_EMPTY: FI.tr("frErrEmpty", "Write something first."),
+                REPLY_TOO_LONG: FI.tr("frErrTooLong", "Replies can be up to 1000 characters."),
+                REPLY_PARENT_INVALID: FI.tr("frErrParent", "That reply isn't available anymore.")
+            };
+            if (err.code === "REPLY_PARENT_INVALID") clearReplying();
+            updateFoot(messages[err.code] || FI.tr("frErrSend", "Couldn't send. Try again."));
+            // The typed text stays in the box.
+        }
+    }
 })();

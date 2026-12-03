@@ -117,6 +117,7 @@
         // all three languages on each tap.
         const btn = document.createElement('button');
         btn.type = 'button';
+        btn.id = 'lpLangFloat'; // pages with their own bottom bar move it up (e.g. feed-detail's reply composer)
         const current = LANG_OPTIONS.find(o => o.code === currentLang) || LANG_OPTIONS[0];
         btn.textContent = current.label;
         // Sits bottom-right; pages with a fixed bottom action bar (e.g.
