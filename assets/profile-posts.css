@@ -1,0 +1,159 @@
+/* Posts on a member's profile (js/profile-posts.js, view-profile.html). */
+
+.vp-posts { margin-top: 20px; }
+.pp-heading { margin: 0 0 10px; font-size: 18px; font-weight: 700; color: #1F1F1F; }
+.pp-total { font-weight: 500; color: #6B6B6B; font-size: 15px; }
+.pp-list { display: flex; flex-direction: column; gap: 10px; }
+
+.pp-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 20px;
+    background: #fff;
+    color: #2B2B2B;
+}
+.pp-card:hover { box-shadow: 0 2px 10px rgba(40, 30, 20, .06); }
+/* The whole card is the post link; the session chip sits above it with its own link. */
+.pp-stretch { position: absolute; inset: 0; border-radius: 20px; z-index: 0; }
+.pp-stretch:focus-visible { outline: 2px solid #9A4F12; outline-offset: 2px; }
+.pp-chip { position: relative; z-index: 1; }
+
+.pp-top { font-size: 13px; color: #6B6B6B; }
+.pp-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.pp-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #E8E2D6;
+    border-radius: 12px;
+    background: #fff;
+    color: #2B2B2B;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+.pp-chip:hover { background: #FBF8F3; }
+.pp-chip:focus-visible { outline: 2px solid #9A4F12; outline-offset: 2px; }
+.pp-chip-thumb { flex-shrink: 0; width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: #F4C9C1; display: block; }
+.pp-chip-text { display: flex; flex-direction: column; min-width: 0; }
+.pp-chip-from { font-size: 12px; color: #6B6B6B; }
+.pp-chip-title { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pp-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pp-photo { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #EDEAE5; }
+.pp-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-photo--4 { display: none; }
+.pp-more {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(20, 16, 12, .58);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+}
+.pp-more--d { display: none; }
+
+.pp-bottom { display: flex; align-items: center; gap: 14px; font-size: 13px; color: #6B6B6B; }
+.pp-reactions { display: inline-flex; align-items: center; gap: 6px; }
+.pp-stack { display: inline-flex; }
+.pp-rcircle {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-sizing: content-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.pp-rcircle + .pp-rcircle { margin-left: -6px; }
+
+.pp-empty, .pp-error { align-items: center; text-align: center; padding: 24px 16px; }
+.pp-empty p, .pp-error p { margin: 0; font-size: 14px; color: #6B6B6B; }
+.pp-share {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: #B45F17;
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+}
+.pp-share:focus-visible, .pp-retry:focus-visible, .pp-more-btn:focus-visible { outline: 2px solid #9A4F12; outline-offset: 2px; }
+.pp-retry, .pp-more-btn {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid #E8E2D6;
+    border-radius: 999px;
+    background: #fff;
+    color: #2B2B2B;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.pp-more-btn[disabled] { opacity: .6; cursor: default; }
+.pp-foot { margin-top: 12px; }
+.pp-foot .pp-more-btn { width: 100%; height: 48px; }
+
+.pp-skeleton { gap: 10px; }
+.pp-skel { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #EFECE7 25%, #F7F5F1 50%, #EFECE7 75%); background-size: 200% 100%; animation: pp-shimmer 1.2s linear infinite; }
+@keyframes pp-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .pp-skel { animation: none; } }
+
+/* Toast (FeedInteractions.toast) on this page */
+.feed-toast {
+    position: fixed; left: 50%; bottom: 32px; z-index: 1000;
+    transform: translateX(-50%) translateY(10px);
+    padding: 10px 18px; border-radius: 20px; background: #333; color: #fff; font-size: 14px;
+    opacity: 0; transition: opacity .2s ease, transform .2s ease; pointer-events: none; white-space: nowrap;
+}
+.feed-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------- Desktop (≥ 900px): profile card left, posts right ---------- */
+@media (min-width: 900px) {
+    body.vp-page .container { max-width: 1040px; padding-top: 40px; }
+    .vp-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
+    .vp-layout.is-sticky > #profileContent { position: sticky; top: 24px; }
+    .vp-posts { margin-top: 0; }
+
+    /* The existing profile card, stacked to fit the 320px column (content unchanged). */
+    .vp-layout #profileContent .layout-wrapper { flex-direction: column; align-items: stretch; padding: 28px 20px; gap: 16px; }
+    .vp-layout #profileContent .left-col { width: auto; }
+
+    .pp-heading { font-size: 22px; margin-bottom: 14px; }
+    .pp-total { font-size: 17px; }
+    .pp-list { gap: 16px; }
+    .pp-card { padding: 20px 24px; gap: 12px; }
+    .pp-top, .pp-bottom { font-size: 14px; }
+    .pp-text { font-size: 16px; line-height: 1.55; -webkit-line-clamp: 4; }
+    .pp-chip { max-width: 480px; }
+    .pp-chip-thumb { width: 40px; height: 40px; }
+    .pp-photos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .pp-photo--4 { display: block; }
+    .pp-more--m { display: none; }
+    .pp-more--d { display: flex; }
+    .pp-foot { display: flex; justify-content: center; margin-top: 16px; }
+    .pp-foot .pp-more-btn { width: auto; padding: 0 28px; }
+}

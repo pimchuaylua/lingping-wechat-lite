@@ -11,12 +11,14 @@
  *       and wires the Like/react button (tap opens the reaction picker),
  *       Reply and Share.
  *   FeedInteractions.replyEl(reply, opts)    one reply bubble (text via textContent only)
+ *   FeedInteractions.openReactorsSheet(post, trigger)  "who reacted" sheet (tap the summary)
  *   FeedInteractions.api                     getReplies / postReply (+ reactions, used internally)
  *   FeedInteractions.toast(text) / goToLogin()
  *
  * Backend (no JWT yet: userId goes in the query on GET/DELETE, in the body on PUT/POST):
  *   PUT    /learnings/:id/reaction { userId, type }  → { myReaction, reactionCounts, reactionTotal }
  *   DELETE /learnings/:id/reaction?userId=           → same, myReaction null
+ *   GET    /learnings/:id/reactions?type=&limit=&cursor= → { items:[{user,type,createdAt}], nextCursor, reactionCounts?, reactionTotal? }
  *   GET    /learnings/:id/replies?limit=&cursor=&parentReplyId=
  *   POST   /learnings/:id/replies { userId, text, parentReplyId } → 201 + the reply
  * Errors: { status:false, result:{ error: CODE } }; 401 LOGIN_REQUIRED.
@@ -147,6 +149,8 @@
     const api = {
         setReaction: (id, type) => call("PUT", `/learnings/${encodeURIComponent(id)}/reaction`, { body: { userId: userId(), type } }),
         removeReaction: id => call("DELETE", `/learnings/${encodeURIComponent(id)}/reaction`, { query: { userId: userId() } }),
+        getReactions: (id, { type, limit = 30, cursor } = {}) =>
+            call("GET", `/learnings/${encodeURIComponent(id)}/reactions`, { query: { type, limit, cursor } }),
         getReplies: (id, { limit = 20, cursor, parentReplyId } = {}) =>
             call("GET", `/learnings/${encodeURIComponent(id)}/replies`, { query: { limit, cursor, parentReplyId, userId: userId() } }),
         postReply: (id, text, parentReplyId) =>
@@ -202,11 +206,13 @@
 
     function summaryHtml(post) {
         if (!post.reactionTotal && !post.replyCount) return "";
+        // Tapping the icons + names opens "who reacted".
         const left = post.reactionTotal
-            ? `<span class="fi-summary-left">
-                    <span class="fi-stack">${post.topReactions.map(k => reactionCircle(byKey[k], 20, 12)).join("")}</span>
+            ? `<button type="button" class="fi-summary-left" data-fi-reactors aria-haspopup="dialog"
+                    aria-label="${esc(tr("frSeeReactions", "See who reacted"))}: ${esc(reactionSummary(post))}">
+                    <span class="fi-stack" aria-hidden="true">${post.topReactions.map(k => reactionCircle(byKey[k], 20, 12)).join("")}</span>
                     <span class="fi-summary-text">${esc(reactionSummary(post))}</span>
-               </span>`
+               </button>`
             : `<span></span>`;
         const right = post.replyCount
             ? `<a class="fi-replies-link" href="${detailUrl(post)}" data-fi-replies>${esc(tr(post.replyCount === 1 ? "frReplyOne" : "frReplies", post.replyCount === 1 ? "1 reply" : "{n} replies", { n: post.replyCount }))}</a>`
@@ -401,6 +407,173 @@
         btn.addEventListener("contextmenu", e => e.preventDefault());
     }
 
+    /* ---------------- "Who reacted" sheet ---------------- */
+
+    // Bottom sheet: tabs "All 14 · Nice! 6 · …", then people newest first (photo with a
+    // small reaction badge, name → profile). More load as you scroll. Esc / outside / ✕ close.
+    let sheet = null;
+
+    function closeReactorsSheet() {
+        if (!sheet) return;
+        const { overlay, trigger, cleanup } = sheet;
+        sheet = null;
+        cleanup();
+        overlay.remove();
+        document.body.classList.remove("fi-sheet-open");
+        if (trigger && document.contains(trigger)) trigger.focus();
+    }
+
+    function openReactorsSheet(post, trigger, rerenderCard) {
+        closePicker(false);
+        closeReactorsSheet();
+        const overlay = document.createElement("div");
+        overlay.className = "fi-sheet-overlay";
+        overlay.innerHTML = `
+            <div class="fi-sheet" role="dialog" aria-modal="true" aria-labelledby="fiSheetTitle" tabindex="-1">
+                <div class="fi-sheet-grab" aria-hidden="true"></div>
+                <div class="fi-sheet-head">
+                    <h2 class="fi-sheet-title" id="fiSheetTitle">${esc(tr("frReactionsTitle", "Reactions"))}</h2>
+                    <button type="button" class="fi-sheet-close" aria-label="${esc(tr("hsClose", "Close"))}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                </div>
+                <div class="fi-tabs" role="tablist" aria-label="${esc(tr("frReactionsTitle", "Reactions"))}"></div>
+                <div class="fi-sheet-list" role="tabpanel" aria-live="polite"></div>
+            </div>`;
+        document.body.appendChild(overlay);
+        document.body.classList.add("fi-sheet-open");
+        const panel = overlay.querySelector(".fi-sheet");
+        const tabsEl = overlay.querySelector(".fi-tabs");
+        const listEl = overlay.querySelector(".fi-sheet-list");
+
+        // Per tab: loaded people, cursor, done, busy.
+        const tabs = new Map();
+        let counts = { ...post.reactionCounts };
+        let total = post.reactionTotal;
+        let active = "all";
+
+        function renderTabs() {
+            const entries = [["all", tr("frAllTab", "All {n}", { n: total })],
+                ...REACTIONS.filter(r => counts[r.key] > 0).map(r => [r.key, `${reactionLabel(r)} ${counts[r.key]}`])];
+            tabsEl.innerHTML = entries.map(([key, label]) =>
+                `<button type="button" role="tab" class="fi-tab" data-tab="${key}" aria-selected="${key === active}" tabindex="${key === active ? 0 : -1}">${esc(label)}</button>`).join("");
+        }
+
+        function rowEl(item) {
+            const r = byKey[item.type];
+            const a = document.createElement("a");
+            a.className = "fi-person";
+            a.href = `view-profile.html?userId=${encodeURIComponent(item.user?._id || "")}`;
+            const av = document.createElement("span");
+            av.className = "fi-person-ava";
+            av.appendChild(avatarEl(item.user, 40));
+            if (r) av.insertAdjacentHTML("beforeend", `<span class="fi-person-badge" style="background:${r.color}" title="${esc(reactionLabel(r))}">${svg(r.icon, { size: 10, stroke: 2.4, fill: r.fill ? "#fff" : "none", color: "#fff" })}</span>`);
+            const name = document.createElement("span");
+            name.className = "fi-person-name";
+            name.textContent = item.user?.displayName || tr("frMember", "Lingping member");
+            a.append(av, name);
+            if (r) {
+                const sr = document.createElement("span");
+                sr.className = "fi-sr";
+                sr.textContent = `, ${reactionLabel(r)}`;
+                a.appendChild(sr);
+            }
+            return a;
+        }
+
+        function renderList() {
+            const st = tabs.get(active);
+            listEl.innerHTML = "";
+            st.items.forEach(item => listEl.appendChild(rowEl(item)));
+            if (st.error) {
+                const box = document.createElement("div");
+                box.className = "fi-sheet-status";
+                box.innerHTML = `<p>${esc(tr("frReactorsError", "Couldn't load reactions."))}</p><button type="button" class="fi-load-more">${esc(tr("hsTryAgain", "Try again"))}</button>`;
+                box.querySelector("button").addEventListener("click", () => { st.error = false; loadMore(); });
+                listEl.appendChild(box);
+            } else if (st.busy) {
+                listEl.insertAdjacentHTML("beforeend", `<p class="fi-sheet-status">${esc(tr("hsLoading", "Loading…"))}</p>`);
+            } else if (st.done && !st.items.length) {
+                listEl.insertAdjacentHTML("beforeend", `<p class="fi-sheet-status">${esc(tr("ppNoReactions", "No reactions yet"))}</p>`);
+            }
+        }
+
+        async function loadMore() {
+            const key = active;
+            const st = tabs.get(key);
+            if (st.busy || st.done || st.error) return;
+            st.busy = true;
+            renderList();
+            try {
+                const data = await api.getReactions(post._id, { type: key === "all" ? undefined : key, cursor: st.cursor || undefined });
+                st.items.push(...(data.items || []));
+                st.cursor = data.nextCursor || null;
+                st.done = !st.cursor;
+                if (data.reactionCounts) {
+                    // Fresh numbers for the tabs, and the card behind if they moved.
+                    counts = { ...counts, ...data.reactionCounts };
+                    total = Number(data.reactionTotal) || 0;
+                    if (total !== post.reactionTotal || REACTIONS.some(r => counts[r.key] !== post.reactionCounts[r.key])) {
+                        Object.assign(post, { reactionCounts: { ...counts }, reactionTotal: total });
+                        normalize(post);
+                        rerenderCard && rerenderCard();
+                    }
+                    renderTabs();
+                }
+            } catch (err) {
+                console.error("Failed to load reactions", err);
+                st.error = true;
+            }
+            st.busy = false;
+            if (active === key) {
+                renderList();
+                // Short list that doesn't fill the sheet: keep going.
+                if (!st.done && !st.error && listEl.scrollHeight <= listEl.clientHeight + 40) loadMore();
+            }
+        }
+
+        function selectTab(key, focus) {
+            active = key;
+            if (!tabs.has(key)) tabs.set(key, { items: [], cursor: null, done: false, busy: false, error: false });
+            renderTabs();
+            listEl.scrollTop = 0;
+            renderList();
+            loadMore();
+            if (focus) tabsEl.querySelector(`[data-tab="${key}"]`)?.focus();
+        }
+
+        tabsEl.addEventListener("click", e => {
+            const t = e.target.closest("[data-tab]");
+            if (t) selectTab(t.dataset.tab);
+        });
+        tabsEl.addEventListener("keydown", e => {
+            const all = [...tabsEl.querySelectorAll("[data-tab]")];
+            const i = all.findIndex(b => b.dataset.tab === active);
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                e.preventDefault();
+                const next = all[(i + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length];
+                selectTab(next.dataset.tab, true);
+            }
+        });
+        listEl.addEventListener("scroll", () => {
+            if (listEl.scrollTop + listEl.clientHeight >= listEl.scrollHeight - 120) loadMore();
+        });
+        overlay.addEventListener("click", e => { if (e.target === overlay) closeReactorsSheet(); });
+        overlay.querySelector(".fi-sheet-close").addEventListener("click", closeReactorsSheet);
+        const onKey = e => {
+            if (e.key === "Escape") { e.preventDefault(); closeReactorsSheet(); return; }
+            if (e.key !== "Tab") return;
+            const f = [...panel.querySelectorAll("button, a[href]")].filter(el => !el.disabled && el.offsetParent !== null && el.tabIndex !== -1);
+            if (!f.length) return;
+            const first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        };
+        document.addEventListener("keydown", onKey);
+
+        sheet = { overlay, trigger, cleanup: () => document.removeEventListener("keydown", onKey) };
+        selectTab("all");
+        panel.focus();
+    }
+
     /* ---------------- mount on a card ---------------- */
 
     // mode "feed": Reply / replies link / previews open the detail page.
@@ -432,6 +605,10 @@
                     if (typeof openPostShare === "function") openPostShare(post);
                 });
             }
+            summarySlot?.querySelector("[data-fi-reactors]")?.addEventListener("click", e => {
+                e.stopPropagation();
+                openReactorsSheet(post, e.currentTarget, render);
+            });
             const link = summarySlot?.querySelector("[data-fi-replies]");
             if (link) link.addEventListener("click", e => {
                 e.stopPropagation();
@@ -473,7 +650,7 @@
 
     window.FeedInteractions = {
         REACTIONS, reactionSummary, topReactions, normalize,
-        mountCard, replyEl, avatarEl, relativeTime, svg,
+        mountCard, replyEl, avatarEl, relativeTime, svg, openReactorsSheet, closeReactorsSheet,
         api, toast, goToLogin, closePicker, tr
     };
 })();

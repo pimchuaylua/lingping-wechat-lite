@@ -810,12 +810,28 @@ const TRANSLATIONS = {
     frBackToFeed: { en: "Back to feed", zh: "返回动态", th: "กลับไปที่ฟีด" },
     frReplyTo: { en: "Reply to {name}…", zh: "回复 {name}…", th: "ตอบกลับ {name}…" },
     frReplyingTo: { en: "Replying to {name}", zh: "正在回复 {name}", th: "กำลังตอบกลับ {name}" },
+    frSeeReactions: { en: "See who reacted", zh: "查看谁回应了", th: "ดูว่าใครรีแอคบ้าง" },
+    frReactionsTitle: { en: "Reactions", zh: "回应", th: "รีแอคชัน" },
+    frAllTab: { en: "All {n}", zh: "全部 {n}", th: "ทั้งหมด {n}" },
+    frReactorsError: { en: "Couldn't load reactions.", zh: "无法加载回应。", th: "โหลดรีแอคชันไม่สำเร็จ" },
     frCancelReply: { en: "Cancel reply", zh: "取消回复", th: "ยกเลิกการตอบกลับ" },
     frSendReply: { en: "Send reply", zh: "发送回复", th: "ส่งการตอบกลับ" },
     frErrEmpty: { en: "Write something first.", zh: "请先写点内容。", th: "เขียนอะไรสักหน่อยก่อนนะ" },
     frErrTooLong: { en: "Replies can be up to 1000 characters.", zh: "回复最多 1000 个字符。", th: "ตอบกลับได้ไม่เกิน 1000 ตัวอักษร" },
     frErrParent: { en: "That reply isn't available anymore.", zh: "那条回复已不存在。", th: "การตอบกลับนั้นไม่มีแล้ว" },
     frErrSend: { en: "Couldn't send. Try again.", zh: "发送失败，请重试。", th: "ส่งไม่สำเร็จ ลองอีกครั้ง" },
+    // ---- Profile: Posts section (js/profile-posts.js) ----
+    ppPosts: { en: "Posts", zh: "帖子", th: "โพสต์" },
+    ppNoReactions: { en: "No reactions yet", zh: "还没有回应", th: "ยังไม่มีรีแอคชัน" },
+    ppReactionOne: { en: "1 reaction", zh: "1 个回应", th: "1 รีแอคชัน" },
+    ppReactions: { en: "{n} reactions", zh: "{n} 个回应", th: "{n} รีแอคชัน" },
+    ppPhotoAlt: { en: "Photo from {name}'s post", zh: "{name} 帖子中的照片", th: "รูปจากโพสต์ของ {name}" },
+    ppOpenPost: { en: "Open post from {date}", zh: "打开 {date} 的帖子", th: "เปิดโพสต์วันที่ {date}" },
+    ppShowMore: { en: "Show more posts", zh: "显示更多帖子", th: "ดูโพสต์เพิ่มเติม" },
+    ppLoadError: { en: "Couldn't load posts.", zh: "无法加载帖子。", th: "โหลดโพสต์ไม่สำเร็จ" },
+    ppEmptyOther: { en: "{name} hasn't shared any posts yet.", zh: "{name} 还没有分享任何帖子。", th: "{name} ยังไม่ได้แชร์โพสต์" },
+    ppEmptyOwn: { en: "Share what you learned at a session.", zh: "分享你在活动中学到的东西。", th: "แชร์สิ่งที่คุณได้เรียนรู้จากเซสชัน" },
+    ppShare: { en: "Share a post", zh: "分享帖子", th: "แชร์โพสต์" },
 };
 
 
