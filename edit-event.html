@@ -162,6 +162,27 @@
             loadSession();
         }
 
+        let showOnline = false;
+        let showLocation = true;
+
+        function escAttr(v) {
+            return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        // GET /reading-sessions/:id/meeting?userId= → { platform, meetingNumber, meetingUrl } (hosts / admins only).
+        async function fetchMeeting(id) {
+            try {
+                const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(id)}/meeting?userId=${encodeURIComponent(localStorage.getItem('userId') || '')}`, {
+                    headers: { 'X-API-KEY': API_KEY }
+                });
+                if (!res.ok) return {};
+                const json = await res.json();
+                return json?.data || {};
+            } catch (err) {
+                return {};
+            }
+        }
+
         async function loadSession() {
             try {
                 const adminCheck = OpenToAll.fetchIsAdmin(localStorage.getItem('userId'));
@@ -195,6 +216,17 @@
 
                 const eventOptions = await loadSessionOptions();
                 s.options = eventOptions;
+
+                // Online sessions edit the meeting (platform, link, number) instead of a venue.
+                // The public session data leaves out the meeting details, so fetch them (hosts/admins only).
+                showOnline = s.type === 'online' || s.type === 'hybrid' || (!s.type && !!s.online);
+                showLocation = s.type !== 'online' && !(!s.type && s.online);
+                const meeting = showOnline ? { ...(s.online || {}), ...(await fetchMeeting(sessionId)) } : {};
+                const platforms = eventOptions?.platforms || [];
+                const platformOptionsHtml = [
+                    ...platforms,
+                    ...(meeting.platform && !platforms.some(p => p.value === meeting.platform) ? [{ value: meeting.platform, label: meeting.platform }] : [])
+                ].map(p => `<option value="${escAttr(p.value)}"${p.value === meeting.platform ? ' selected' : ''}>${escAttr(p.label)}</option>`).join('');
 
                 container.innerHTML = `
                     <div class="lp-backbar">
@@ -264,14 +296,28 @@
                         <input class="sub" readonly type="number" id="durationMins" value="${s.durationMins || ''}">
                     </div>
 
+                    ${showOnline ? `
+                    <div class="section">
+                        <div class="label">Platform</div>
+                        <select class="sub" id="platform">${platformOptionsHtml}</select>
+                    </div>
+                    <div class="section">
+                        <div class="label">Meeting Link</div>
+                        <input class="sub" id="meetingUrl" type="url" placeholder="https://..." value="${escAttr(meeting.meetingUrl)}">
+                    </div>
+                    <div class="section">
+                        <div class="label">Meeting Number</div>
+                        <input class="sub" id="meetingNumber" placeholder="e.g. 257-097-124" value="${escAttr(meeting.meetingNumber)}">
+                    </div>` : ''}
+                    ${showLocation ? `
                     <div class="section">
                         <div class="label">Location</div>
-                        <input class="sub" id="location_en" value="${s.location || ''}">
+                        <input class="sub" id="location_en" value="${escAttr(s.location)}">
                     </div>
                     <div class="section">
                         <div class="label">Location Google Map URL</div>
-                        <input class="sub" id="locationUrl" value="${s.locationUrl || ''}">
-                    </div>
+                        <input class="sub" id="locationUrl" value="${escAttr(s.locationUrl)}">
+                    </div>` : ''}
 
                     <div class="section">
                         <div class="label">Max Participants</div>
@@ -495,11 +541,36 @@
 
             if (materialsEditor && !materialsEditor.validate()) return;
 
+            let online;
+            if (showOnline) {
+                const meetingNumberEl = document.getElementById('meetingNumber');
+                const meetingUrlEl = document.getElementById('meetingUrl');
+                const meetingUrl = meetingUrlEl.value.trim();
+                if (meetingUrl && !/^https?:\/\/\S+$/i.test(meetingUrl)) {
+                    showValidationError(meetingUrlEl, 'Meeting link should start with https://');
+                    meetingUrlEl.focus();
+                    return;
+                }
+                clearValidationError(meetingUrlEl);
+                if (!meetingNumberEl.value.trim()) {
+                    showValidationError(meetingNumberEl, 'Please add the meeting number.');
+                    meetingNumberEl.focus();
+                    return;
+                }
+                clearValidationError(meetingNumberEl);
+                online = {
+                    platform: val('platform'),
+                    meetingNumber: meetingNumberEl.value.trim(),
+                    ...(meetingUrl ? { meetingUrl } : {})
+                };
+            }
+
             const body = {
                 startTime,
                 timezone,
                 durationMins: Number(val('durationMins')) || undefined,
-                locationUrl: val('locationUrl') || undefined,
+                locationUrl: showLocation ? (val('locationUrl') || undefined) : undefined,
+                online,
                 hostIds: [mainHostId, ...CohostPicker.getIds()].filter(Boolean),
                 maxParticipants: Number(val('maxParticipants')) || undefined,
                 photoUrl: uploadedPhotoUrl || undefined,
@@ -508,7 +579,7 @@
                 translations: {
                     en_US: {
                         title: toTitleCase(val('title_en')),
-                        location: val('location_en'),
+                        location: showLocation ? val('location_en') : undefined,
                         fullDescription: val('fullDescription_en'),
                     }
                 }

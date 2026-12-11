@@ -842,6 +842,25 @@ const TRANSLATIONS = {
     ivErrLimit: { en: "You've sent 10 invites today. Try again tomorrow, or share the link.", zh: "你今天已发送 10 个邀请。明天再试，或分享链接。", th: "วันนี้คุณส่งคำเชิญครบ 10 ครั้งแล้ว ลองใหม่พรุ่งนี้ หรือแชร์ลิงก์แทน" },
     ivErrNotHost: { en: "Only a host of this session can invite members.", zh: "只有这场活动的主持人可以邀请会员。", th: "เฉพาะโฮสต์ของเซสชันนี้เท่านั้นที่เชิญสมาชิกได้" },
     ivErrSend: { en: "Couldn't send the invite. Try again.", zh: "邀请发送失败，请重试。", th: "ส่งคำเชิญไม่สำเร็จ ลองอีกครั้ง" },
+
+    // Sessions I'm Hosting (js/hosting-list.js)
+    hlUpcoming: { en: "Upcoming", zh: "即将开始", th: "กำลังจะมาถึง" },
+    hlHostSession: { en: "Host a session", zh: "主持一场活动", th: "เป็นโฮสต์เซสชัน" },
+    hlHappeningNow: { en: "Happening now", zh: "正在进行", th: "กำลังดำเนินอยู่" },
+    hlStartsIn: { en: "Starts in {n} min", zh: "{n} 分钟后开始", th: "เริ่มในอีก {n} นาที" },
+    hlGoing: { en: "{n} going", zh: "{n} 人参加", th: "{n} คนเข้าร่วม" },
+    hlSpotLeft: { en: "1 spot left", zh: "剩 1 个名额", th: "เหลือ 1 ที่" },
+    hlSpotsLeft: { en: "{n} spots left", zh: "剩 {n} 个名额", th: "เหลือ {n} ที่" },
+    hlInvite: { en: "Invite friends", zh: "邀请朋友", th: "ชวนเพื่อน" },
+    hlInviteMore: { en: "Invite more friends", zh: "邀请更多朋友", th: "ชวนเพื่อนเพิ่ม" },
+    hlAddCalendar: { en: "Add to calendar", zh: "添加到日历", th: "เพิ่มลงปฏิทิน" },
+    hlWhosComing: { en: "See who's coming", zh: "看看谁会来", th: "ดูว่าใครจะมา" },
+    hlDirections: { en: "Get directions", zh: "查看路线", th: "ดูเส้นทาง" },
+    hlJoinMeeting: { en: "Join meeting", zh: "加入会议", th: "เข้าห้องประชุม" },
+    hlEditSession: { en: "Edit session", zh: "编辑活动", th: "แก้ไขเซสชัน" },
+    hlNoBookings: { en: "No one's booked yet.", zh: "还没有人预订。", th: "ยังไม่มีใครจอง" },
+    hlNoBookingsHint: { en: "Invite people you've met to get it going.", zh: "邀请你认识的人来一起热闹起来吧。", th: "ชวนคนที่คุณเคยเจอมาร่วมกันเลย" },
+    hlFindSlot: { en: "Find a session to host", zh: "找一场活动来主持", th: "หาเซสชันที่จะเป็นโฮสต์" },
 };
 
 
