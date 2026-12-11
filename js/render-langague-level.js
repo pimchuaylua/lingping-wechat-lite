@@ -93,6 +93,11 @@ function translatedLevelLabel(code, fallbackLabel) {
     const key = `level_${code}`;
     return (window.t && TRANSLATIONS[key]) ? t(key) : fallbackLabel;
 }
+// Level / category descriptions come from the API in English only; translations.js has zh/th.
+function translatedDesc(prefix, code, fallback) {
+    const key = `${prefix}_${code}`;
+    return (window.t && typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS[key]) ? t(key) : fallback;
+}
 function translatedCategoryLabel(code, fallbackLabel) {
     const key = `cat_${code}`;
     return (window.t && TRANSLATIONS[key]) ? t(key) : fallbackLabel;
@@ -114,7 +119,7 @@ function renderLanguageChipsForEventDetails(languages = [], options) {
     if (!languages || !languages.length) {
         return `
       <div class="lang-level-row">
-        <span class="level-desc">All Lingping members who want to hang out, connect, and catch up. You can speak any language you’re comfortable with.</span>
+        <span class="level-desc">${translatedDesc('levelDesc', 'any', 'All Lingping members who want to hang out, connect, and catch up. You can speak any language you’re comfortable with.')}</span>
       </div>
     `;
     }
@@ -128,7 +133,7 @@ function renderLanguageChipsForEventDetails(languages = [], options) {
     const descriptions = levelsUsed.map(lvl => {
         const meta = findMeta(options.proficiencyLevels, lvl);
         if (!meta?.description) return '';
-        return `<div class="level-desc-row"><strong>${translatedLevelLabel(lvl, meta.label || lvl)}:</strong> ${meta.description}</div>`;
+        return `<div class="level-desc-row"><strong>${translatedLevelLabel(lvl, meta.label || lvl)}:</strong> ${translatedDesc('levelDesc', lvl, meta.description)}</div>`;
     }).join('');
 
     return `
@@ -143,7 +148,7 @@ function renderFormatChips(categories = [], options) {
     return categories.map(cat => {
         const meta = findMeta(options.categories, cat);
         const label = meta?.label || cat;
-        const desc = meta?.description || '';
+        const desc = translatedDesc('catDesc', cat, meta?.description || '');
 
         return `
       <div class="lang-level-row">

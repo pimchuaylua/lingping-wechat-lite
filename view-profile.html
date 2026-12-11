@@ -12,20 +12,27 @@
     <link rel="stylesheet" href="assets/view-profile_style.css?v=202611111">
     <link rel="stylesheet" href="assets/language-picker.css?v=202611093">
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612090"></script>
+    <script src="js/translations.js?v=202612112"></script>
     <script src="js/language-picker.js?v=202611093"></script>
+    <link rel="stylesheet" href="assets/profile-posts.css?v=202612056">
+    <script src="js/feed-interactions.js?v=202612057"></script>
+    <script src="js/profile-posts.js?v=202612056"></script>
     <style>
 
     </style>
 </head>
 
-<body>
+<body class="vp-page">
     <div class="container">
         <div class="lp-backbar">
             <button type="button" class="lp-back" aria-label="Back" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
             <h1 class="lp-backbar-title" data-i18n="navProfile">Profile</h1>
         </div>
-        <div id="profileContent" data-i18n="vpLoading">Loading profile...</div>
+        <!-- Phones: profile, then posts. Desktop (≥ 900px): profile left, posts right. -->
+        <div class="vp-layout" id="vpLayout">
+            <div id="profileContent" data-i18n="vpLoading">Loading profile...</div>
+            <section class="vp-posts" id="profilePosts" hidden></section>
+        </div>
     </div>
 
     <script>
@@ -203,10 +210,30 @@
                     languages: p.languages || [],
                     isOwn: isOwnProfile
                 });
+
+                // Posts (js/profile-posts.js). A failure here never hides the profile.
+                const postsSection = document.getElementById("profilePosts");
+                postsSection.hidden = false;
+                ProfilePosts.mount(postsSection, {
+                    userId: viewUserId,
+                    name: p.displayName || p.user?.displayName || "",
+                    isOwn: isOwnProfile
+                });
+                keepProfileSticky();
             } catch (err) {
                 console.error(err);
                 container.innerHTML = `<p>${t("vpFailed")}</p>`;
             }
+        }
+
+        // Desktop: the profile card stays in view while scrolling posts, if it fits the screen.
+        function keepProfileSticky() {
+            const layout = document.getElementById("vpLayout");
+            const card = document.getElementById("profileContent");
+            const update = () => layout.classList.toggle("is-sticky", card.offsetHeight < window.innerHeight - 48);
+            update();
+            window.addEventListener("resize", update);
+            setTimeout(update, 800); // after the languages block and photos settle
         }
 
         // Modal scripts

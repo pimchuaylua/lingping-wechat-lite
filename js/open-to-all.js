@@ -30,7 +30,15 @@
         seeMembership: "See membership",
         orTryOpenSession: "Or try an open session, free to join",
         join: "Join",
-        close: "Close"
+        close: "Close",
+        otaWhoCanJoin: "Who can join",
+        otaAdminOnly: "Admin only",
+        otaHint: "Members only by default. Open to all lets non-members book this session.",
+        otaMembersOnly: "Members only",
+        otaMembersOnlyDesc: "Only members with an active membership can book.",
+        otaOpenDesc: "Anyone with a Lingping account can book. Shows an “Open to all” tag.",
+        otaChangeNote: "People who already booked keep their spot. This only changes who can book from now on.",
+        otaSaveError: "Couldn't save who can join. Please try again."
     };
 
     // translations.js when the page loads it; English otherwise.
@@ -249,25 +257,25 @@
         const saved = initial === true;
         el.innerHTML = `
             <fieldset class="ota-field">
-                <legend class="label ota-legend">Who can join <span class="ota-admin-pill">Admin only</span></legend>
-                <div class="hint ota-hint">Members only by default. Open to all lets non-members book this session.</div>
+                <legend class="label ota-legend">${L("otaWhoCanJoin")} <span class="ota-admin-pill">${L("otaAdminOnly")}</span></legend>
+                <div class="hint ota-hint">${L("otaHint")}</div>
                 <div class="ota-options">
                     <label class="ota-option">
                         <input type="radio" name="whoCanJoin" value="members" ${saved ? "" : "checked"}>
                         <span class="ota-option-text">
-                            <span class="ota-option-title">${ICONS.lock(15)}Members only</span>
-                            <span class="ota-option-desc">Only members with an active membership can book.</span>
+                            <span class="ota-option-title">${ICONS.lock(15)}${L("otaMembersOnly")}</span>
+                            <span class="ota-option-desc">${L("otaMembersOnlyDesc")}</span>
                         </span>
                     </label>
                     <label class="ota-option">
                         <input type="radio" name="whoCanJoin" value="open" ${saved ? "checked" : ""}>
                         <span class="ota-option-text">
-                            <span class="ota-option-title">${ICONS.globe(15)}Open to all</span>
-                            <span class="ota-option-desc">Anyone with a Lingping account can book. Shows an “Open to all” tag.</span>
+                            <span class="ota-option-title">${ICONS.globe(15)}${L("openToAll")}</span>
+                            <span class="ota-option-desc">${L("otaOpenDesc")}</span>
                         </span>
                     </label>
                 </div>
-                <div class="ota-note" hidden>${ICONS.info(16)}<span>People who already booked keep their spot. This only changes who can book from now on.</span></div>
+                <div class="ota-note" hidden>${ICONS.info(16)}<span>${L("otaChangeNote")}</span></div>
                 <div class="ota-error" id="otaError" role="alert" hidden></div>
             </fieldset>`;
 
@@ -287,7 +295,7 @@
                     .flat().filter(v => typeof v === "string").join(" ");
                 if (!/isOpenToAll|open[ _-]?to[ _-]?all/i.test(text)) return false;
                 const msg = [json?.result?.message, json?.message].flat().find(v => typeof v === "string" && v.trim());
-                errorEl.textContent = msg || "Couldn't save who can join. Please try again.";
+                errorEl.textContent = msg || L("otaSaveError");
                 errorEl.hidden = false;
                 el.scrollIntoView({ behavior: "smooth", block: "center" });
                 return true;

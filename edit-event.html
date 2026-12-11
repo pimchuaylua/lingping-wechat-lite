@@ -3,23 +3,23 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Edit Session</title>
+    <title data-i18n="eeEditSession">Edit Session</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612090"></script>
+    <script src="js/translations.js?v=202612112"></script>
     <script src="js/utils.js?v=202612045"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
-    <script src="js/render-langague-level.js?v=202611111"></script>
+    <script src="js/render-langague-level.js?v=202612112"></script>
     <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
     <script src="js/member-row.js?v=202612090"></script>
     <script src="js/cohost-picker.js?v=202612090"></script>
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
     <script src="js/materials.js?v=202611101"></script>
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
-    <script src="js/open-to-all.js?v=202611102"></script>
+    <script src="js/open-to-all.js?v=202612111"></script>
     <style>
         .input-invalid {
             border-color: #b3441f !important;
@@ -108,6 +108,53 @@
             color: #b3b0a6;
         }
 
+        .photo-pick {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            border: 1px dashed #e5e7eb;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .photo-pick-input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .photo-pick-btn {
+            flex: 0 0 auto;
+            padding: 8px 16px;
+            border-radius: 8px;
+            background: var(--theme);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .photo-pick-btn:hover {
+            background: #f0a03d;
+        }
+
+        .photo-pick-input:focus-visible + .photo-pick-btn {
+            outline: 2px solid #111827;
+            outline-offset: 2px;
+        }
+
+        .photo-pick-name {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
         .section input[type="file"].sub {
             padding: 10px;
             border: 1px dashed #e5e7eb;
@@ -141,13 +188,13 @@
 
 <body>
 
-    <div class="container" id="formContainer">Loading...</div>
+    <div class="container" id="formContainer" data-i18n="loading">Loading...</div>
 
     <div class="book-bar">
-        <button class="book-btn" id="saveBtn" onclick="saveSession()">
+        <button class="book-btn" id="saveBtn" onclick="saveSession()" data-i18n="eeSaveChanges">
             Save Changes
         </button>
-        <div class="mat-wait-note" id="matWaitNote" hidden>Waiting for upload to finish…</div>
+        <div class="mat-wait-note" id="matWaitNote" hidden data-i18n="eeWaitingUpload">Waiting for upload to finish…</div>
     </div>
 
     <script>
@@ -157,9 +204,19 @@
         const container = document.getElementById('formContainer');
 
         if (!sessionId) {
-            container.innerHTML = '<p>No readingSessionId provided in URL.</p>';
+            container.innerHTML = `<p>${T('eeNoSessionId', 'No session was given in the link.')}</p>`;
         } else {
             loadSession();
+        }
+
+        // t() with an English fallback and {placeholders}. The language switch reloads the page.
+        function T(key, fallback, vars) {
+            let text = fallback;
+            if (typeof t === 'function') {
+                const v = t(key);
+                if (v && v !== key) text = v;
+            }
+            return vars ? String(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text;
         }
 
         let showOnline = false;
@@ -198,7 +255,7 @@
                 const s = json.data;
 
                 if (!json.status || !s) {
-                    container.innerHTML = '<p>Session not found.</p>';
+                    container.innerHTML = `<p>${T('eeNotFound', 'Session not found.')}</p>`;
                     return;
                 }
 
@@ -212,7 +269,7 @@
 
                 const desc = s.fullDescription || '';
                 const isDescriptionTBD = /TBD|TBA/i.test(desc);
-                const placeholderDesc = "Where did you grow up? Share your hometown, favorite places, local food, childhood memories, and what makes your hometown special to you. Discover where everyone comes from and the stories behind each place.";
+                const placeholderDesc = T('eeDescPlaceholder', "Where did you grow up? Share your hometown, favorite places, local food, childhood memories, and what makes your hometown special to you. Discover where everyone comes from and the stories behind each place.");
 
                 const eventOptions = await loadSessionOptions();
                 s.options = eventOptions;
@@ -230,109 +287,114 @@
 
                 container.innerHTML = `
                     <div class="lp-backbar">
-                        <button type="button" class="lp-back" aria-label="Back" onclick="goBackFresh()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                        <button type="button" class="lp-back" aria-label="${escAttr(T('back', 'Back'))}" onclick="goBackFresh()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
                         <h1 class="lp-backbar-title">${typeof TRANSLATIONS !== "undefined" ? t("barEditSession") : "Edit session"}</h1>
                     </div>
-                    <h1>Edit Session</h1>
+                    <h1>${T('eeEditSession', 'Edit Session')}</h1>
 
                     <div class="section">
-                    <div class="label">Title</div>
+                    <div class="label">${T('eeTitle', 'Title')}</div>
                     <input
                         class="sub"
                         id="title_en"
                         value="${isTopicTBD ? '' : (s.title || '')}"
-                        placeholder="${isTopicTBD ? '🏡 Your Hometown' : ''}"
+                        placeholder="${isTopicTBD ? escAttr(T('eeTitlePlaceholder', '🏡 Your Hometown')) : ''}"
                     >
                 </div>
 
                     <div class="section">
-                        <div class="label">Description</div>
-                        <div class="hint">Give a brief idea of what we'll talk about—not a list of questions.</div>
+                        <div class="label">${T('eeDescription', 'Description')}</div>
+                        <div class="hint">${T('eeDescHint', "Give a brief idea of what we'll talk about—not a list of questions.")}</div>
                         <textarea
                         style="min-height: 150px;"
                             class="sub"
                             id="fullDescription_en"
                             oninput="updateWordCount(this)"
-                            placeholder="${isDescriptionTBD ? placeholderDesc : ''}"
+                            placeholder="${isDescriptionTBD ? escAttr(placeholderDesc) : ''}"
                         >${isDescriptionTBD ? '' : desc}</textarea>
                         <div class="char-count" id="fullDescription_en_count"></div>
                     </div>
 
                     <div class="section">
-                        <div class="label">Perfect For</div>
+                        <div class="label">${T('labelPerfectFor', 'Perfect For')}</div>
                         ${renderLanguageChipsForEventDetails(s.languages, s.options)}
                     </div>
 
                     <div id="cohostMount"></div>
 
                     <div class="section">
-                        <div class="label">Date</div>
+                        <div class="label">${T('eeDate', 'Date')}</div>
                         <input class="sub" readonly type="date" id="date" value="${dateVal}">
                     </div>
                     <div class="section">
-                        <div class="label">Time Zone</div>
+                        <div class="label">${T('eeTimeZone', 'Time Zone')}</div>
 
                         <select class="sub" id="timezone">
-                            <option value="Asia/Bangkok">Bangkok (UTC+7)</option>
-                            <option value="Asia/Shanghai">Shanghai (UTC+8)</option>
-                            <option value="Asia/Tokyo">Tokyo (UTC+9)</option>
-                            <option value="Asia/Seoul">Seoul (UTC+9)</option>
-                            <option value="Asia/Singapore">Singapore (UTC+8)</option>
-                            <option value="Europe/Berlin">Berlin</option>
-                            <option value="America/Los_Angeles">Los Angeles</option>
-                            <option value="America/New_York">New York</option>
+                            <option value="Asia/Bangkok">${T('eeTzBangkok', 'Bangkok (UTC+7)')}</option>
+                            <option value="Asia/Shanghai">${T('eeTzShanghai', 'Shanghai (UTC+8)')}</option>
+                            <option value="Asia/Tokyo">${T('eeTzTokyo', 'Tokyo (UTC+9)')}</option>
+                            <option value="Asia/Seoul">${T('eeTzSeoul', 'Seoul (UTC+9)')}</option>
+                            <option value="Asia/Singapore">${T('eeTzSingapore', 'Singapore (UTC+8)')}</option>
+                            <option value="Europe/Berlin">${T('eeTzBerlin', 'Berlin')}</option>
+                            <option value="America/Los_Angeles">${T('eeTzLosAngeles', 'Los Angeles')}</option>
+                            <option value="America/New_York">${T('eeTzNewYork', 'New York')}</option>
                             <option value="UTC">UTC</option>
                         </select>
                     </div>
 
                     <div class="section">
-                        <div class="label">Time</div>
+                        <div class="label">${T('eeTime', 'Time')}</div>
                         <input class="sub" readonly type="time" id="time"
                             value="${utcTimeToTimezone(timeVal, s.timezone || 'Asia/Bangkok')}">
                     </div>
 
                     <div class="section">
-                        <div class="label">Duration (mins)</div>
+                        <div class="label">${T('eeDuration', 'Duration (mins)')}</div>
                         <input class="sub" readonly type="number" id="durationMins" value="${s.durationMins || ''}">
                     </div>
 
                     ${showOnline ? `
                     <div class="section">
-                        <div class="label">Platform</div>
+                        <div class="label">${T('eePlatform', 'Platform')}</div>
                         <select class="sub" id="platform">${platformOptionsHtml}</select>
                     </div>
                     <div class="section">
-                        <div class="label">Meeting Link</div>
+                        <div class="label">${T('eeMeetingLink', 'Meeting Link')}</div>
                         <input class="sub" id="meetingUrl" type="url" placeholder="https://..." value="${escAttr(meeting.meetingUrl)}">
                     </div>
                     <div class="section">
-                        <div class="label">Meeting Number</div>
-                        <input class="sub" id="meetingNumber" placeholder="e.g. 257-097-124" value="${escAttr(meeting.meetingNumber)}">
+                        <div class="label">${T('eeMeetingNumber', 'Meeting Number')}</div>
+                        <input class="sub" id="meetingNumber" placeholder="${escAttr(T('eeMeetingNumberPh', 'e.g. 257-097-124'))}" value="${escAttr(meeting.meetingNumber)}">
                     </div>` : ''}
                     ${showLocation ? `
                     <div class="section">
-                        <div class="label">Location</div>
+                        <div class="label">${T('eeLocation', 'Location')}</div>
                         <input class="sub" id="location_en" value="${escAttr(s.location)}">
                     </div>
                     <div class="section">
-                        <div class="label">Location Google Map URL</div>
+                        <div class="label">${T('eeLocationUrl', 'Location Google Map URL')}</div>
                         <input class="sub" id="locationUrl" value="${escAttr(s.locationUrl)}">
                     </div>` : ''}
 
                     <div class="section">
-                        <div class="label">Max Participants</div>
+                        <div class="label">${T('eeMaxParticipants', 'Max Participants')}</div>
                         <input class="sub" type="number" id="maxParticipants" value="${s.maxParticipants || ''}">
                     </div>
 
                     ${isAdmin ? '<div class="section" id="whoCanJoinMount"></div>' : ''}
 
                     <div class="section">
-                        <div class="label">Photo</div>
-                        <div class="hint">Optional. Choose a new photo to replace the current one.</div>
+                        <div class="label">${T('eePhoto', 'Photo')}</div>
+                        <div class="hint">${T('eePhotoHint', 'Optional. Choose a new photo to replace the current one.')}</div>
                         <div id="photoPreviewWrap" style="display:${s.photoUrl ? 'block' : 'none'}; margin-bottom:10px;">
                             <img id="photoPreview" src="${s.photoUrl || ''}" style="max-width:100%; border-radius:10px; display:block;">
                         </div>
-                        <input class="sub" type="file" accept="image/*" id="photoInput" onchange="handlePhotoUpload(event)">
+                        <!-- Own button + file name: the browser's file input text ("Choose File") doesn't follow the site language. -->
+                        <div class="photo-pick">
+                            <input type="file" accept="image/*" id="photoInput" class="photo-pick-input" onchange="handlePhotoUpload(event)">
+                            <label for="photoInput" class="photo-pick-btn">${T('eeChoosePhoto', 'Choose photo')}</label>
+                            <span class="photo-pick-name" id="photoFileName">${T('eeNoFileChosen', 'No file chosen')}</span>
+                        </div>
                         <div class="char-count" id="photoStatus"></div>
                     </div>
 
@@ -359,7 +421,7 @@
                 }
             } catch (err) {
                 console.error(err);
-                container.innerHTML = '<p>Failed to load session.</p>';
+                container.innerHTML = `<p>${T('eeLoadFailed', "Couldn't load this session.")}</p>`;
             }
         }
 
@@ -381,6 +443,8 @@
         async function handlePhotoUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
+            const nameEl = document.getElementById('photoFileName');
+            if (nameEl) nameEl.textContent = file.name;
 
             const previewWrap = document.getElementById('photoPreviewWrap');
             const preview = document.getElementById('photoPreview');
@@ -389,7 +453,7 @@
 
             preview.src = URL.createObjectURL(file);
             previewWrap.style.display = 'block';
-            status.textContent = 'Uploading...';
+            status.textContent = T('eeUploading', 'Uploading...');
             status.classList.remove('char-count-invalid');
             uploadedPhotoUrl = null;
             photoUploading = true;
@@ -413,10 +477,10 @@
                 }
 
                 uploadedPhotoUrl = json.data.photoUrl;
-                status.textContent = 'Photo uploaded ✓ Save changes to apply.';
+                status.textContent = T('eePhotoUploaded', 'Photo uploaded ✓ Save changes to apply.');
             } catch (err) {
                 console.error('Photo upload failed:', err);
-                status.textContent = 'Failed to upload photo. The current photo will be kept.';
+                status.textContent = T('eePhotoFailed', 'Failed to upload photo. The current photo will be kept.');
                 status.classList.add('char-count-invalid');
                 event.target.value = '';
                 if (previousSrc) {
@@ -458,7 +522,7 @@
         function mountCohostPicker(s) {
             const viewerId = localStorage.getItem('userId');
             const hosts = (s.hosts || []).map(CohostPicker.fromUser).filter(h => h && h.id);
-            const main = hosts.find(h => h.id === viewerId) || hosts[0] || { id: viewerId, name: 'You', pic: '' };
+            const main = hosts.find(h => h.id === viewerId) || hosts[0] || { id: viewerId, name: T('eeYou', 'You'), pic: '' };
             mainHostId = main.id;
 
             CohostPicker.mount(document.getElementById('cohostMount'), {
@@ -502,7 +566,7 @@
         async function saveSession() {
             if (materialsEditor?.isBusy()) return;
             if (photoUploading) {
-                alert('Photo is still uploading. Please wait a moment.');
+                alert(T('eePhotoStillUploading', 'Photo is still uploading. Please wait a moment.'));
                 return;
             }
 
@@ -512,12 +576,12 @@
             const title = document.getElementById('title_en').value.trim();
 
             if (!title) {
-                alert('Title cannot be empty.');
+                alert(T('eeTitleEmpty', 'Title cannot be empty.'));
                 return;
             }
 
             if (wordCount < MIN_WORDS) {
-                showValidationError(descriptionEl, `Description needs at least ${MIN_WORDS} words (currently ${wordCount}).`);
+                showValidationError(descriptionEl, T('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: wordCount }));
                 descriptionEl.focus();
                 return;
             }
@@ -525,7 +589,7 @@
             const questionMarkCount = (descriptionEl.value.match(/\?/g) || []).length;
             console.log('questionMarkCount', questionMarkCount)
             if (questionMarkCount >= 5) {
-                alert("Host reminder: Please share a brief topic blurb, not a list of questions. We want conversations to flow naturally and avoid people over-preparing or making the discussion feel scripted.");
+                alert(T('eeTooManyQuestions', "Host reminder: Please share a brief topic blurb, not a list of questions. We want conversations to flow naturally and avoid people over-preparing or making the discussion feel scripted."));
                 return;
             }
 
@@ -547,13 +611,13 @@
                 const meetingUrlEl = document.getElementById('meetingUrl');
                 const meetingUrl = meetingUrlEl.value.trim();
                 if (meetingUrl && !/^https?:\/\/\S+$/i.test(meetingUrl)) {
-                    showValidationError(meetingUrlEl, 'Meeting link should start with https://');
+                    showValidationError(meetingUrlEl, T('eeMeetingLinkInvalid', 'Meeting link should start with https://'));
                     meetingUrlEl.focus();
                     return;
                 }
                 clearValidationError(meetingUrlEl);
                 if (!meetingNumberEl.value.trim()) {
-                    showValidationError(meetingNumberEl, 'Please add the meeting number.');
+                    showValidationError(meetingNumberEl, T('eeMeetingNumberRequired', 'Please add the meeting number.'));
                     meetingNumberEl.focus();
                     return;
                 }
@@ -587,7 +651,7 @@
 
             const saveBtn = document.getElementById('saveBtn');
             saveBtn.disabled = true;
-            saveBtn.textContent = 'Saving...';
+            saveBtn.textContent = T('eeSaving', 'Saving...');
 
             try {
                 // ?userId= tells the server who's editing (admin-only fields like isOpenToAll need it).
@@ -603,17 +667,17 @@
                 const json = await res.json();
 
                 if (res.ok && json.status) {
-                    alert('Session updated ✅');
+                    alert(T('eeUpdated', 'Session updated ✅'));
                 } else if (CohostPicker.handleSaveError(json) || materialsEditor?.handleSaveError(json) || whoCanJoinField?.handleSaveError(json)) {
                     console.error('Update session error response:', json);
                 } else {
-                    alert(json.message || 'Failed to update session.');
+                    alert(json.message || T('eeUpdateFailed', 'Failed to update session.'));
                 }
             } catch (err) {
                 console.error(err);
-                alert('Failed to update session.');
+                alert(T('eeUpdateFailed', 'Failed to update session.'));
             } finally {
-                saveBtn.textContent = 'Save Changes';
+                saveBtn.textContent = T('eeSaveChanges', 'Save Changes');
                 syncSaveBtn();
             }
         }
@@ -697,7 +761,7 @@
             const countEl = document.getElementById(`${el.id}_count`);
             const isValid = words >= MIN_WORDS;
 
-            countEl.textContent = `${words} words${isValid ? '' : ` (min ${MIN_WORDS})`}`;
+            countEl.textContent = isValid ? T('eeWordCount', '{n} words', { n: words }) : T('eeWordCountMin', '{n} words (min {min})', { n: words, min: MIN_WORDS });
             countEl.classList.toggle('char-count-invalid', !isValid);
         }
     </script>
