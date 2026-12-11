@@ -19,10 +19,21 @@
     <script src="js/utils.js?v=202612045"></script>
     <script src="js/dropdown.js?v=202611111"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612057"></script>
-    <script src="js/render-langague-level.js?v=202611111"></script>
+    <script src="js/translations.js?v=202612112"></script>
+    <script src="js/render-langague-level.js?v=202612112"></script>
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/policy-modal.css?v=20260525">
+
+    <!-- Sessions I'm Hosting (?type=hosting): js/hosting-list.js -->
+    <script src="js/host-content.js?v=202612011"></script>
+    <script src="js/host-slots.js?v=202612048"></script>
+    <script src="js/member-row.js?v=202612090"></script>
+    <script src="js/flags.js?v=202612092"></script>
+    <script src="js/analytics.js?v=202612090"></script>
+    <script src="js/invite-card.js?v=202612090"></script>
+    <link rel="stylesheet" href="assets/invite-card.css?v=202612091">
+    <script src="js/hosting-list.js?v=202612094"></script>
+    <link rel="stylesheet" href="assets/hosting-list.css?v=202612096">
 </head>
 
 <body>
@@ -349,6 +360,13 @@
 
             const params = new URLSearchParams(window.location.search);
             const type = params.get("type") || "attending";
+            if (type === "hosting" && window.HostingList) {
+                // Redesigned hosting page: its own header, cards and invite sheet.
+                document.getElementById("pageTitle").hidden = true;
+                eventList.classList.add("hl-root");
+                HostingList.render(eventList);
+                return;
+            }
             loadMyEvents(type);
         }
 

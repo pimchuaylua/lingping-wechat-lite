@@ -7,18 +7,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612057"></script>
+    <script src="js/translations.js?v=202612112"></script>
     <script src="js/utils.js?v=202612045"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
-    <script src="js/render-langague-level.js?v=202611111"></script>
+    <script src="js/render-langague-level.js?v=202612112"></script>
     <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
-    <script src="js/cohost-picker.js?v=202612025"></script>
+    <script src="js/member-row.js?v=202612090"></script>
+    <script src="js/cohost-picker.js?v=202612090"></script>
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
     <script src="js/materials.js?v=202611101"></script>
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
-    <script src="js/open-to-all.js?v=202611102"></script>
+    <script src="js/open-to-all.js?v=202612111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
     <style>
@@ -941,8 +942,13 @@
                 const json = await res.json();
 
                 if (res.ok && json.status) {
-                    alert('Event created ✅');
-                    window.location.href = 'my-bookings.html?type=hosting';
+                    // Same "You're hosting!" screen as after claiming a weekly slot:
+                    // host-claim.html shows it when you're a host of the session.
+                    // replace(): Back then skips the filled-in form, so it can't be sent twice.
+                    const newId = json.data?._id;
+                    window.location.replace(newId
+                        ? `host-claim.html?sessionId=${encodeURIComponent(newId)}`
+                        : 'my-bookings.html?type=hosting');
                 } else if (CohostPicker.handleSaveError(json) || materialsEditor?.handleSaveError(json) || whoCanJoinField?.handleSaveError(json)) {
                     console.error('Create event error response:', json);
                 } else {

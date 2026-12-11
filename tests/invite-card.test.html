@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  Component tests for the "Invite people you like" card (js/invite-card.js) and the
+  shared member row (js/member-row.js). No build step: open this page through the
+  local server (e.g. http://localhost:8000/tests/invite-card.test.html). Results show
+  on the page and in window.__testResults ({ passed, failed, results }).
+-->
+<head>
+    <meta charset="UTF-8">
+    <title>Invite card tests</title>
+    <script>window.CONFIG = { BASE_URL: "http://invalid.test", API_KEY: "test" };</script>
+    <script src="../js/translate.js"></script>
+    <script src="../js/translations.js"></script>
+    <script src="../js/flags.js"></script>
+    <script src="../js/analytics.js"></script>
+    <script src="../js/member-row.js"></script>
+    <script src="../js/invite-card.js"></script>
+    <link rel="stylesheet" href="../assets/invite-card.css">
+    <style>
+        body { font-family: -apple-system, system-ui, sans-serif; margin: 20px; }
+        #results li.pass { color: #1F7A3F; } #results li.fail { color: #B3261E; font-weight: 700; }
+        #sandbox { position: absolute; left: -9999px; width: 360px; }
+    </style>
+</head>
+<body>
+    <h1>Invite card tests</h1>
+    <p id="summary">Running…</p>
+    <ol id="results"></ol>
+    <div id="sandbox"></div>
+    <script>
+    (async function () {
+        localStorage.setItem("lp_lang", "en");
+        const results = [];
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        const tick = () => wait(0);
+
+        // A fake API whose calls can be held open and answered from the test.
+        function fakeApi({ suggestions = [], search = {}, inviteResult = null } = {}) {
+            const calls = { suggestions: 0, search: [], invite: [] };
+            let release = null;
+            const api = {
+                calls,
+                holdSuggestions: false,
+                holdInvite: false,
+                async suggestions() {
+                    calls.suggestions++;
+                    if (api.holdSuggestions) await new Promise(r => (release = r));
+                    return { members: JSON.parse(JSON.stringify(suggestions)) };
+                },
+                async search(id, q) { calls.search.push(q); return { members: JSON.parse(JSON.stringify(search[q] || [])) }; },
+                async invite(id, inviteeId, source) {
+                    calls.invite.push({ inviteeId, source });
+                    if (api.holdInvite) await new Promise(r => (release = r));
+                    if (inviteResult instanceof Error) throw inviteResult;
+                    return { inviteId: "inv-" + calls.invite.length };
+                },
+                release: () => release && release()
+            };
+            return api;
+        }
+        const M = (userId, name, state = "invitable", note = "Met at Book Club · Nov 28") => ({ userId, name, note, state, photoUrl: null });
+        const SUGG = [M("u1", "Ploy"), M("u2", "Ben", "invitable", "Met at Explore the City · Nov 22"), M("u3", "Nok", "invitable", "In 3 of your sessions"), M("u4", "Jun", "joined", "Already joined this session")];
+
+        function mountCard(api, opts = {}) {
+            const host = document.createElement("section");
+            document.getElementById("sandbox").appendChild(host);
+            window.__lpEvents = [];
+            const copied = [], shared = [];
+            InviteCard.mount(host, { sessionId: "s1", api, onCopy: () => copied.push(1), onShare: () => shared.push(1), ...opts });
+            return { el: host, $: s => host.querySelector(s), $$: s => [...host.querySelectorAll(s)], copied, shared };
+        }
+        const events = name => (window.__lpEvents || []).filter(e => e.event === name);
+        const rowOf = (c, id) => c.$(`[data-user="${id}"]`);
+        async function type(c, text) {
+            const input = c.$("#ivSearch");
+            input.value = text;
+            input.dispatchEvent(new Event("input"));
+            await wait(300); // > 250 ms debounce
+            await tick();
+        }
+
+        async function test(name, fn) {
+            try { await fn(); results.push({ name, ok: true }); }
+            catch (e) { results.push({ name, ok: false, error: e.message }); }
+            document.getElementById("sandbox").innerHTML = "";
+        }
+        function expect(cond, msg) { if (!cond) throw new Error(msg); }
+        function eq(a, b, msg) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`); }
+
+        /* ---------------- tests ---------------- */
+
+        await test("loading: 3 skeleton rows under “People you've met” while suggestions load", async () => {
+            const api = fakeApi({ suggestions: SUGG }); api.holdSuggestions = true;
+            const c = mountCard(api); await tick();
+            eq(c.$$(".iv-skel-row").length, 3, "skeleton rows");
+            eq(c.$("#ivListTitle").textContent, "People you've met", "title");
+            api.release(); await tick(); await tick();
+            eq(c.$$(".iv-skel-row").length, 0, "skeletons gone");
+            eq(events("invite_card_viewed")[0]?.suggestionCount, 4, "invite_card_viewed.suggestionCount");
+        });
+
+        await test("empty suggestions: no list title, only the search field (and share)", async () => {
+            const c = mountCard(fakeApi({ suggestions: [] })); await tick(); await tick();
+            expect(c.$("#ivListTitle").hidden, "list title hidden");
+            expect(!c.$("#ivSearchWrap").hidden, "search shown");
+            eq(c.$$(".mr-row").length, 0, "no rows");
+            expect(c.$("#ivCopy"), "copy link button");
+        });
+
+        await test("row states: invitable / invited / joined / self", async () => {
+            const c = mountCard(fakeApi({ suggestions: [M("a", "Ploy"), M("b", "Ben", "invited"), M("c", "Jun", "joined"), M("d", "Me", "self", "")] })); await tick(); await tick();
+            const inv = rowOf(c, "a").querySelector(".iv-pill--invite");
+            expect(inv && inv.tagName === "BUTTON", "invitable → Invite button");
+            eq(inv.getAttribute("aria-label"), "Invite Ploy", "aria-label");
+            expect(rowOf(c, "b").querySelector(".iv-pill--invited")?.textContent.includes("Invited"), "invited → ✓ Invited");
+            eq(rowOf(c, "c").querySelector(".iv-joined")?.textContent, "Joined", "joined → Joined text");
+            eq(rowOf(c, "d").querySelector(".mr-note").textContent, "That's you", "self → That's you");
+            expect(!rowOf(c, "d").querySelector("button"), "self → no action");
+            expect(rowOf(c, "a").querySelector('a.mr-name[href="view-profile.html?userId=a"]'), "name opens the profile");
+            expect(c.$("#ivSummary").textContent.includes("Ben is invited"), "already-invited member in the summary");
+        });
+
+        await test("search: debounced, “Lingping members”, matched prefix in bold, source=search", async () => {
+            const api = fakeApi({ suggestions: SUGG, search: { pl: [M("u1", "Ploy"), M("u9", "Anna Plum")] } });
+            const c = mountCard(api); await tick(); await tick();
+            const input = c.$("#ivSearch");
+            input.value = "p"; input.dispatchEvent(new Event("input"));
+            input.value = "pl"; input.dispatchEvent(new Event("input"));
+            await wait(100);
+            eq(api.calls.search.length, 0, "no search before 250 ms");
+            await wait(250); await tick();
+            eq(api.calls.search, ["pl"], "one search, last query only");
+            eq(c.$("#ivListTitle").textContent, "Lingping members", "title while typing");
+            eq(rowOf(c, "u1").querySelector(".mr-name").innerHTML, "<b>Pl</b>oy", "bold prefix");
+            eq(rowOf(c, "u9").querySelector(".mr-name").innerHTML, "Anna <b>Pl</b>um", "bold word prefix");
+            expect(!c.$("#ivClear").hidden, "clear button shown");
+            eq(events("invite_search_used")[0], { ...events("invite_search_used")[0], sessionId: "s1", queryLength: 2, resultCount: 2 }, "invite_search_used");
+            rowOf(c, "u9").querySelector(".iv-pill--invite").click(); await tick(); await tick();
+            eq(api.calls.invite[0], { inviteeId: "u9", source: "search" }, "POST source");
+            eq(events("invite_tapped")[0].rank, 2, "rank");
+        });
+
+        await test("clearing the field shows suggestions again", async () => {
+            const c = mountCard(fakeApi({ suggestions: SUGG, search: { be: [M("u2", "Ben")] } })); await tick(); await tick();
+            await type(c, "be");
+            eq(c.$$(".mr-row").length, 1, "one result");
+            c.$("#ivClear").click(); await tick();
+            eq(c.$("#ivSearch").value, "", "input cleared");
+            eq(c.$("#ivListTitle").textContent, "People you've met", "back to suggestions");
+            eq(c.$$(".mr-row").length, 4, "suggestion rows");
+        });
+
+        await test("no results: “No member called …” message", async () => {
+            const c = mountCard(fakeApi({ suggestions: SUGG })); await tick(); await tick();
+            await type(c, "zed");
+            eq(c.$(".iv-empty")?.textContent, "No member called “zed”. Not on Lingping yet? Send them the link below.", "message");
+        });
+
+        await test("successful invite: spinner, then ✓ Invited, status line, summary, analytics", async () => {
+            const api = fakeApi({ suggestions: SUGG }); api.holdInvite = true;
+            const c = mountCard(api); await tick(); await tick();
+            rowOf(c, "u1").querySelector(".iv-pill--invite").click(); await tick();
+            const busy = rowOf(c, "u1").querySelector(".iv-pill--invite");
+            expect(busy.disabled && busy.querySelector(".iv-spinner"), "disabled with spinner while POST runs");
+            eq(events("invite_tapped")[0], { ...events("invite_tapped")[0], sessionId: "s1", inviteeId: "u1", source: "suggestion", rank: 1 }, "invite_tapped");
+            api.holdInvite = false;
+            api.release(); await tick(); await tick();
+            expect(rowOf(c, "u1").querySelector(".iv-pill--invited"), "row → Invited");
+            eq(c.$("#ivStatus").getAttribute("role"), "status", "status role");
+            eq(c.$("#ivStatus").textContent.trim(), "Invite emailed to Ploy", "status line");
+            eq(c.$("#ivSummary > span:last-child").textContent.trim(), "Ploy is invited", "summary 1");
+            rowOf(c, "u2").querySelector(".iv-pill--invite").click(); await tick(); await tick();
+            eq(c.$("#ivSummary > span:last-child").textContent.trim(), "Ploy and Ben are invited", "summary 2");
+            rowOf(c, "u3").querySelector(".iv-pill--invite").click(); await tick(); await tick();
+            eq(c.$("#ivSummary > span:last-child").textContent.trim(), "Ploy, Ben and Nok are invited", "summary 3");
+            eq(c.$$("#ivSummary .mr-avatar").length, 3, "3 small avatars");
+        });
+
+        const errorCases = [
+            ["SESSION_STARTED", 409, "This session has already started."],
+            ["ALREADY_JOINED", 409, "Ploy already joined."],
+            ["INVITE_LIMIT", 429, "You've sent 10 invites today. Try again tomorrow, or share the link."],
+            ["NOT_HOST", 403, "Only a host of this session can invite members."],
+            ["NETWORK", 0, "Couldn't send the invite. Try again."],
+            ["", 500, "Couldn't send the invite. Try again."],
+            ["session_started", 409, "This session has already started."] // lowercase codes from the prompt
+        ];
+        for (const [code, status, message] of errorCases) {
+            await test(`error ${code || status}: message under the row, button restored`, async () => {
+                const c = mountCard(fakeApi({ suggestions: SUGG, inviteResult: new InviteCard.InviteError(status, code) })); await tick(); await tick();
+                rowOf(c, "u1").querySelector(".iv-pill--invite").click(); await tick(); await tick();
+                eq(rowOf(c, "u1").querySelector(".iv-row-error")?.textContent, message, "message");
+                if (code === "ALREADY_JOINED") eq(rowOf(c, "u1").querySelector(".iv-joined")?.textContent, "Joined", "row → Joined");
+                else { const b = rowOf(c, "u1").querySelector(".iv-pill--invite"); expect(b && !b.disabled, "Invite button back"); }
+                eq(c.$("#ivStatus").textContent, "", "no success status");
+            });
+        }
+
+        await test("error SESSION_FULL: card switches to full (no search, no Invite), share kept", async () => {
+            const c = mountCard(fakeApi({ suggestions: SUGG, inviteResult: new InviteCard.InviteError(409, "SESSION_FULL") })); await tick(); await tick();
+            rowOf(c, "u1").querySelector(".iv-pill--invite").click(); await tick(); await tick();
+            eq(c.$("#ivFull").textContent, "This session just filled up.", "message");
+            expect(c.$("#ivSearchWrap").hidden, "search hidden");
+            eq(c.$$(".iv-pill--invite").length, 0, "no Invite buttons");
+            expect(c.$("#ivCopy") && c.$("#ivShare"), "share buttons kept");
+        });
+
+        await test("session full on mount: “This session is full”, share buttons only", async () => {
+            const c = mountCard(fakeApi({ suggestions: SUGG }), { sessionFull: true }); await tick(); await tick();
+            eq(c.$("#ivFull").textContent, "This session is full", "banner");
+            expect(c.$("#ivSearchWrap").hidden, "search hidden");
+            eq(c.$$(".iv-pill--invite").length, 0, "no Invite buttons");
+            expect(c.$("#ivCopy"), "copy kept");
+        });
+
+        await test("share buttons call the existing actions and log share_link_used", async () => {
+            const c = mountCard(fakeApi({ suggestions: [] })); await tick();
+            c.$("#ivCopy").click(); c.$("#ivShare").click();
+            eq([c.copied.length, c.shared.length], [1, 1], "callbacks");
+            eq(events("share_link_used").map(e => e.method), ["copy", "share"], "methods");
+        });
+
+        await test("accessibility: labelled search, real buttons, 44px targets", async () => {
+            const c = mountCard(fakeApi({ suggestions: SUGG })); await tick(); await tick();
+            eq(c.$('label[for="ivSearch"]').textContent, "Search Lingping members", "search label");
+            const b = rowOf(c, "u1").querySelector(".iv-pill--invite");
+            expect(b.getBoundingClientRect().height >= 44, `Invite height ${b.getBoundingClientRect().height}`);
+        });
+
+        await test("MemberRow.highlight escapes HTML", async () => {
+            eq(MemberRow.highlight("<b>Pl", "<b"), "<b>&lt;b</b>&gt;Pl", "escaped");
+            eq(MemberRow.highlight("Ploy", "x"), "Ploy", "no match");
+        });
+
+        /* ---------------- report ---------------- */
+        const passed = results.filter(r => r.ok).length, failed = results.length - passed;
+        document.getElementById("results").innerHTML = results.map(r => `<li class="${r.ok ? "pass" : "fail"}">${r.ok ? "✓" : "✗"} ${MemberRow.esc(r.name)}${r.ok ? "" : ` — ${MemberRow.esc(r.error)}`}</li>`).join("");
+        document.getElementById("summary").textContent = `${passed} passed, ${failed} failed`;
+        window.__testResults = { passed, failed, results };
+    })();
+    </script>
+</body>
+</html>

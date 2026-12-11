@@ -12,6 +12,7 @@
  *   CohostPicker.showError(msg)    → red message under Co-hosts
  *   CohostPicker.remove(userId)
  *
+ * Rows and avatars: js/member-row.js (load it first).
  * Search: GET /users/search?q=&limit=&userId= → [{ _id, profile: { displayName, profilePic, bio } }]
  */
 (function () {
@@ -25,15 +26,6 @@
     }
     const MIN_QUERY = 2;
 
-    // [background, text] — each person always gets the same pair (hash of their id).
-    const AVATAR_COLORS = [
-        ["#f7d9b5", "#7a4a12"],
-        ["#cfe2f7", "#1d4f86"],
-        ["#d8edd5", "#2e6b33"],
-        ["#f6b55e", "#5a3300"],
-        ["#e6dcf7", "#4b3a86"],
-        ["#f7d0d6", "#8a2b3c"]
-    ];
 
     const ICONS = {
         plus: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
@@ -59,21 +51,12 @@
         return String(str ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    function colorFor(id) {
-        let h = 0;
-        for (const ch of String(id || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-        return AVATAR_COLORS[h % AVATAR_COLORS.length];
-    }
+    // Avatar and result rows come from the shared js/member-row.js (also used by
+    // the "Invite people you like" card).
+    const colorFor = id => MemberRow.colorFor(id);
 
     function avatarHtml(person, size) {
-        const [bg, fg] = colorFor(person.id);
-        const initial = esc((person.name || "?").trim().charAt(0).toUpperCase() || "?");
-        const style = `width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px;background:${bg};color:${fg};`;
-        // Broken photo URLs fall back to the initial.
-        const img = person.pic
-            ? `<img src="${esc(person.pic)}" alt="" onerror="this.remove()">`
-            : "";
-        return `<span class="ch-avatar" style="${style}" aria-hidden="true">${initial}${img}</span>`;
+        return MemberRow.avatarHtml(person, size, "ch-avatar");
     }
 
     function fromApi(u) {
@@ -329,17 +312,15 @@
             else if (added) action = `<button type="button" class="ch-pill ch-pill-added" data-toggle="${esc(p.id)}" aria-label="${esc(L("chRemoveName", { name: p.name }))}">${ICONS.check}<span>${esc(L("chAdded"))}</span></button>`;
             else action = `<button type="button" class="ch-pill ch-pill-add" data-toggle="${esc(p.id)}" ${isFull() ? "disabled" : ""}>${esc(L("chAdd"))}</button>`;
 
-            return `
-                <div class="ch-result ${isSelf ? "ch-result-self" : ""}">
-                    ${isSelf
-                        ? avatarHtml(p, 44)
-                        : `<button type="button" class="ch-result-person" data-profile="${esc(p.id)}" aria-label="${esc(L("chSeeProfile", { name: p.name }))}">${avatarHtml(p, 44)}</button>`}
-                    <div class="ch-result-text" ${isSelf ? "" : `data-profile="${esc(p.id)}"`}>
-                        <div class="ch-result-name">${esc(p.name)}</div>
-                        <div class="ch-result-bio">${isSelf ? (opts.hostIsYou ? L("chThatsYou") : L("chAlreadyHost")) : esc(p.bio)}</div>
-                    </div>
-                    ${action}
-                </div>`;
+            return MemberRow.html(p, {
+                classes: { row: `ch-result ${isSelf ? "ch-result-self" : ""}`, person: "ch-result-person", text: "ch-result-text", name: "ch-result-name", note: "ch-result-bio" },
+                avatar: avatarHtml(p, 44),
+                profile: isSelf
+                    ? { type: "none" }
+                    : { type: "button", attr: `data-profile="${esc(p.id)}"`, label: L("chSeeProfile", { name: p.name }), textAttr: `data-profile="${esc(p.id)}"` },
+                noteHtml: isSelf ? esc(opts.hostIsYou ? L("chThatsYou") : L("chAlreadyHost")) : esc(p.bio),
+                action
+            });
         }).join("");
 
         const fullNote = isFull() ? `<div class="ch-empty">${esc(L("chMaxNote", { max: opts.max }))}</div>` : "";

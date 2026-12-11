@@ -14,13 +14,18 @@
         }
     </script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612057"></script>
+    <script src="js/translations.js?v=202612112"></script>
     <script src="js/utils.js?v=202612045"></script>
-    <script src="js/render-langague-level.js?v=202611111"></script>
+    <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/booking.js?v=202612045"></script>
     <script src="js/event-card.js?v=202612045"></script>
-    <script src="js/cohost-picker.js?v=202612025"></script>
+    <script src="js/member-row.js?v=202612090"></script>
+    <script src="js/cohost-picker.js?v=202612090"></script>
     <script src="js/host-content.js?v=202612011"></script>
+    <script src="js/flags.js?v=202612092"></script>
+    <script src="js/analytics.js?v=202612090"></script>
+    <script src="js/invite-card.js?v=202612090"></script>
+    <link rel="stylesheet" href="assets/invite-card.css?v=202612091">
     <script src="js/host-slots.js?v=202612048"></script>
     <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
@@ -511,6 +516,7 @@
                 const shareUrl = new URL(`event-detail.html?sessionId=${encodeURIComponent(s._id)}`, location.href).href;
                 const I = H.icon;
 
+                const inviteFriends = window.Flags && Flags.isOn("invite_friends");
                 document.getElementById("headerBand").hidden = true;
                 document.title = tr("hsDoneTitle");
                 root.innerHTML = `
@@ -524,6 +530,7 @@
                             ${buildEventCard(card, { isOnline: !!s.online || s.type === "online", viewer: null })}
                         </div></div>
 
+                        ${inviteFriends ? `<section class="hd-box" id="inviteCard" aria-labelledby="ivTitle"></section>` : `
                         <section class="hd-box" aria-labelledby="inviteTitle">
                             <h2 class="hd-box-title" id="inviteTitle">${esc(tr("hsInviteTitle"))}</h2>
                             <p class="hd-box-text">${esc(tr("hsInviteText"))}</p>
@@ -531,7 +538,7 @@
                                 <button type="button" id="copyBtn">${I("copy", 20)}<span>${esc(tr("hsCopyLink"))}</span></button>
                                 <button type="button" id="moreBtn">${I("share", 20)}<span>${esc(tr("hsMore"))}</span></button>
                             </div>
-                        </section>
+                        </section>`}
 
                         <ul class="hd-links">
                             <li><button type="button" class="hs-linkrow" id="calendarBtn">${I("calendar", 20)}<span>${esc(tr("hsAddCalendar"))}</span></button></li>
@@ -546,11 +553,23 @@
                     if (e.target.closest(".book-btn, a")) return;
                     location.href = shareUrl;
                 };
-                document.getElementById("copyBtn").onclick = async () => {
+                const copyLink = async () => {
                     await copyText(shareUrl);
                     toast(tr("hsLinkCopied"));
                 };
-                document.getElementById("moreBtn").onclick = () => shareInvite(H.buildInviteMessage(s, options));
+                const shareMore = () => shareInvite(H.buildInviteMessage(s, options));
+                if (inviteFriends) {
+                    // "Invite people you like": invite members by email, then Copy link / Share (js/invite-card.js).
+                    InviteCard.mount(document.getElementById("inviteCard"), {
+                        sessionId: s._id,
+                        sessionFull: s.isFull === true,
+                        onCopy: copyLink,
+                        onShare: shareMore
+                    });
+                } else {
+                    document.getElementById("copyBtn").onclick = copyLink;
+                    document.getElementById("moreBtn").onclick = shareMore;
+                }
                 document.getElementById("calendarBtn").onclick = () => {
                     const start = new Date(s.startTime);
                     const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
