@@ -745,7 +745,7 @@ function goToMembership() {
     if (levelName.includes("english")) {
         target = "english-classes.html";
     } else if (levelName.includes("online")) {
-        target = "community-plans-online.html";
+        target = "community-access.html"; // city + online plans both live here
     } else if (levelName.includes("bangkok")) {
         target = "community-plans-bangkok.html";
     } else if (levelName.includes("chiang")) {
