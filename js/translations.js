@@ -928,6 +928,15 @@ const TRANSLATIONS = {
     aeNeedLocation: { en: "Please add a location for this event.", zh: "请填写活动地点。", th: "กรุณาใส่สถานที่ของเซสชันนี้" },
     aeNeedCost: { en: "Please enter the extra cost amount.", zh: "请填写额外费用金额。", th: "กรุณาใส่จำนวนค่าใช้จ่ายเพิ่มเติม" },
     aeBadRange: { en: "Please enter a valid price range (min ≤ max).", zh: "请填写有效的价格区间（最低 ≤ 最高）。", th: "กรุณาใส่ช่วงราคาที่ถูกต้อง (ต่ำสุด ≤ สูงสุด)" },
+    // Home reflect card (js/reflect-card.js)
+    rcToday: { en: "Today", zh: "今天", th: "วันนี้" },
+    rcYesterday: { en: "Yesterday", zh: "昨天", th: "เมื่อวาน" },
+    rcWithHost: { en: "{when} with {name}", zh: "{when} · 和 {name}", th: "{when} กับ {name}" },
+    rcHowWas: { en: "How was {title}?", zh: "{title} 怎么样？", th: "{title} เป็นอย่างไรบ้าง?" },
+    rcFoot: { en: "Rate it, thank someone, note what you learned · 1 min", zh: "评分、感谢某人、记下收获 · 1 分钟", th: "ให้คะแนน ขอบคุณใครสักคน จดสิ่งที่ได้เรียนรู้ · 1 นาที" },
+    rcNotNow: { en: "Not now", zh: "以后再说", th: "ไว้ทีหลัง" },
+    rcStarAria1: { en: "Rate it 1 star", zh: "评 1 星", th: "ให้ 1 ดาว" },
+    rcStarAriaN: { en: "Rate it {n} stars", zh: "评 {n} 星", th: "ให้ {n} ดาว" },
     // reflect.html (js/reflect.js)
     rfPageTitle: { en: "Reflect", zh: "回顾", th: "ทบทวนเซสชัน" },
     rfClose: { en: "Close", zh: "关闭", th: "ปิด" },
