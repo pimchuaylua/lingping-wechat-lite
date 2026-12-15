@@ -15,7 +15,7 @@
     <script src="config.js"></script>
     <script src="js/dropdown.js?v=202611111"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612152"></script>
+    <script src="js/translations.js?v=202612154"></script>
     <script src="js/auth.js?v=20260312"></script>
     <script src="js/booking.js?v=202612141"></script>
     <script src="js/utils.js?v=202612045"></script>
@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
     <link rel="stylesheet" href="assets/home-compact.css?v=202612053">
+    <link rel="stylesheet" href="assets/full-host-strip.css?v=202612152">
     <script src="js/specials.js?v=202612036"></script>
 
     <meta property="og:title" content="Lingping Club" />
@@ -536,6 +537,8 @@
     <script src="js/host-nudges.js?v=202612023"></script>
     <script src="js/host-slots.js?v=202612048"></script>
     <script src="js/home-strip.js?v=202612053"></script>
+    <script src="js/analytics.js?v=202612151"></script>
+    <script src="js/full-host-strip.js?v=202612152"></script>
     <script src="js/feed-share.js?v=20261012"></script>
     <script src="js/feed-interactions.js?v=202612057"></script>
     <script src="js/feed.js?v=202612050"></script>
@@ -820,10 +823,14 @@
             card.innerHTML = openSlot && !keepTopic
                 ? HostSlots.openSlotCardHtml(s, { isOnline, viewer: sessionViewer })
                 : buildEventCard(s, { isOnline, viewer: sessionViewer });
+            // Full session: invite them to host their own (js/full-host-strip.js).
+            if (!openSlot && window.FullHostStrip) {
+                card.insertAdjacentHTML("beforeend", FullHostStrip.html(s, { isOnline, userId: localStorage.getItem("userId") }));
+            }
             if (keepTopic) HostSlots.decorateOpenSlotCard(card, s);
 
             card.onclick = (e) => {
-                if (e.target.closest(".book-btn, .hs-host-btn")) return;
+                if (e.target.closest(".book-btn, .hs-host-btn, .fhs-btn")) return;
 
                 localStorage.setItem("selectedSession", JSON.stringify(s));
                 // The "Before you come" strip opens the detail scrolled to it.

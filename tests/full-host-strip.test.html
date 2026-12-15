@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  Component tests for the "Host a new session" strip on full session cards
+  (js/full-host-strip.js). No build step: open this page through the local server
+  (e.g. http://localhost:8000/tests/full-host-strip.test.html). Results show on the
+  page and in window.__testResults ({ passed, failed, results }).
+-->
+<head>
+    <meta charset="UTF-8">
+    <title>Full host strip tests</title>
+    <script>window.CONFIG = { BASE_URL: "http://invalid.test", API_KEY: "test" };</script>
+    <script src="../js/translate.js"></script>
+    <script src="../js/translations.js"></script>
+    <script src="../js/analytics.js"></script>
+    <script src="../js/full-host-strip.js"></script>
+    <style>
+        body { font-family: -apple-system, system-ui, sans-serif; margin: 20px; }
+        #results li.pass { color: #1F7A3F; } #results li.fail { color: #B3261E; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <h1>Full host strip tests</h1>
+    <p id="summary">Running…</p>
+    <ol id="results"></ol>
+    <script>
+    (function () {
+        localStorage.setItem("lp_lang", "en");
+        const results = [];
+        const check = (name, ok, detail) => results.push({ name, ok: !!ok, detail: ok ? "" : String(detail ?? "") });
+
+        const ME = "me123";
+        const tomorrow = new Date(Date.now() + 864e5);
+        const base = () => ({
+            id: "s1",
+            isFull: true,
+            myStatus: undefined,
+            hosts: [{ _id: "guy1", displayName: "Guy" }],
+            startTimeISO: tomorrow.toISOString(),
+            date: "2026-12-17",
+            tz: "Asia/Bangkok",
+            levelId: "city-bkk",
+            languages: [
+                { language: "en", proficiencyLevel: "intermediate" },
+                { language: "en", proficiencyLevel: "native" }
+            ],
+            options: { languages: [{ value: "en", label: "English" }] }
+        });
+        const show = (patch, userId = ME) => FullHostStrip.shouldShow({ ...base(), ...patch }, userId);
+
+        // ---- show / hide rules ----
+        check("full, not booked → shows", show({}));
+        check("full, myStatus none → shows", show({ myStatus: "none" }));
+        check("full, on the waitlist → shows", show({ myStatus: "waitlisted" }));
+        check("seats left → hidden", !show({ isFull: false }));
+        check("booked → hidden", !show({ myStatus: "booked" }));
+        check("hosting (myStatus) → hidden", !show({ myStatus: "hosting" }));
+        check("you're one of the hosts → hidden", !show({ hosts: [{ _id: "guy1" }, { _id: ME }] }));
+        check("you're a host by hostIds → hidden", !show({ hosts: [], hostIds: [ME] }));
+        check("cancelled → hidden", !show({ canceledAt: new Date().toISOString() }));
+        check("past → hidden", !show({ startTimeISO: new Date(Date.now() - 36e5).toISOString() }));
+        check("open slot (no host) → hidden", !show({ hosts: [], hostIds: [] }));
+        check("logged out → shows", show({}, null));
+        check("no session → hidden", !FullHostStrip.shouldShow(null, ME));
+
+        // ---- markup ----
+        const html = FullHostStrip.html(base(), { isOnline: true, userId: ME });
+        const box = document.createElement("div");
+        box.innerHTML = html;
+        const a = box.querySelector("a.fhs-btn");
+        check("renders a real link", a && a.getAttribute("href"), html);
+        check("aria-label names the language", a && a.getAttribute("aria-label") === "Host your own English session and invite friends", a && a.getAttribute("aria-label"));
+        check("icon is aria-hidden", box.querySelector(".fhs-icon svg")?.getAttribute("aria-hidden") === "true");
+        check("title text", box.querySelector(".fhs-title")?.textContent === "Host a new session and invite friends.");
+        check("hidden case renders nothing", FullHostStrip.html({ ...base(), isFull: false }, { userId: ME }) === "");
+
+        // ---- pre-filled Bring an Idea link ----
+        const onlineUrl = new URL(FullHostStrip.formUrl(base(), { isOnline: true }), location.href);
+        check("goes to Bring an Idea", onlineUrl.pathname.endsWith("/add-event.html"), onlineUrl.pathname);
+        check("online: lang", onlineUrl.searchParams.get("lang") === "en");
+        check("online: levels", onlineUrl.searchParams.get("levels") === "intermediate,native", onlineUrl.searchParams.get("levels"));
+        check("online: type", onlineUrl.searchParams.get("type") === "online");
+        check("online: date, no time", onlineUrl.searchParams.get("date") === "2026-12-17" && !onlineUrl.searchParams.has("time"));
+        check("online: no city", !onlineUrl.searchParams.has("levelId"));
+
+        const cityUrl = new URL(FullHostStrip.formUrl({ ...base(), tz: undefined, timezone: "Asia/Bangkok" }, { isOnline: false }), location.href);
+        check("in person: type offline", cityUrl.searchParams.get("type") === "offline");
+        check("in person: same city", cityUrl.searchParams.get("levelId") === "city-bkk");
+        check("in person: city time zone", cityUrl.searchParams.get("tz") === "Asia/Bangkok");
+
+        // ---- logged out → Login, then back to the pre-filled form ----
+        box.innerHTML = FullHostStrip.html(base(), { isOnline: true, userId: null });
+        const out = new URL(box.querySelector("a.fhs-btn").getAttribute("href"), location.href);
+        const back = out.searchParams.get("returnUrl") || "";
+        check("logged out → login.html", out.pathname.endsWith("/login.html"), out.pathname);
+        check("returnUrl is the pre-filled form", back.includes("/add-event.html?") && back.includes("lang=en") && back.includes("date=2026-12-17"), back);
+
+        // ---- analytics ----
+        box.innerHTML = FullHostStrip.html(base(), { isOnline: true, userId: ME });
+        document.body.appendChild(box);
+        const link = box.querySelector("a.fhs-btn");
+        link.addEventListener("click", e => e.preventDefault()); // don't navigate during the test
+        link.click();
+        const ev = (window.__lpEvents || []).find(e => e.event === "full_card_host_clicked");
+        check("tracks full_card_host_clicked", ev && ev.sessionId === "s1" && ev.language === "en" && ev.level === "intermediate,native", JSON.stringify(ev));
+        box.remove();
+
+        const passed = results.filter(r => r.ok).length;
+        const failed = results.length - passed;
+        document.getElementById("summary").textContent = `${passed} passed, ${failed} failed`;
+        document.getElementById("results").innerHTML = results
+            .map(r => `<li class="${r.ok ? "pass" : "fail"}">${r.name}${r.detail ? ` — ${r.detail.replace(/</g, "&lt;")}` : ""}</li>`).join("");
+        window.__testResults = { passed, failed, results };
+    })();
+    </script>
+</body>
+</html>
