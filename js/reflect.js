@@ -183,7 +183,14 @@
     // ---------- step 1: How did you feel? ----------
 
     function labels() { return S.ctx.labels || {}; }
-    function ratingLabel(n) { return labels().ratings?.[n] || ""; }
+    // Labels come from the API in English; ReflectLabels swaps in Chinese / Thai by key.
+    const RL = window.ReflectLabels;
+    function ratingLabel(n) {
+        const en = labels().ratings?.[n] || "";
+        return RL ? RL.rating(n, en) : en;
+    }
+    function tagLabel(key, en) { return RL ? RL.tag(key, en, S.ctx?.session?.languages || []) : en; }
+    function kudosLabel(key, en) { return RL ? RL.kudos(key, en) : en; }
     function isLow(n) { return n >= 1 && n <= 3; }
 
     function starsHtml() {
@@ -202,7 +209,7 @@
         const low = isLow(S.rating);
         const set = (low ? labels().negative : labels().positive) || {};
         const chips = Object.entries(set).map(([key, label]) =>
-            `<button type="button" class="rf-chip" data-tag="${esc(key)}" aria-pressed="${S.tags.has(key)}">${esc(label)}</button>`).join("");
+            `<button type="button" class="rf-chip" data-tag="${esc(key)}" aria-pressed="${S.tags.has(key)}">${esc(tagLabel(key, label))}</button>`).join("");
         return `
             <section class="rf-card" aria-labelledby="rfTagsH">
                 <h2 class="rf-card-h" id="rfTagsH">${esc(low ? tr("rfBetterTitle", "What could have been better?") : tr("rfGoodTitle", "What made it good?"))}</h2>
@@ -276,7 +283,7 @@
 
     function kudosSummary(tags) {
         if (!tags.length) return "";
-        if (tags.length === 1) return labels().kudos?.[tags[0]] || tags[0];
+        if (tags.length === 1) return kudosLabel(tags[0], labels().kudos?.[tags[0]] || tags[0]);
         return tr("rfNKudos", "{n} kudos", { n: tags.length });
     }
 
@@ -294,7 +301,7 @@
         if (open) {
             const d = draftFor(p._id);
             const chips = Object.entries(labels().kudos || {}).map(([key, label]) =>
-                `<button type="button" class="rf-chip rf-chip-sm" data-ktag="${esc(key)}" aria-pressed="${d.tags.has(key)}">${esc(label)}</button>`).join("");
+                `<button type="button" class="rf-chip rf-chip-sm" data-ktag="${esc(key)}" aria-pressed="${d.tags.has(key)}">${esc(kudosLabel(key, label))}</button>`).join("");
             panel = `
                 <div class="rf-kudos-panel">
                     <div class="rf-chips">${chips}</div>

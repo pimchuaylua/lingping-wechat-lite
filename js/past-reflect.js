@@ -35,7 +35,7 @@
         const r = session.myReflect;
         if (!r) return "";
         const id = session._id;
-        const tags = r.positiveTags || [];
+        const tags = (r.positiveTags || []).map(l => window.ReflectLabels ? ReflectLabels.fromEnglish(l) : l);
         const kudosTo = r.kudosTo || [];
 
         // Something to show: their reflection, positive tags, who they thanked.
@@ -94,8 +94,9 @@
         const latest = data.latest;
         let sub = "";
         if (latest?.fromName) {
-            sub = latest.tagLabel
-                ? tr("prKudosFrom", "“{tag}” from {name}", { tag: latest.tagLabel, name: latest.fromName })
+            const tagText = latest.tag && window.ReflectLabels ? ReflectLabels.kudos(latest.tag, latest.tagLabel) : latest.tagLabel;
+            sub = tagText
+                ? tr("prKudosFrom", "“{tag}” from {name}", { tag: tagText, name: latest.fromName })
                 : tr("prKudosFromName", "From {name}", { name: latest.fromName });
             if (n > 1) sub += tr("prAndMore", ", and {n} more", { n: n - 1 });
         }
@@ -160,7 +161,7 @@
             return `
                 <li class="pr-kudos-item">
                     <div class="pr-kudos-main">
-                        <p class="pr-kudos-tags">${esc((k.tagLabels || k.tags || []).join(", "))}</p>
+                        <p class="pr-kudos-tags">${esc((k.tags || []).map((key, i) => window.ReflectLabels ? ReflectLabels.kudos(key, k.tagLabels?.[i] || key) : (k.tagLabels?.[i] || key)).join(", "))}</p>
                         ${where ? `<p class="pr-kudos-where">${esc(where)}</p>` : ""}
                         ${k.note ? `<p class="pr-kudos-note">\u201C${esc(k.note)}\u201D</p>` : ""}
                     </div>
