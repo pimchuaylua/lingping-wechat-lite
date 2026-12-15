@@ -937,6 +937,17 @@ const TRANSLATIONS = {
     rcNotNow: { en: "Not now", zh: "以后再说", th: "ไว้ทีหลัง" },
     rcStarAria1: { en: "Rate it 1 star", zh: "评 1 星", th: "ให้ 1 ดาว" },
     rcStarAriaN: { en: "Rate it {n} stars", zh: "评 {n} 星", th: "ให้ {n} ดาว" },
+    // Past Sessions reflect bits (js/past-reflect.js)
+    prYourReflection: { en: "Your reflection", zh: "你的回顾", th: "สิ่งที่คุณได้ทบทวน" },
+    prKudosTo: { en: "kudos to {names}", zh: "点赞了 {names}", th: "ส่งคำชมให้ {names}" },
+    prEdit: { en: "Edit", zh: "编辑", th: "แก้ไข" },
+    prReflect: { en: "Reflect", zh: "回顾", th: "ทบทวน" },
+    prTapStar: { en: "Tap a star to reflect and thank people · 1 min", zh: "点一颗星，回顾并感谢他人 · 1 分钟", th: "แตะดาวเพื่อทบทวนและขอบคุณ · 1 นาที" },
+    prKudosMonth1: { en: "You got 1 kudos this month", zh: "本月你收到 1 个点赞", th: "เดือนนี้คุณได้รับ 1 คำชม" },
+    prKudosMonth: { en: "You got {n} kudos this month", zh: "本月你收到 {n} 个点赞", th: "เดือนนี้คุณได้รับ {n} คำชม" },
+    prKudosFrom: { en: "“{tag}” from {name}", zh: "来自 {name} 的「{tag}」", th: "“{tag}” จาก {name}" },
+    prKudosFromName: { en: "From {name}", zh: "来自 {name}", th: "จาก {name}" },
+    prAndMore: { en: ", and {n} more", zh: "，还有 {n} 个", th: " และอีก {n}" },
     // reflect.html (js/reflect.js)
     rfPageTitle: { en: "Reflect", zh: "回顾", th: "ทบทวนเซสชัน" },
     rfClose: { en: "Close", zh: "关闭", th: "ปิด" },

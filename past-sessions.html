@@ -9,12 +9,14 @@
 
     <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
     <link rel="stylesheet" href="assets/feed_style.css?v=202611112">
+    <link rel="stylesheet" href="assets/past-reflect.css?v=202612157">
 
     <script src="config.js"></script>
     <script src="js/dropdown.js?v=202611111"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612156"></script>
+    <script src="js/translations.js?v=202612157"></script>
     <script src="js/utils.js?v=202612045"></script>
+    <script src="js/past-reflect.js?v=202612157"></script>
 
     <style>
         .past-page {
@@ -296,6 +298,7 @@
         <div class="past-page">
             <h1 class="past-title" data-i18n="pastSessionsTitle">Past Sessions</h1>
             <div class="past-summary" id="pastSummary"></div>
+            <div class="pr-banner" id="kudosBanner" hidden></div>
             <div id="pastSessionsList">
                 <div class="past-empty"><div class="past-empty-text" data-i18n="loading">Loading...</div></div>
             </div>
@@ -386,6 +389,7 @@
                             <div class="past-card-host">${hostLine}</div>
                         </div>
                     </div>
+                    ${window.PastReflect ? PastReflect.sectionHtml(session) : ""}
                     <div class="past-card-footer">${footerHtml}</div>
                 </div>
             `;
@@ -420,7 +424,8 @@
             `).join("");
 
             listEl.querySelectorAll(".past-card").forEach(card => {
-                card.addEventListener("click", () => {
+                card.addEventListener("click", e => {
+                    if (e.target.closest("a, button")) return; // stars, Edit, Reflect, write link
                     window.location.href = `past-session.html?sessionId=${encodeURIComponent(card.getAttribute("data-session-id"))}`;
                 });
             });
@@ -466,6 +471,7 @@
         }
 
         loadPastSessions();
+        if (window.PastReflect) PastReflect.loadBanner(document.getElementById("kudosBanner"));
     </script>
 </body>
 
