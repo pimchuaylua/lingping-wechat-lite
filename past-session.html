@@ -11,11 +11,14 @@
 
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/feed_style.css?v=202611112">
+    <link rel="stylesheet" href="assets/feed-interactions.css?v=202612058">
 
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612051"></script>
     <script src="js/translations.js?v=202612154"></script>
     <script src="js/utils.js?v=202612045"></script>
+    <script src="js/feed-share.js?v=20261012"></script>
+    <script src="js/feed-interactions.js?v=202612057"></script>
 
     <style>
         body {
@@ -353,6 +356,10 @@
                     <div class="feed-body feed-body-clamped">${linkify(escapeHtml(post.thoughts || ""))}</div>
                     <button type="button" class="feed-more-btn" hidden>${escapeHtml(tr("more", "More"))}</button>
                     ${buildPhotosHtml(post.photoUrls)}
+                    <!-- Reactions and replies (js/feed-interactions.js), as on the Feed tab -->
+                    <div data-fi-summary></div>
+                    <div data-fi-actions></div>
+                    <div data-fi-preview></div>
                 </div>
             `;
         }
@@ -379,7 +386,7 @@
                 const [s, attendeesData, postsData] = await Promise.all([
                     fetchJson(`/reading-sessions/${encodeURIComponent(sessionId)}?locale=en_US`),
                     fetchJson(`/reading-sessions/${encodeURIComponent(sessionId)}/attendees`).catch(() => []),
-                    fetchJson(`/reading-sessions/${encodeURIComponent(sessionId)}/posts`).catch(() => [])
+                    fetchJson(`/reading-sessions/${encodeURIComponent(sessionId)}/posts${userId ? `?userId=${encodeURIComponent(userId)}` : ""}`).catch(() => [])
                 ]);
                 if (!s) throw new Error("Session not found");
 
@@ -462,6 +469,14 @@
                 if (bodyEl.scrollHeight > bodyEl.clientHeight + 1) bodyEl.nextElementSibling.hidden = false;
             });
 
+            // Summary row, Like / Reply / Share and the latest replies, as on the Feed tab.
+            if (window.FeedInteractions) {
+                list.querySelectorAll(".feed-card").forEach(card => {
+                    const post = posts.find(p => p._id === card.getAttribute("data-post-id"));
+                    if (post) FeedInteractions.mountCard(card, post, { mode: "feed" });
+                });
+            }
+
             list.querySelectorAll(".feed-card").forEach(card => {
                 card.addEventListener("click", (e) => {
                     if (e.target.closest("a")) return;
@@ -470,6 +485,8 @@
                         e.target.closest(".feed-more-btn").hidden = true;
                         return;
                     }
+                    // Buttons inside the card (Like, Reply, Share…) handle themselves.
+                    if (e.target.closest("button")) return;
                     const post = posts.find(p => p._id === card.getAttribute("data-post-id"));
                     if (!post) return;
                     localStorage.setItem("selectedFeedPost", JSON.stringify(post));
