@@ -14,6 +14,34 @@
 .pr-banner-text { min-width: 0; }
 .pr-banner-title { margin: 0; font-size: 15px; font-weight: 800; color: #24211D; }
 .pr-banner-sub { margin: 2px 0 0; font-size: 13px; color: #5E584F; }
+.pr-banner-text { flex: 1; }
+.pr-see-all {
+    flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent;
+    font: inherit; font-size: 14px; font-weight: 800; color: #8A4510; cursor: pointer;
+}
+.pr-see-all:hover { background: #FCE9D2; }
+.pr-see-all:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; }
+
+/* ---- kudos you received ("See all") ---- */
+.pr-kudos-list[hidden] { display: none; }
+.pr-kudos-list { margin: -8px 0 16px; background: #fff; border: 1px solid #F0D7B4; border-radius: 14px; padding: 4px 14px; }
+.pr-kudos-ul { list-style: none; margin: 0; padding: 0; }
+.pr-kudos-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
+.pr-kudos-item + .pr-kudos-item { border-top: 1px solid #F3EDE3; }
+.pr-kudos-main { flex: 1; min-width: 0; }
+.pr-kudos-tags { margin: 0; font-size: 14.5px; font-weight: 700; color: #24211D; line-height: 1.35; }
+.pr-kudos-where { margin: 2px 0 0; font-size: 12.5px; color: #5E584F; line-height: 1.35; }
+.pr-kudos-note { margin: 6px 0 0; font-size: 13.5px; color: #3C3A36; line-height: 1.4; }
+.pr-kudos-from {
+    flex: 0 0 auto; max-width: 40%; display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 700; color: #24211D;
+}
+.pr-kudos-from span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-kudos-av {
+    flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; object-fit: cover;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #4A3418;
+}
+.pr-kudos-msg { margin: 0; padding: 14px 0; font-size: 14px; color: #5E584F; text-align: center; }
 
 /* ---- "How did you feel?" footer ---- */
 .pr-rate {

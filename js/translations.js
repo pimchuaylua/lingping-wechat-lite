@@ -948,6 +948,11 @@ const TRANSLATIONS = {
     prKudosFrom: { en: "“{tag}” from {name}", zh: "来自 {name} 的「{tag}」", th: "“{tag}” จาก {name}" },
     prKudosFromName: { en: "From {name}", zh: "来自 {name}", th: "จาก {name}" },
     prAndMore: { en: ", and {n} more", zh: "，还有 {n} 个", th: " และอีก {n}" },
+    prSeeAll: { en: "See all", zh: "查看全部", th: "ดูทั้งหมด" },
+    prShowLess: { en: "Show less", zh: "收起", th: "ย่อ" },
+    prKudosLoadFailed: { en: "Couldn't load your kudos.", zh: "无法加载你的点赞。", th: "โหลดคำชมไม่ได้" },
+    prNoKudos: { en: "No kudos yet.", zh: "还没有点赞。", th: "ยังไม่มีคำชม" },
+    prSomeone: { en: "Someone", zh: "某人", th: "ใครบางคน" },
     // reflect.html (js/reflect.js)
     rfPageTitle: { en: "Reflect", zh: "回顾", th: "ทบทวนเซสชัน" },
     rfClose: { en: "Close", zh: "关闭", th: "ปิด" },

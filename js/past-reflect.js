@@ -99,14 +99,74 @@
                 : tr("prKudosFromName", "From {name}", { name: latest.fromName });
             if (n > 1) sub += tr("prAndMore", ", and {n} more", { n: n - 1 });
         }
-        // The kudos list page doesn't exist yet, and it would be this page: no link for now.
         el.innerHTML = `
             <span class="pr-banner-ic">${HEART}</span>
             <div class="pr-banner-text">
                 <p class="pr-banner-title">${esc(n === 1 ? tr("prKudosMonth1", "You got 1 kudos this month") : tr("prKudosMonth", "You got {n} kudos this month", { n }))}</p>
                 ${sub ? `<p class="pr-banner-sub">${esc(sub)}</p>` : ""}
-            </div>`;
+            </div>
+            <button type="button" class="pr-see-all" aria-expanded="false" aria-controls="kudosList">${esc(tr("prSeeAll", "See all"))}</button>`;
         el.hidden = false;
+
+        const list = document.createElement("div");
+        list.className = "pr-kudos-list";
+        list.id = "kudosList";
+        list.hidden = true;
+        el.after(list);
+
+        const btn = el.querySelector(".pr-see-all");
+        let loaded = false;
+        btn.addEventListener("click", async () => {
+            const open = list.hidden;
+            list.hidden = !open;
+            btn.setAttribute("aria-expanded", String(open));
+            btn.textContent = open ? tr("prShowLess", "Show less") : tr("prSeeAll", "See all");
+            if (open && !loaded) {
+                loaded = true;
+                list.innerHTML = `<p class="pr-kudos-msg">${esc(tr("loading", "Loading..."))}</p>`;
+                try {
+                    const res = await fetch(`${BASE_URL}/kudos/received?userId=${encodeURIComponent(userId)}`, { headers: { "X-API-KEY": API_KEY } });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    list.innerHTML = kudosListHtml((await res.json())?.data || []);
+                } catch (e) {
+                    loaded = false;
+                    list.innerHTML = `<p class="pr-kudos-msg">${esc(tr("prKudosLoadFailed", "Couldn't load your kudos."))}</p>`;
+                }
+            }
+        });
+    }
+
+    const TINTS = ["#F7B267", "#F6D7B0", "#CFE3F7", "#D6EBD3", "#E9D6F2", "#F8D3D0"];
+    function avatar(person) {
+        if (person?.profilePic) return `<img class="pr-kudos-av" src="${esc(person.profilePic)}" alt="" width="32" height="32" loading="lazy">`;
+        const name = (person?.displayName || "?").trim();
+        return `<span class="pr-kudos-av" style="background:${TINTS[(name.codePointAt(0) || 0) % TINTS.length]}" aria-hidden="true">${esc((Array.from(name)[0] || "?").toUpperCase())}</span>`;
+    }
+
+    function sessionDate(iso) {
+        const d = new Date(iso);
+        if (!Number.isFinite(d.getTime())) return "";
+        const lang = window.getSiteLanguage ? getSiteLanguage() : "en";
+        const locale = lang === "zh" ? "zh-CN" : lang === "th" ? "th-TH" : "en-US";
+        return d.toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    // Kudos, session and date on the left; who sent it on the right.
+    function kudosListHtml(items) {
+        if (!items.length) return `<p class="pr-kudos-msg">${esc(tr("prNoKudos", "No kudos yet."))}</p>`;
+        return `<ul class="pr-kudos-ul">${items.map(k => {
+            const where = [k.session?.title, k.session ? sessionDate(k.session.startTime) : ""].filter(Boolean).join(" · ");
+            const from = k.from?.displayName || tr("prSomeone", "Someone");
+            return `
+                <li class="pr-kudos-item">
+                    <div class="pr-kudos-main">
+                        <p class="pr-kudos-tags">${esc((k.tagLabels || k.tags || []).join(", "))}</p>
+                        ${where ? `<p class="pr-kudos-where">${esc(where)}</p>` : ""}
+                        ${k.note ? `<p class="pr-kudos-note">\u201C${esc(k.note)}\u201D</p>` : ""}
+                    </div>
+                    <div class="pr-kudos-from">${avatar(k.from)}<span>${esc(from)}</span></div>
+                </li>`;
+        }).join("")}</ul>`;
     }
 
     window.PastReflect = { sectionHtml, loadBanner };
