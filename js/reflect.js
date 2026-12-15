@@ -317,8 +317,20 @@
     }
 
     function kudosFooter() {
-        const label = S.kudos.size ? tr("rfSendKudosNext", "Send kudos & next") : tr("rfNext", "Next");
-        return footerHtml(true, `<button type="button" class="rf-primary" data-act="next">${esc(label)}</button>`);
+        return footerHtml(true, `<button type="button" class="rf-primary" data-act="next">${esc(kudosPrimaryLabel())}</button>`);
+    }
+
+    // Chips picked in an open row count too: Next saves them (see leaveKudosStep).
+    function kudosPrimaryLabel() {
+        const pending = S.draft && S.draft.tags.size;
+        return S.kudos.size || pending ? tr("rfSendKudosNext", "Send kudos & next") : tr("rfNext", "Next");
+    }
+
+    // Leaving step 2 with chips picked in an open row saves that kudos first,
+    // so tapping Next / Back / Skip without Done never drops it.
+    async function leaveKudosStep(step) {
+        if (S.openRow && S.draft && S.draft.tags.size && !(await kudosDone())) return;
+        goTo(step);
     }
 
     function renderPeople(focusId, focusSel) {
@@ -335,11 +347,13 @@
         renderPeople(id, ".rf-chip");
     }
 
+    // Saves the open row. Resolves true when it's saved (or there was nothing to save).
     async function kudosDone() {
         const id = S.openRow;
-        if (!id || S.busy) return;
+        if (!id) return true;
+        if (S.busy) return false;
         const d = S.draft;
-        if (!d.tags.size) { S.openRow = null; S.draft = null; renderPeople(id, '[data-act="row"]'); return; }
+        if (!d.tags.size) { S.openRow = null; S.draft = null; renderPeople(id, '[data-act="row"]'); return true; }
         S.busy = true;
         const btn = root.querySelector('[data-act="kudos-done"]');
         if (btn) btn.disabled = true;
@@ -349,8 +363,10 @@
             S.kudos.set(id, { tags: [...d.tags], note });
             S.openRow = null; S.draft = null;
             renderPeople(id, '[data-act="row"]');
+            return true;
         } catch (err) {
             if (!handleFatal(err)) { setError(errorText(err)); if (btn) btn.disabled = false; }
+            return false;
         } finally {
             S.busy = false;
         }
@@ -533,6 +549,8 @@
             const key = el.dataset.ktag;
             S.draft.tags.has(key) ? S.draft.tags.delete(key) : S.draft.tags.add(key);
             el.setAttribute("aria-pressed", S.draft.tags.has(key));
+            const next = root.querySelector('[data-act="next"]');
+            if (next) next.textContent = kudosPrimaryLabel();
             return;
         }
 
@@ -542,8 +560,8 @@
         if (act === "retry") { load(); return; }
         if (act === "row") { toggleRow(el.closest("[data-person]").dataset.person); return; }
         if (act === "kudos-done") { kudosDone(); return; }
-        if (act === "back") { goTo(S.step === 3 ? 2 : 1); return; }
-        if (act === "skip") { goTo(S.step + 1); return; }
+        if (act === "back") { S.step === 2 ? leaveKudosStep(1) : goTo(S.step === 3 ? 2 : 1); return; }
+        if (act === "skip") { S.step === 2 ? leaveKudosStep(3) : goTo(S.step + 1); return; }
         if (act === "next") { onNext(); }
     });
 
@@ -588,7 +606,7 @@
             }
             return;
         }
-        if (S.step === 2) { goTo(3); return; }
+        if (S.step === 2) { leaveKudosStep(3); return; }
         if (S.step === 3) { postReflection(); }
     }
 
