@@ -32,9 +32,9 @@
         rated: false,          // a rating reached the server
         tags: new Set(),
         comment: "",
-        kudos: new Map(),      // toUserId → { tags: [], note }
-        openRow: null,         // person id with the kudos panel open
-        draft: null,           // { tags: Set, note } for the open row
+        kudos: new Map(),      // toUserId → { tags: [], note } as saved on the server
+        drafts: new Map(),     // toUserId → { tags: Set, note } as picked on the page
+        open: new Set(),       // person ids with their kudos chips showing
         reflection: "",
         postedId: null,
         busy: false
@@ -263,34 +263,44 @@
     }
 
     // ---------- step 2: kudos ----------
+    // Pick chips for as many people as you like (rows open independently, no
+    // Done button). Next sends every new or changed kudos at once.
 
-    function kudosSummary(k) {
-        if (!k || !k.tags.length) return "";
-        if (k.tags.length === 1) return labels().kudos?.[k.tags[0]] || k.tags[0];
-        return tr("rfNKudos", "{n} kudos", { n: k.tags.length });
+    function draftFor(id) {
+        if (!S.drafts.has(id)) {
+            const saved = S.kudos.get(id);
+            S.drafts.set(id, { tags: new Set(saved?.tags || []), note: saved?.note || "" });
+        }
+        return S.drafts.get(id);
     }
 
-    function personHtml(p) {
-        const saved = S.kudos.get(p._id);
-        const open = S.openRow === p._id;
-        const btn = saved
-            ? `<button type="button" class="rf-kudos-given" data-act="row" aria-expanded="${open}" aria-label="${esc(tr("rfEditKudosFor", "Edit kudos for {name}", { name: p.displayName }))}">${ICON.check}<span>${esc(kudosSummary(saved))}</span></button>`
+    function kudosSummary(tags) {
+        if (!tags.length) return "";
+        if (tags.length === 1) return labels().kudos?.[tags[0]] || tags[0];
+        return tr("rfNKudos", "{n} kudos", { n: tags.length });
+    }
+
+    function rowButtonHtml(p) {
+        const d = draftFor(p._id);
+        const open = S.open.has(p._id);
+        return d.tags.size
+            ? `<button type="button" class="rf-kudos-given" data-act="row" aria-expanded="${open}" aria-label="${esc(tr("rfEditKudosFor", "Edit kudos for {name}", { name: p.displayName }))}">${ICON.check}<span>${esc(kudosSummary([...d.tags]))}</span></button>`
             : `<button type="button" class="rf-outline-sm" data-act="row" aria-expanded="${open}" aria-label="${esc(tr("rfGiveKudosTo", "Give kudos to {name}", { name: p.displayName }))}">${esc(tr("rfGiveKudos", "Give kudos"))}</button>`;
+    }
+
+    function personHtml(p, i) {
+        const open = S.open.has(p._id);
         let panel = "";
         if (open) {
-            const d = S.draft;
+            const d = draftFor(p._id);
             const chips = Object.entries(labels().kudos || {}).map(([key, label]) =>
                 `<button type="button" class="rf-chip rf-chip-sm" data-ktag="${esc(key)}" aria-pressed="${d.tags.has(key)}">${esc(label)}</button>`).join("");
             panel = `
                 <div class="rf-kudos-panel">
                     <div class="rf-chips">${chips}</div>
-                    <label class="rf-sr" for="rfNote">${esc(tr("rfNoteLabel", "Add a short note (optional)"))}</label>
-                    <input class="rf-input" id="rfNote" type="text" maxlength="${NOTE_MAX}" value="${esc(d.note)}" placeholder="${esc(tr("rfNoteLabel", "Add a short note (optional)"))}">
-                    <div class="rf-panel-foot">
-                        <span class="rf-count" id="rfNoteCount" aria-live="polite">${noteCount(d.note)}</span>
-                        <button type="button" class="rf-done" data-act="kudos-done">${esc(tr("rfDone", "Done"))}</button>
-                    </div>
-                    <p class="rf-err rf-err-left" id="rfErr" role="alert" hidden></p>
+                    <label class="rf-sr" for="rfNote${i}">${esc(tr("rfNoteLabel", "Add a short note (optional)"))}</label>
+                    <input class="rf-input rf-note" id="rfNote${i}" type="text" maxlength="${NOTE_MAX}" value="${esc(d.note)}" placeholder="${esc(tr("rfNoteLabel", "Add a short note (optional)"))}">
+                    <p class="rf-count rf-count-right rf-note-count" aria-live="polite">${noteCount(d.note)}</p>
                 </div>`;
         }
         return `
@@ -298,7 +308,7 @@
                 <div class="rf-person-row">
                     ${avatar(p)}
                     <span class="rf-person-name">${esc(p.displayName)}</span>
-                    ${btn}
+                    ${rowButtonHtml(p)}
                 </div>
                 ${panel}
             </div>`;
@@ -313,63 +323,77 @@
         return `
             <h1 class="rf-h" tabindex="-1">${esc(tr("rfThankTitle", "Anyone you'd like to thank?"))}</h1>
             <p class="rf-sub">${esc(tr("rfThankSub", "Kudos go privately to the person, with your name."))}</p>
-            <div class="rf-card rf-people" id="rfPeople">${people().map(personHtml).join("")}</div>`;
+            <div class="rf-card rf-people" id="rfPeople">${people().map(personHtml).join("")}</div>
+            <p class="rf-err" id="rfErr" role="alert" hidden></p>`;
+    }
+
+    // New or edited kudos not sent yet.
+    function unsentKudos() {
+        const out = [];
+        S.drafts.forEach((d, id) => {
+            if (!d.tags.size) return; // can't take a sent kudos back; an empty row just sends nothing
+            const saved = S.kudos.get(id);
+            const tags = [...d.tags];
+            const note = d.note.trim();
+            const same = saved && saved.tags.length === tags.length && tags.every(t => saved.tags.includes(t)) && (saved.note || "") === note;
+            if (!same) out.push({ id, tags, note });
+        });
+        return out;
+    }
+
+    function kudosPrimaryLabel() {
+        const any = S.kudos.size || [...S.drafts.values()].some(d => d.tags.size);
+        return any ? tr("rfSendKudosNext", "Send kudos & next") : tr("rfNext", "Next");
     }
 
     function kudosFooter() {
         return footerHtml(true, `<button type="button" class="rf-primary" data-act="next">${esc(kudosPrimaryLabel())}</button>`);
     }
 
-    // Chips picked in an open row count too: Next saves them (see leaveKudosStep).
-    function kudosPrimaryLabel() {
-        const pending = S.draft && S.draft.tags.size;
-        return S.kudos.size || pending ? tr("rfSendKudosNext", "Send kudos & next") : tr("rfNext", "Next");
+    function refreshPerson(id, focusSel) {
+        const i = people().findIndex(p => p._id === id);
+        const row = root.querySelector(`[data-person="${CSS.escape(id)}"]`);
+        if (i < 0 || !row) return;
+        row.outerHTML = personHtml(people()[i], i);
+        if (focusSel) root.querySelector(`[data-person="${CSS.escape(id)}"] ${focusSel}`)?.focus();
     }
 
-    // Leaving step 2 with chips picked in an open row saves that kudos first,
-    // so tapping Next / Back / Skip without Done never drops it.
-    async function leaveKudosStep(step) {
-        if (S.openRow && S.draft && S.draft.tags.size && !(await kudosDone())) return;
-        goTo(step);
-    }
-
-    function renderPeople(focusId, focusSel) {
-        document.getElementById("rfPeople").innerHTML = people().map(personHtml).join("");
-        root.querySelector(".rf-foot").outerHTML = kudosFooter();
-        if (focusId) root.querySelector(`[data-person="${CSS.escape(focusId)}"] ${focusSel}`)?.focus();
+    function refreshKudosButtons(id) {
+        const p = people().find(x => x._id === id);
+        const btn = root.querySelector(`[data-person="${CSS.escape(id)}"] [data-act="row"]`);
+        if (p && btn) btn.outerHTML = rowButtonHtml(p);
+        const next = root.querySelector('[data-act="next"]');
+        if (next && !S.busy) next.textContent = kudosPrimaryLabel();
     }
 
     function toggleRow(id) {
-        if (S.openRow === id) { S.openRow = null; S.draft = null; renderPeople(id, '[data-act="row"]'); return; }
-        const saved = S.kudos.get(id);
-        S.openRow = id;
-        S.draft = { tags: new Set(saved?.tags || []), note: saved?.note || "" };
-        renderPeople(id, ".rf-chip");
+        S.open.has(id) ? S.open.delete(id) : S.open.add(id);
+        refreshPerson(id, S.open.has(id) ? ".rf-chip" : '[data-act="row"]');
     }
 
-    // Saves the open row. Resolves true when it's saved (or there was nothing to save).
-    async function kudosDone() {
-        const id = S.openRow;
-        if (!id) return true;
-        if (S.busy) return false;
-        const d = S.draft;
-        if (!d.tags.size) { S.openRow = null; S.draft = null; renderPeople(id, '[data-act="row"]'); return true; }
+    // Next: send every new or changed kudos together, then move on. Any that
+    // fail stay picked and we stay here with the error.
+    async function sendKudosAndNext() {
+        const todo = unsentKudos();
+        if (!todo.length) { goTo(3); return; }
         S.busy = true;
-        const btn = root.querySelector('[data-act="kudos-done"]');
-        if (btn) btn.disabled = true;
-        try {
-            const note = d.note.trim();
-            await api("PUT", "/kudos", { toUserId: id, tags: [...d.tags], ...(note ? { note } : {}) });
-            S.kudos.set(id, { tags: [...d.tags], note });
-            S.openRow = null; S.draft = null;
-            renderPeople(id, '[data-act="row"]');
-            return true;
-        } catch (err) {
-            if (!handleFatal(err)) { setError(errorText(err)); if (btn) btn.disabled = false; }
-            return false;
-        } finally {
-            S.busy = false;
-        }
+        const btn = root.querySelector('[data-act="next"]');
+        btn.disabled = true;
+        setError("");
+        const results = await Promise.allSettled(todo.map(k =>
+            api("PUT", "/kudos", { toUserId: k.id, tags: k.tags, ...(k.note ? { note: k.note } : {}) })));
+        let failed = null;
+        results.forEach((r, i) => {
+            const k = todo[i];
+            if (r.status === "fulfilled") S.kudos.set(k.id, { tags: k.tags, note: k.note });
+            else failed = failed || r.reason;
+        });
+        S.busy = false;
+        if (!failed) { goTo(3); return; }
+        if (handleFatal(failed)) return;
+        setError(errorText(failed));
+        btn.disabled = false;
+        btn.textContent = kudosPrimaryLabel();
     }
 
     // ---------- step 3: reflection ----------
@@ -491,7 +515,7 @@
     function goTo(step) {
         if (step === 2 && !people().length) step = S.step === 3 ? 1 : 3; // no one to thank
         S.step = step;
-        S.openRow = null; S.draft = null;
+        S.open.clear();
         render();
         window.scrollTo(0, 0);
         root.querySelector(".rf-h")?.focus();
@@ -545,12 +569,13 @@
             return;
         }
 
-        if (el.dataset.ktag && S.draft) {
+        if (el.dataset.ktag) {
+            const id = el.closest("[data-person]").dataset.person;
+            const d = draftFor(id);
             const key = el.dataset.ktag;
-            S.draft.tags.has(key) ? S.draft.tags.delete(key) : S.draft.tags.add(key);
-            el.setAttribute("aria-pressed", S.draft.tags.has(key));
-            const next = root.querySelector('[data-act="next"]');
-            if (next) next.textContent = kudosPrimaryLabel();
+            d.tags.has(key) ? d.tags.delete(key) : d.tags.add(key);
+            el.setAttribute("aria-pressed", d.tags.has(key));
+            refreshKudosButtons(id);
             return;
         }
 
@@ -559,17 +584,19 @@
         const act = el.dataset.act;
         if (act === "retry") { load(); return; }
         if (act === "row") { toggleRow(el.closest("[data-person]").dataset.person); return; }
-        if (act === "kudos-done") { kudosDone(); return; }
-        if (act === "back") { S.step === 2 ? leaveKudosStep(1) : goTo(S.step === 3 ? 2 : 1); return; }
-        if (act === "skip") { S.step === 2 ? leaveKudosStep(3) : goTo(S.step + 1); return; }
+        if (act === "back") { goTo(S.step === 3 ? 2 : 1); return; } // picked kudos stay picked
+        if (act === "skip") { goTo(S.step + 1); return; }            // Skip sends nothing
         if (act === "next") { onNext(); }
     });
 
     root.addEventListener("input", e => {
         if (e.target.id === "rfComment") S.comment = e.target.value;
-        if (e.target.id === "rfNote" && S.draft) {
-            S.draft.note = e.target.value;
-            document.getElementById("rfNoteCount").textContent = noteCount(S.draft.note);
+        if (e.target.classList.contains("rf-note")) {
+            const row = e.target.closest("[data-person]");
+            const d = draftFor(row.dataset.person);
+            d.note = e.target.value;
+            row.querySelector(".rf-note-count").textContent = noteCount(d.note);
+            refreshKudosButtons(row.dataset.person);
         }
         if (e.target.id === "rfText") { S.reflection = e.target.value; onReflectionInput(); }
     });
@@ -583,7 +610,7 @@
             if (e.key === "ArrowLeft" || e.key === "ArrowDown") n = Math.max(1, cur - 1);
             if (n) { e.preventDefault(); setRating(n, { focus: true }); }
         }
-        if (e.target.id === "rfNote" && e.key === "Enter") { e.preventDefault(); kudosDone(); }
+        if (e.target.classList?.contains("rf-note") && e.key === "Enter") e.preventDefault();
     });
 
     async function onNext() {
@@ -606,7 +633,7 @@
             }
             return;
         }
-        if (S.step === 2) { leaveKudosStep(3); return; }
+        if (S.step === 2) { sendKudosAndNext(); return; }
         if (S.step === 3) { postReflection(); }
     }
 
