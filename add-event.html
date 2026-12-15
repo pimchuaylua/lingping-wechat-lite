@@ -7,7 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612152"></script>
+    <script src="js/translations.js?v=202612154"></script>
     <script src="js/utils.js?v=202612045"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
@@ -310,6 +310,53 @@
             transition: background 0.15s ease, border-color 0.15s ease;
         }
 
+        .photo-pick {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            border: 1px dashed #e5e7eb;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .photo-pick-input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .photo-pick-btn {
+            flex: 0 0 auto;
+            padding: 8px 16px;
+            border-radius: 8px;
+            background: var(--theme);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .photo-pick-btn:hover {
+            background: #f0a03d;
+        }
+
+        .photo-pick-input:focus-visible + .photo-pick-btn {
+            outline: 2px solid #111827;
+            outline-offset: 2px;
+        }
+
+        .photo-pick-name {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: #6b7280;
+            font-size: 14px;
+        }
+
         .add-lang-btn:hover {
             background: #f5f5f5;
             border-color: var(--theme);
@@ -320,26 +367,29 @@
 
 <body>
 
-    <div class="container" id="formContainer">Loading...</div>
+    <div class="container" id="formContainer" data-i18n="loading">Loading...</div>
 
     <div class="book-bar">
-        <button class="book-btn" id="saveBtn" onclick="createSession()">
+        <button class="book-btn" id="saveBtn" onclick="createSession()" data-i18n="aeCreateEvent">
             Create Event
         </button>
-        <div class="mat-wait-note" id="matWaitNote" hidden>Waiting for upload to finish…</div>
+        <div class="mat-wait-note" id="matWaitNote" hidden data-i18n="eeWaitingUpload">Waiting for upload to finish…</div>
     </div>
 
     <script>
         const { BASE_URL, API_KEY } = window.CONFIG;
         const container = document.getElementById('formContainer');
         // translations.js text in the site language, English if missing.
-        const tr = (key, en) => (typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS[key]) ? t(key) : en;
+        const tr = (key, en, vars) => {
+            const text = (typeof TRANSLATIONS !== 'undefined' && TRANSLATIONS[key]) ? t(key) : en;
+            return vars ? String(text).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : text;
+        };
         const userId = localStorage.getItem('userId');
         const username = localStorage.getItem('username');
 
         let eventOptions = null;
         let levels = [];
-        let hostDisplayName = username || 'You';
+        let hostDisplayName = username || tr('eeYou', 'You');
         let hostProfilePic = '';
         const MAX_COHOSTS = 3;
         let onlineCommunityLevelId = '695c763e2d652e065db71030';
@@ -355,11 +405,11 @@
         if (!userId) {
             container.innerHTML = `
                 <div class="lp-backbar">
-                    <button type="button" class="lp-back" aria-label="Back" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                    <button type="button" class="lp-back" aria-label="${tr('back', 'Back')}" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
                     <h1 class="lp-backbar-title">${tr("navAddEvent", "Host an event")}</h1>
                 </div>
                 <h1>${tr("hostSessionTitle", "Host a Session")}</h1>
-                <p>Please log in to create an event.</p>
+                <p>${tr("aeLoginToCreate", "Please log in to create an event.")}</p>
             `;
         } else {
             init();
@@ -384,10 +434,10 @@
                 const json = await res.json();
                 hostProfilePic = json?.data?.profilePic || '';
                 isAdmin = (json?.data?.user?.role || json?.data?.role) === 'admin';
-                return json?.data?.displayName || json?.displayName || username || 'You';
+                return json?.data?.displayName || json?.displayName || username || tr('eeYou', 'You');
             } catch (err) {
                 console.error(err);
-                return username || 'You';
+                return username || tr('eeYou', 'You');
             }
         }
 
@@ -400,9 +450,10 @@
                 ]);
                 renderForm();
                 preselectCategoryFromUrl();
+                prefillFromUrl();
             } catch (err) {
                 console.error(err);
-                container.innerHTML = '<p>Failed to load form options.</p>';
+                container.innerHTML = `<p>${tr("aeLoadFailed", "Failed to load form options.")}</p>`;
             }
         }
 
@@ -414,8 +465,38 @@
             if (box) box.checked = true;
         }
 
+        // From a full session card (js/full-host-strip.js):
+        // ?lang=en&levels=intermediate,native&type=online|offline&levelId=…&date=YYYY-MM-DD&tz=Asia/Bangkok
+        // Fills only what's given and valid; time, topic and title stay empty.
+        function prefillFromUrl() {
+            const q = new URLSearchParams(location.search);
+            const setSelect = (id, value) => {
+                const el = document.getElementById(id);
+                if (!el || !value || ![...el.options].some(o => o.value === value)) return false;
+                el.value = value;
+                return true;
+            };
+
+            if (setSelect('type', q.get('type'))) toggleTypeFields();
+            setSelect('levelId', q.get('levelId'));
+            setSelect('timezone', q.get('tz'));
+
+            const date = q.get('date');
+            if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) document.getElementById('date').value = date;
+
+            const lang = q.get('lang');
+            if (lang && (eventOptions.languages || []).some(l => l.value === lang)) {
+                const known = (eventOptions.proficiencyLevels || []).map(l => l.value);
+                const levels = (q.get('levels') || '').split(',').filter(v => known.includes(v));
+                if (!langBlocks.length) langBlocks.push({ id: langBlockCounter++, language: '', levels: [] });
+                langBlocks[0].language = lang;
+                langBlocks[0].levels = levels;
+                renderLangBlocks();
+            }
+        }
+
         function renderForm() {
-            const placeholderDesc = "Where did you grow up? Share your hometown, favorite places, local food, childhood memories, and what makes your hometown special to you. Discover where everyone comes from and the stories behind each place.";
+            const placeholderDesc = tr("eeDescPlaceholder", "Where did you grow up? Share your hometown, favorite places, local food, childhood memories, and what makes your hometown special to you. Discover where everyone comes from and the stories behind each place.");
 
             // Cities come from GET /levels already sorted (Thailand, Hong Kong, China);
             // emojis stay here. A new city shows up with a 📍 until it gets one.
@@ -423,7 +504,7 @@
                 'Bangkok': '🌆', 'Chiang Mai': '🏔️', 'Phuket': '🏝️',
                 'Hong Kong': '🏙️', 'Chengdu': '🐼', 'Guangzhou': '🌺'
             };
-            const COUNTRY_LABELS = { TH: '🇹🇭 Thailand', HK: '🇭🇰 Hong Kong', CN: '🇨🇳 China' };
+            const COUNTRY_LABELS = { TH: `🇹🇭 ${tr('aeCountryTH', 'Thailand')}`, HK: `🇭🇰 ${tr('aeCountryHK', 'Hong Kong')}`, CN: `🇨🇳 ${tr('aeCountryCN', 'China')}` };
             const escHtml = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
             const levelOptionsHtml = [...new Set(levels.map(l => l.country))].map(country => {
@@ -435,7 +516,7 @@
             }).join('');
             const typeOptionsHtml = (eventOptions.types || [])
                 .filter(t => t.value !== 'hybrid')
-                .map(t => `<option value="${t.value}">${t.label}</option>`).join('');
+                .map(t => `<option value="${t.value}">${escHtml(t.value === 'online' ? tr('tabOnline', t.label) : t.value === 'offline' ? tr('tabInPerson', t.label) : t.label)}</option>`).join('');
 
             const categoriesHtml = (eventOptions.categories || []).map(c => {
                 const st = HostContent.categoryStyle(c.value);
@@ -454,30 +535,30 @@
 
             container.innerHTML = `
                 <div class="lp-backbar">
-                    <button type="button" class="lp-back" aria-label="Back" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+                    <button type="button" class="lp-back" aria-label="${tr('back', 'Back')}" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
                     <h1 class="lp-backbar-title">${tr("navAddEvent", "Host an event")}</h1>
                 </div>
                 <h1>${tr("hostSessionTitle", "Host a Session")}</h1>
                 <p class="blurb">${tr("hostSessionBlurb", "Have something you want to do, talk about, or explore? Bring it to Lingping and invite others to join!")}</p>
 
                 <div class="section">
-                    <div class="label">Title</div>
+                    <div class="label">${tr("eeTitle", "Title")}</div>
                     <input
                         class="sub"
                         id="title_en"
-                        placeholder="🏡 Your Hometown"
+                        placeholder="${escHtml(tr("eeTitlePlaceholder", "🏡 Your Hometown"))}"
                     >
                 </div>
 
                 <div class="section">
-                    <div class="label">Description</div>
+                    <div class="label">${tr("eeDescription", "Description")}</div>
                     <div class="hint">${tr("hostSessionDescHint", "Give a brief overview of your session, activity, or topic so others know what to expect!")}</div>
                     <textarea
                         style="min-height: 150px;"
                         class="sub"
                         id="fullDescription_en"
                         oninput="updateWordCount(this)"
-                        placeholder="${placeholderDesc}"
+                        placeholder="${escHtml(placeholderDesc)}"
                     ></textarea>
                     <div class="char-count" id="fullDescription_en_count"></div>
                 </div>
@@ -485,7 +566,7 @@
                 <div id="cohostMount"></div>
 
                 <div class="section">
-                    <div class="label">Event Type</div>
+                    <div class="label">${tr("aeEventType", "Event Type")}</div>
                     <select class="sub" id="type" onchange="toggleTypeFields()" aria-describedby="onlineSection">${typeOptionsHtml}</select>
                     <p class="meeting-auto" id="onlineSection" aria-live="polite">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-4v12l-6-4z"/></svg>
@@ -494,105 +575,109 @@
                 </div>
 
                 <div class="section" id="communitySection">
-                    <div class="label">Community</div>
+                    <div class="label">${tr("aeCommunity", "Community")}</div>
                     <select class="sub" id="levelId">${levelOptionsHtml}</select>
                 </div>
 
                 <div class="section">
-                    <div class="label">Date</div>
+                    <div class="label">${tr("eeDate", "Date")}</div>
                     <input class="sub" type="date" id="date">
                 </div>
                 <div class="section">
-                    <div class="label">Time Zone</div>
+                    <div class="label">${tr("eeTimeZone", "Time Zone")}</div>
 
                     <select class="sub" id="timezone">
-                        <option value="Asia/Bangkok">Bangkok (UTC+7)</option>
-                        <option value="Asia/Shanghai">Shanghai (UTC+8)</option>
-                        <option value="Asia/Tokyo">Tokyo (UTC+9)</option>
-                        <option value="Asia/Seoul">Seoul (UTC+9)</option>
-                        <option value="Asia/Singapore">Singapore (UTC+8)</option>
-                        <option value="Europe/Berlin">Berlin</option>
-                        <option value="America/Los_Angeles">Los Angeles</option>
-                        <option value="America/New_York">New York</option>
+                        <option value="Asia/Bangkok">${tr("eeTzBangkok", "Bangkok (UTC+7)")}</option>
+                        <option value="Asia/Shanghai">${tr("eeTzShanghai", "Shanghai (UTC+8)")}</option>
+                        <option value="Asia/Tokyo">${tr("eeTzTokyo", "Tokyo (UTC+9)")}</option>
+                        <option value="Asia/Seoul">${tr("eeTzSeoul", "Seoul (UTC+9)")}</option>
+                        <option value="Asia/Singapore">${tr("eeTzSingapore", "Singapore (UTC+8)")}</option>
+                        <option value="Europe/Berlin">${tr("eeTzBerlin", "Berlin")}</option>
+                        <option value="America/Los_Angeles">${tr("eeTzLosAngeles", "Los Angeles")}</option>
+                        <option value="America/New_York">${tr("eeTzNewYork", "New York")}</option>
                         <option value="UTC">UTC</option>
                     </select>
                 </div>
 
                 <div class="section">
-                    <div class="label">Time</div>
+                    <div class="label">${tr("eeTime", "Time")}</div>
                     <input class="sub" type="time" id="time">
                 </div>
 
                 <div class="section">
-                    <div class="label">Duration (mins)</div>
+                    <div class="label">${tr("eeDuration", "Duration (mins)")}</div>
                     <input class="sub" type="number" id="durationMins" value="60">
                 </div>
 
                 <div class="section" id="locationSection">
-                    <div class="label">Location</div>
-                    <input class="sub" id="location_en" placeholder="e.g. Central World, Bangkok">
-                    <div class="label" style="margin-top:12px;">Location Google Map URL</div>
+                    <div class="label">${tr("eeLocation", "Location")}</div>
+                    <input class="sub" id="location_en" placeholder="${escHtml(tr("aeLocationPh", "e.g. Central World, Bangkok"))}">
+                    <div class="label" style="margin-top:12px;">${tr("eeLocationUrl", "Location Google Map URL")}</div>
                     <input class="sub" id="locationUrl" placeholder="https://maps.google.com/...">
                 </div>
 
                 <div class="section">
-                    <div class="label">Categories</div>
+                    <div class="label">${tr("aeCategories", "Categories")}</div>
                     <div class="cat-grid">${categoriesHtml}</div>
                 </div>
 
                 <div class="section">
-                    <div class="label">Languages & Levels</div>
-                    <div class="hint">Choose a language, then select one or more levels for it. Leave empty if open to any language.</div>
+                    <div class="label">${tr("aeLanguagesLevels", "Languages & Levels")}</div>
+                    <div class="hint">${tr("aeLanguagesHint", "Choose a language, then select one or more levels for it. Leave empty if open to any language.")}</div>
                     <div id="langBlocks"></div>
-                    <div class="add-lang-btn" onclick="addLangBlock()">+ Add another language</div>
+                    <div class="add-lang-btn" onclick="addLangBlock()">${tr("aeAddLanguage", "+ Add another language")}</div>
                 </div>
 
                 <div class="section">
-                    <div class="label">Max Participants</div>
+                    <div class="label">${tr("eeMaxParticipants", "Max Participants")}</div>
                     <input class="sub" type="number" id="maxParticipants" value="6">
                 </div>
 
                 ${isAdmin ? '<div class="section" id="whoCanJoinMount"></div>' : ''}
 
                 <div class="section">
-                    <div class="label">Extra Cost</div>
+                    <div class="label">${tr("aeExtraCost", "Extra Cost")}</div>
                     <select class="sub" id="hasCost" onchange="toggleCostFields()">
-                        <option value="no">No</option>
-                        <option value="yes">Yes</option>
+                        <option value="no">${tr("aeNo", "No")}</option>
+                        <option value="yes">${tr("aeYes", "Yes")}</option>
                     </select>
                     <div id="costFields" style="display:none;">
-                        <div class="label" style="margin-top:12px;">Amount Type</div>
+                        <div class="label" style="margin-top:12px;">${tr("aeAmountType", "Amount Type")}</div>
                         <select class="sub" id="costAmountType" onchange="toggleCostFields()">
-                            <option value="fixed">Fixed amount</option>
-                            <option value="range">Price range</option>
+                            <option value="fixed">${tr("aeFixedAmount", "Fixed amount")}</option>
+                            <option value="range">${tr("aePriceRange", "Price range")}</option>
                         </select>
                         <div id="costFixedWrap">
-                            <div class="label" style="margin-top:12px;">Amount</div>
-                            <input class="sub" type="number" min="0" id="costAmount" placeholder="e.g. 300">
+                            <div class="label" style="margin-top:12px;">${tr("aeAmount", "Amount")}</div>
+                            <input class="sub" type="number" min="0" id="costAmount" placeholder="${escHtml(tr("aeEgAmount", "e.g. {n}", { n: 300 }))}">
                         </div>
                         <div id="costRangeWrap" style="display:none;">
-                            <div class="label" style="margin-top:12px;">Min Amount</div>
-                            <input class="sub" type="number" min="0" id="costAmountMin" placeholder="e.g. 300">
-                            <div class="label" style="margin-top:12px;">Max Amount</div>
-                            <input class="sub" type="number" min="0" id="costAmountMax" placeholder="e.g. 500">
+                            <div class="label" style="margin-top:12px;">${tr("aeMinAmount", "Min Amount")}</div>
+                            <input class="sub" type="number" min="0" id="costAmountMin" placeholder="${escHtml(tr("aeEgAmount", "e.g. {n}", { n: 300 }))}">
+                            <div class="label" style="margin-top:12px;">${tr("aeMaxAmount", "Max Amount")}</div>
+                            <input class="sub" type="number" min="0" id="costAmountMax" placeholder="${escHtml(tr("aeEgAmount", "e.g. {n}", { n: 500 }))}">
                         </div>
-                        <div class="label" style="margin-top:12px;">Currency</div>
+                        <div class="label" style="margin-top:12px;">${tr("aeCurrency", "Currency")}</div>
                         <select class="sub" id="costCurrency">
                             <option value="THB">THB</option>
                             <option value="CNY">CNY</option>
                             <option value="HKD">HKD</option>
                         </select>
-                        <div class="label" style="margin-top:12px;">Payment</div>
+                        <div class="label" style="margin-top:12px;">${tr("aePayment", "Payment")}</div>
                         <select class="sub" id="costPaymentMode">
-                            <option value="payOnSpot">Pay on the spot</option>
+                            <option value="payOnSpot">${tr("aePayOnSpot", "Pay on the spot")}</option>
                         </select>
                     </div>
                 </div>
 
                 <div class="section">
-                    <div class="label">Photo</div>
-                    <div class="hint">Optional. Leave blank to use the default photo.</div>
-                    <input class="sub" type="file" accept="image/*" id="photoInput" onchange="handlePhotoUpload(event)">
+                    <div class="label">${tr("eePhoto", "Photo")}</div>
+                    <div class="hint">${tr("aePhotoHint", "Optional. Leave blank to use the default photo.")}</div>
+                    <div class="photo-pick">
+                        <input type="file" accept="image/*" id="photoInput" class="photo-pick-input" onchange="handlePhotoUpload(event)">
+                        <label for="photoInput" class="photo-pick-btn">${tr("eeChoosePhoto", "Choose photo")}</label>
+                        <span class="photo-pick-name" id="photoFileName">${tr("eeNoFileChosen", "No file chosen")}</span>
+                    </div>
                     <div id="photoPreviewWrap" style="display:none; margin-top:10px;">
                         <img id="photoPreview" style="max-width:100%; border-radius:10px; display:block;">
                     </div>
@@ -670,6 +755,7 @@
             container.innerHTML = langBlocks.map(block => {
                 const optionsHtml = [...(eventOptions.languages || [])]
                     .filter(lang => lang.value === block.language || !selectedLangs.includes(lang.value))
+                    .map(lang => ({ ...lang, label: translatedLangLabel(lang.value, lang.label) }))
                     .sort((a, b) => a.label.localeCompare(b.label))
                     .map(lang => `
                         <option value="${lang.value}" ${lang.value === block.language ? 'selected' : ''}>
@@ -687,7 +773,7 @@
                                     onchange="onLevelToggle(${block.id}, '${l.value}', this.checked)"
                                     ${block.levels.includes(l.value) ? 'checked' : ''}
                                 >
-                                ${l.label}
+                                ${translatedLevelLabel(l.value, l.label)}
                             </label>
                         `).join('')}
                     </div>
@@ -697,11 +783,11 @@
                     <div class="lang-block">
                         <div class="lang-block-row">
                             <select class="sub lang-select" onchange="onLangSelect(${block.id}, this)">
-                                <option value="">Select a language…</option>
+                                <option value="">${tr("aeSelectLanguage", "Select a language…")}</option>
                                 ${optionsHtml}
                             </select>
                             ${langBlocks.length > 1 ? `
-                                <button type="button" class="remove-lang-btn" onclick="removeLangBlock(${block.id})" aria-label="Remove language">✕</button>
+                                <button type="button" class="remove-lang-btn" onclick="removeLangBlock(${block.id})" aria-label="${tr("aeRemoveLanguage", "Remove language")}">✕</button>
                             ` : ''}
                         </div>
                         ${levelsHtml}
@@ -751,7 +837,9 @@
 
             preview.src = URL.createObjectURL(file);
             previewWrap.style.display = 'block';
-            status.textContent = 'Uploading...';
+            status.textContent = tr('eeUploading', 'Uploading...');
+            const nameEl = document.getElementById('photoFileName');
+            if (nameEl) nameEl.textContent = file.name;
             status.classList.remove('char-count-invalid');
             uploadedPhotoUrl = null;
 
@@ -774,10 +862,10 @@
                 }
 
                 uploadedPhotoUrl = json.data.photoUrl;
-                status.textContent = 'Photo uploaded ✓';
+                status.textContent = tr('aePhotoUploaded', 'Photo uploaded ✓');
             } catch (err) {
                 console.error('Photo upload failed:', err);
-                status.textContent = 'Failed to upload photo. The default photo will be used instead.';
+                status.textContent = tr('aePhotoFailed', 'Failed to upload photo. The default photo will be used instead.');
                 status.classList.add('char-count-invalid');
             }
         }
@@ -814,19 +902,19 @@
             const title = document.getElementById('title_en').value.trim();
 
             if (!title) {
-                alert('Title cannot be empty.');
+                alert(tr('eeTitleEmpty', 'Title cannot be empty.'));
                 return;
             }
 
             if (wordCount < MIN_WORDS) {
-                showValidationError(descriptionEl, `Description needs at least ${MIN_WORDS} words (currently ${wordCount}).`);
+                showValidationError(descriptionEl, tr('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: wordCount }));
                 descriptionEl.focus();
                 return;
             }
 
             const questionMarkCount = (descriptionEl.value.match(/\?/g) || []).length;
             if (questionMarkCount >= 5) {
-                alert("Host reminder: Please share a brief topic blurb, not a list of questions. We want conversations to flow naturally and avoid people over-preparing or making the discussion feel scripted.");
+                alert(tr('eeTooManyQuestions', "Host reminder: Please share a brief topic blurb, not a list of questions. We want conversations to flow naturally and avoid people over-preparing or making the discussion feel scripted."));
                 return;
             }
 
@@ -837,14 +925,14 @@
             const timezone = val('timezone');
 
             if (!date || !time) {
-                alert('Please choose a date and time.');
+                alert(tr('aeNeedDateTime', 'Please choose a date and time.'));
                 return;
             }
 
             const type = val('type');
 
             if ((type === 'offline' || type === 'hybrid') && !val('location_en')) {
-                alert('Please add a location for this event.');
+                alert(tr('aeNeedLocation', 'Please add a location for this event.'));
                 return;
             }
 
@@ -866,7 +954,7 @@
                 if (amountType === 'fixed') {
                     const amount = Number(val('costAmount'));
                     if (!(amount > 0)) {
-                        alert('Please enter the extra cost amount.');
+                        alert(tr('aeNeedCost', 'Please enter the extra cost amount.'));
                         return;
                     }
                     cost.amount = amount;
@@ -874,7 +962,7 @@
                     const amountMin = Number(val('costAmountMin'));
                     const amountMax = Number(val('costAmountMax'));
                     if (!(amountMin > 0) || !(amountMax > 0) || amountMin > amountMax) {
-                        alert('Please enter a valid price range (min ≤ max).');
+                        alert(tr('aeBadRange', 'Please enter a valid price range (min ≤ max).'));
                         return;
                     }
                     cost.amountMin = amountMin;
@@ -919,7 +1007,7 @@
 
             const saveBtn = document.getElementById('saveBtn');
             saveBtn.disabled = true;
-            saveBtn.textContent = 'Creating...';
+            saveBtn.textContent = tr('aeCreating', 'Creating...');
 
             console.log('Create event request body:', body);
 
@@ -951,13 +1039,13 @@
                     const detail = Array.isArray(json.message)
                         ? json.message.join('\n')
                         : (json.message || json.error || JSON.stringify(json));
-                    alert(`Failed to create event:\n${detail}`);
+                    alert(`${tr('aeCreateFailed', 'Failed to create event.')}\n${detail}`);
                 }
             } catch (err) {
                 console.error(err);
-                alert('Failed to create event.');
+                alert(tr('aeCreateFailed', 'Failed to create event.'));
             } finally {
-                saveBtn.textContent = 'Create Event';
+                saveBtn.textContent = tr('aeCreateEvent', 'Create Event');
                 syncSaveBtn();
             }
         }
@@ -1020,7 +1108,9 @@
             const countEl = document.getElementById(`${el.id}_count`);
             const isValid = words >= MIN_WORDS;
 
-            countEl.textContent = `${words} words${isValid ? '' : ` (min ${MIN_WORDS})`}`;
+            countEl.textContent = isValid
+                ? tr('eeWordCount', '{n} words', { n: words })
+                : tr('eeWordCountMin', '{n} words (min {min})', { n: words, min: MIN_WORDS });
             countEl.classList.toggle('char-count-invalid', !isValid);
         }
     </script>

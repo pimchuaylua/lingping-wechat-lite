@@ -1,0 +1,40 @@
+/* "Host a new session and invite friends." strip under full session cards (js/full-host-strip.js). */
+
+.fhs {
+    display: flex; align-items: center; gap: 14px;
+    margin-top: 2px; /* + the card's 12px gap = 14px */
+    padding: 12px 16px;
+    border: 1.5px dashed #E2B36A; border-radius: 12px; background: #FFFCF6;
+    box-sizing: border-box; width: 100%;
+}
+.fhs-icon {
+    flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #FFF4E2; color: #8A4B00;
+}
+.fhs-text { flex: 1; min-width: 0; }
+.fhs-title { margin: 0; font-size: 14px; font-weight: 800; line-height: 1.3; color: #3A2205; }
+.fhs-sub { margin: 2px 0 0; font-size: 13px; line-height: 1.35; color: #6B4A12; }
+.fhs-btn {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+    height: 38px; padding: 0 16px; border: 1.5px solid #F7A84A; border-radius: 999px;
+    background: #fff; color: #8A4B00; font-size: 14px; font-weight: 800;
+    text-decoration: none; white-space: nowrap; box-sizing: border-box;
+}
+.fhs-btn:hover { background: #FFF7EC; }
+.fhs-btn:focus-visible { outline: 2px solid #8A4B00; outline-offset: 2px; }
+
+/* Below 768px the inner .event-card keeps its own 14px padding and 12px bottom
+   margin (mainpage_style.css): line the strip up with the photo, 14px under it. */
+@media (max-width: 767px) {
+    .card > .fhs { width: auto; margin: -24px 14px 12px; }
+}
+
+/* Phones: icon + text on one row, the button full width underneath. */
+@media (max-width: 719px) {
+    .fhs { flex-wrap: wrap; gap: 10px 12px; padding: 12px; }
+    .fhs-icon { flex-basis: 28px; width: 28px; height: 28px; align-self: flex-start; }
+    .fhs-icon svg { width: 16px; height: 16px; }
+    .fhs-text { flex: 1 1 0; }
+    .fhs-btn { flex: 1 1 100%; height: 44px; }
+}
