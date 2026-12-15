@@ -15,7 +15,7 @@
 
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612112"></script>
+    <script src="js/translations.js?v=202612152"></script>
     <script src="js/hosts.js?v=9"></script>
     <script src="js/booking.js?v=202612141"></script>
     <script src="js/materials.js?v=202611101"></script>
@@ -190,6 +190,18 @@
             // The page may have re-rendered (e.g. after booking) while we waited.
             const current = document.getElementById("meetingDetails");
             if (!current || !s || s.id !== sessionIdAtRequest) return;
+
+            // Host or booked member, and the backend hasn't added the room yet.
+            if (meeting && meeting.meetingStatus === "pending" && !meeting.meetingNumber && !meeting.meetingUrl) {
+                current.innerHTML = `
+                    <span class="meeting-pending" style="display:inline-flex;align-items:center;gap:6px;color:#5F5F5F;font-weight:600;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-4v12l-6-4z"/></svg>
+                        <span>${escapeHtml(t("meetingLinkComingSoon"))}</span>
+                    </span><br>
+                    <span class="meeting-pending-note" style="font-size:14px;color:#5F5F5F;">${escapeHtml(t("meetingLinkComingSoonNote"))}</span>
+                `;
+                return;
+            }
 
             if (!meeting || !meeting.meetingNumber && !meeting.meetingUrl) {
                 current.innerHTML = `
