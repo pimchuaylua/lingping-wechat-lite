@@ -9,6 +9,8 @@
     border-bottom: 1px solid #EEEAE4;
     text-align: left;
 }
+/* Languages draws its own top divider: don't double it. */
+#kudosBlock:has(+ #languagesBlock:not([hidden])) { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
 
 .pk-h { margin: 0; font-size: 17px; font-weight: 800; color: #24211D; }
 .pk-total { font-size: 14px; font-weight: 700; color: #6B655C; }

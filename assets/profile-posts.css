@@ -133,13 +133,13 @@
 
 /* ---------- Desktop (≥ 900px): profile card left, posts right ---------- */
 @media (min-width: 900px) {
-    body.vp-page .container { max-width: 1040px; padding-top: 40px; }
-    .vp-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
+    body.vp-page .container { max-width: 1120px; padding-top: 40px; }
+    .vp-layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
     .vp-layout.is-sticky > #profileContent { position: sticky; top: 24px; }
     .vp-posts { margin-top: 0; }
 
-    /* The existing profile card, stacked to fit the 320px column (content unchanged). */
-    .vp-layout #profileContent .layout-wrapper { flex-direction: column; align-items: stretch; padding: 28px 20px; gap: 16px; }
+    /* The existing profile card, stacked to fit the 380px column (content unchanged). */
+    .vp-layout #profileContent .layout-wrapper { flex-direction: column; align-items: stretch; padding: 28px 28px; gap: 16px; }
     .vp-layout #profileContent .left-col { width: auto; }
 
     .pp-heading { font-size: 22px; margin-bottom: 14px; }
