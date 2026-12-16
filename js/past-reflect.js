@@ -89,7 +89,10 @@
             if (res.ok) data = (await res.json())?.data || null;
         } catch (e) { /* no banner */ }
         const n = data?.thisMonthCount || 0;
-        if (n <= 0) { el.hidden = true; return; }
+        // past-sessions.html#kudos (the profile's "Read your notes") opens the
+        // list even when none came this month.
+        const wantList = location.hash === "#kudos";
+        if (n <= 0 && !wantList) { el.hidden = true; return; }
 
         const latest = data.latest;
         let sub = "";
@@ -103,7 +106,7 @@
         el.innerHTML = `
             <span class="pr-banner-ic">${HEART}</span>
             <div class="pr-banner-text">
-                <p class="pr-banner-title">${esc(n === 1 ? tr("prKudosMonth1", "You got 1 kudos this month") : tr("prKudosMonth", "You got {n} kudos this month", { n }))}</p>
+                <p class="pr-banner-title">${esc(n <= 0 ? tr("prKudosAll", "Kudos you received") : n === 1 ? tr("prKudosMonth1", "You got 1 kudos this month") : tr("prKudosMonth", "You got {n} kudos this month", { n }))}</p>
                 ${sub ? `<p class="pr-banner-sub">${esc(sub)}</p>` : ""}
             </div>
             <button type="button" class="pr-see-all" aria-expanded="false" aria-controls="kudosList">${esc(tr("prSeeAll", "See all"))}</button>`;
@@ -135,6 +138,7 @@
                 }
             }
         });
+        if (wantList) { btn.click(); el.scrollIntoView({ block: "start" }); }
     }
 
     const TINTS = ["#F7B267", "#F6D7B0", "#CFE3F7", "#D6EBD3", "#E9D6F2", "#F8D3D0"];

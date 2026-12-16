@@ -1,0 +1,39 @@
+/* "Kudos · 26" on the profile (js/profile-kudos.js). Sits in the left card,
+   under the badges and above Languages, with a divider above and below. */
+
+#kudosBlock[hidden] { display: none; }
+#kudosBlock {
+    margin: 18px 0;
+    padding: 18px 0;
+    border-top: 1px solid #EEEAE4;
+    border-bottom: 1px solid #EEEAE4;
+    text-align: left;
+}
+
+.pk-h { margin: 0; font-size: 17px; font-weight: 800; color: #24211D; }
+.pk-total { font-size: 14px; font-weight: 700; color: #6B655C; }
+.pk-sub { margin: 4px 0 12px; font-size: 12.5px; line-height: 1.4; color: #5E584F; }
+
+.pk-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 7px; }
+.pk-chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 34px; box-sizing: border-box;
+    padding: 0 5px 0 10px; border-radius: 17px;
+    background: #FFF4E2; border: 1px solid #F0D3A6;
+    font-size: 13px; font-weight: 700; color: #5A3410; line-height: 1.2;
+}
+.pk-chip.pk-top { background: #FCE3C2; border: 1.5px solid #E2A45E; padding: 0 4.5px 0 9.5px; }
+.pk-ic { flex: 0 0 16px; color: #B45F17; }
+.pk-label { padding: 4px 0; }
+.pk-count {
+    min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 12px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #fff; color: #8A4510; font-size: 12.5px; font-weight: 800;
+}
+.pk-top .pk-count { background: #B45F17; color: #fff; }
+
+.pk-notes {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 6px;
+    font-size: 13px; font-weight: 700; color: #8A4510; text-decoration: none;
+}
+.pk-notes:hover span { text-decoration: underline; }
+.pk-notes:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; border-radius: 6px; }

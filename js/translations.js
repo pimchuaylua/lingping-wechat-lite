@@ -986,6 +986,16 @@ const TRANSLATIONS = {
     kudos_made_me_laugh: { en: "Made me laugh", zh: "逗我笑了", th: "ทำให้ฉันหัวเราะ" },
     kudos_patient: { en: "Patient", zh: "很有耐心", th: "ใจเย็น" },
     kudos_great_explainer: { en: "Great at explaining things", zh: "很会解释", th: "อธิบายเก่ง" },
+    // Profile kudos (js/profile-kudos.js)
+    pkTitle: { en: "Kudos", zh: "点赞", th: "คำชม" },
+    pkSubOther: { en: "What people say after sessions with {name}", zh: "大家在和 {name} 一起参加活动后的评价", th: "สิ่งที่ผู้คนพูดถึง {name} หลังเซสชัน" },
+    pkSubOwn: { en: "What people say after sessions with you", zh: "大家在和你一起参加活动后的评价", th: "สิ่งที่ผู้คนพูดถึงคุณหลังเซสชัน" },
+    pkPeople: { en: "{n} people", zh: "{n} 人", th: "{n} คน" },
+    pkPerson: { en: "1 person", zh: "1 人", th: "1 คน" },
+    pkNotes: { en: "Read your {n} notes · only you see these", zh: "查看你的 {n} 条留言 · 只有你能看到", th: "อ่านข้อความ {n} ข้อความ · เห็นเฉพาะคุณ" },
+    pkNotes1: { en: "Read your 1 note · only you see it", zh: "查看你的 1 条留言 · 只有你能看到", th: "อ่านข้อความ 1 ข้อความ · เห็นเฉพาะคุณ" },
+    pkEmpty: { en: "No kudos yet. People from your sessions can send you kudos after each session.", zh: "还没有点赞。和你一起参加活动的人可以在每次活动后给你点赞。", th: "ยังไม่มีคำชม คนที่ร่วมเซสชันกับคุณส่งคำชมให้คุณได้หลังจบแต่ละเซสชัน" },
+    prKudosAll: { en: "Kudos you received", zh: "你收到的点赞", th: "คำชมที่คุณได้รับ" },
     // reflect.html (js/reflect.js)
     rfPageTitle: { en: "Reflect", zh: "回顾", th: "ทบทวนเซสชัน" },
     rfClose: { en: "Close", zh: "关闭", th: "ปิด" },
