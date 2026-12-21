@@ -658,8 +658,15 @@ function evActionParts(action, myStatus) {
     if (myStatus === "waitlisted" && action.variant !== "primary") {
         return { status: line(evTx("evFull", "Full"), esc(evTx("evFullNote", "We'll open a new session if we have 2 people"))), button: btnHtml };
     }
-    if (action.variant === "outline") { // full → Join waitlist (same button design as before)
-        return { status: line(evTx("evFull", "Full"), esc(evTx("evFullNote", "We'll open a new session if we have 2 people")) + (fallbackCancel ? `<br>${fallbackCancel}` : "")), button: btnHtml };
+    if (action.variant === "outline") { // full → "This session is full" + a full-width Join waitlist
+        const waitBtn = `<button type="button" class="book-btn ev-action-btn ev-wait-btn sa-outline"
+            onclick="event.stopPropagation(); handleBookClick(s.id, s.levelName, s)">${esc(evTx("evJoinWaitlist", "Join waitlist"))}</button>`;
+        return {
+            stack: true,
+            status: `<p class="ev-full-t">${esc(evTx("evFullTitle", "This session is full"))}</p>
+                <p class="ev-full-s">${esc(evTx("evFullNote", "Join the waitlist! We'll open a new session when at least 2 people sign up."))}</p>${fallbackCancel}`,
+            button: waitBtn
+        };
     }
     if (action.disabled) { // booking paused
         return { status: line(evSeatsText() || evDateLine(), `${esc(action.subtext || "")}${why}`), button: btnHtml };
@@ -689,9 +696,14 @@ function updateBookBar() {
 
     document.getElementById("evBarLeft").innerHTML = parts.status;
     document.getElementById("evBarRight").innerHTML = parts.button;
+    bar?.classList.toggle("ev-bar--stack", !!parts.stack);
+    document.body.classList.toggle("ev-bar-stacked", !!parts.stack);
     if (cardAction) {
         cardAction.hidden = false;
-        cardAction.innerHTML = `${parts.button}<div class="ev-ca-status">${parts.status}</div>`;
+        cardAction.classList.toggle("ev-card-action--stack", !!parts.stack);
+        cardAction.innerHTML = parts.stack
+            ? `<div class="ev-ca-status">${parts.status}</div>${parts.button}`
+            : `${parts.button}<div class="ev-ca-status">${parts.status}</div>`;
     }
 }
 
