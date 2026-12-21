@@ -15,7 +15,7 @@
 
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612162"></script>
+    <script src="js/translations.js?v=202612210"></script>
     <script src="js/hosts.js?v=9"></script>
     <script src="js/booking.js?v=202612141"></script>
     <script src="js/materials.js?v=202611101"></script>
@@ -26,7 +26,7 @@
     <script src="js/utils.js?v=202612045"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/event-card.js?v=202612045"></script>
-    <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
+    <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/policy-modal.css?v=20260525">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
@@ -161,6 +161,19 @@
                 /(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
                 (url) => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`
             );
+        }
+
+        // "Questions to explore" the host saved (host-claim / add-event AI help). None → nothing.
+        function questionsHtml(questions) {
+            const list = (Array.isArray(questions) ? questions : []).map(q => String(q || "").trim()).filter(Boolean);
+            if (!list.length) return "";
+            const tx = (key, en) => (typeof TRANSLATIONS !== "undefined" && TRANSLATIONS[key] ? t(key) : en);
+            return `
+                <div class="section">
+                    <div class="label">${escapeHtml(tx("habQuestions", "Questions to explore"))}</div>
+                    <p class="ev-qs-sub">${escapeHtml(tx("habQuestionsText", "These are some questions we'll explore. Feel free to go with the flow too!"))}</p>
+                    <ol class="ev-qs">${list.map(q => `<li>${escapeHtml(q)}</li>`).join("")}</ol>
+                </div>`;
         }
 
         function platformLabelFor(platform) {
@@ -504,6 +517,8 @@
                     <div class="label">${t("labelOurTheme")}</div>
                     <div class="description">${fullDescHTML}</div>
                 </div>
+
+                ${questionsHtml(s.questions)}
 
                 <!-- Attendees -->
                 <div id="attendeesSection" class="section">

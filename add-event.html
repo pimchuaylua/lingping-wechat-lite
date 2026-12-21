@@ -6,10 +6,16 @@
     <title>Host a Session</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
+    <script>
+        // Logged out: log in, then come straight back here.
+        if (!localStorage.getItem("userId")) {
+            location.replace(`login.html?returnUrl=${encodeURIComponent(location.href)}`);
+        }
+    </script>
     <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612162"></script>
+    <script src="js/translations.js?v=202612210"></script>
     <script src="js/utils.js?v=202612045"></script>
-    <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
+    <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <script src="js/render-langague-level.js?v=202612112"></script>
@@ -22,6 +28,8 @@
     <script src="js/open-to-all.js?v=202612111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612210">
+    <script src="js/host-ai-box.js?v=202612210"></script>
     <style>
         .blurb {
             color: #6b7280;
@@ -451,10 +459,24 @@
                 renderForm();
                 preselectCategoryFromUrl();
                 prefillFromUrl();
+                mountAiBox();
             } catch (err) {
                 console.error(err);
                 container.innerHTML = `<p>${tr("aeLoadFailed", "Failed to load form options.")}</p>`;
             }
+        }
+
+        // "What are you curious about?" (js/host-ai-box.js): only for Talk and Language sessions.
+        let aiBox = null;
+        function mountAiBox() {
+            const category = new URLSearchParams(location.search).get('category');
+            if (!window.HostAiBox || !['discussion', 'language'].includes(category)) return;
+            aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
+                page: 'add',
+                category,
+                titleEl: document.getElementById('title_en'),
+                descEl: document.getElementById('fullDescription_en')
+            });
         }
 
         // ?category=food (from the host-event.html tiles) ticks that category.
@@ -540,6 +562,8 @@
                 </div>
                 <h1>${tr("hostSessionTitle", "Host a Session")}</h1>
                 <p class="blurb">${tr("hostSessionBlurb", "Have something you want to do, talk about, or explore? Bring it to Lingping and invite others to join!")}</p>
+
+                <section id="aiBox" hidden aria-label="${escHtml(tr("habCurious", "What are you curious about?"))}"></section>
 
                 <div class="section">
                     <div class="label">${tr("eeTitle", "Title")}</div>
@@ -912,12 +936,6 @@
                 return;
             }
 
-            const questionMarkCount = (descriptionEl.value.match(/\?/g) || []).length;
-            if (questionMarkCount >= 5) {
-                alert(tr('eeTooManyQuestions', "Host reminder: Please share a brief topic blurb, not a list of questions. We want conversations to flow naturally and avoid people over-preparing or making the discussion feel scripted."));
-                return;
-            }
-
             clearValidationError(descriptionEl);
 
             const date = val('date');
@@ -999,6 +1017,7 @@
                 cost,
                 categories: categories.length ? categories : undefined,
                 languages: languages.length ? languages : undefined,
+                questions: aiBox ? aiBox.questions() : undefined,
                 translations: {
                     en_US: translationContent,
                     zh_CN: translationContent,
