@@ -306,20 +306,21 @@
             S.qs = d.questions.slice(0, 5).map(q => ({
                 text: clip(q?.text, Q_MAX), spare: clip(q?.spare || q?.text, Q_MAX), side: "text", edits: { text: null, spare: null }
             }));
-            // Never overwrite what the host typed: only fill empty fields.
+            // A title the host typed stays; the description always becomes the AI's.
+            const desc = clip(d.description, DESC_MAX);
             if (page === "claim") {
                 if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
-                if (!S.desc.trim()) S.desc = clip(d.description, DESC_MAX);
+                if (desc) S.desc = desc;
             } else {
-                fillFormField("title", opts.titleEl, clip(d.title, TITLE_MAX));
-                fillFormField("desc", opts.descEl, clip(d.description, DESC_MAX));
+                fillFormField(opts.titleEl, clip(d.title, TITLE_MAX), false);
+                fillFormField(opts.descEl, desc, true);
             }
             go("B", "heading");
         }
 
         // add-event.html: the form's own Title / Description, plus a "Filled in for you" tag.
-        function fillFormField(which, input, value) {
-            if (!input || !value || input.value.trim()) return;
+        function fillFormField(input, value, overwrite) {
+            if (!input || !value || (!overwrite && input.value.trim())) return;
             input.value = value;
             input.dispatchEvent(new Event("input", { bubbles: true }));
             const label = input.closest(".section")?.querySelector(".label");
