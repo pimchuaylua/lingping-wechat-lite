@@ -146,7 +146,11 @@
                     <div class="hab-field">
                         <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
                         <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${DESC_MAX}"></textarea>
-                    </div>` : "";
+                    </div>` : `
+                    <div class="hab-field">
+                        <label class="hab-label" for="habDesc">${esc(tr("habDescription", "Description"))}</label>
+                        <textarea class="hab-textarea" id="habDesc" rows="4"></textarea>
+                    </div>`;
                 html = `
                     ${fields}
                     <h2 class="hab-h${page === "claim" ? " hab-h--mid" : ""}" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>
@@ -186,6 +190,8 @@
             if (topic) topic.value = S.title;
             const desc = el.querySelector("#desc");
             if (desc) { desc.value = S.desc; }
+            const habDesc = el.querySelector("#habDesc");
+            if (habDesc && opts.descEl) habDesc.value = opts.descEl.value;
             el.querySelectorAll("[data-q]").forEach(ta => { ta.value = shown(S.qs[+ta.dataset.q]); requestAnimationFrame(() => autoGrow(ta)); });
             refreshButton();
         }
@@ -239,6 +245,24 @@
             });
             const desc = el.querySelector("#desc");
             desc?.addEventListener("input", () => { S.desc = desc.value; changed(); });
+
+            // add-event: the box's Description and the form's own one are the same text.
+            const habDesc = el.querySelector("#habDesc");
+            if (habDesc && opts.descEl) {
+                habDesc.addEventListener("input", () => {
+                    opts.descEl.value = habDesc.value;
+                    opts.descEl.dispatchEvent(new Event("input", { bubbles: true })); // word count
+                    const tag = opts.descEl.closest(".section")?.querySelector(".hab-tag");
+                    if (tag) tag.hidden = true;
+                });
+                if (!opts.descEl.dataset.habSync) {
+                    opts.descEl.dataset.habSync = "1";
+                    opts.descEl.addEventListener("input", e => {
+                        const box = el.querySelector("#habDesc");
+                        if (e.isTrusted && box) box.value = opts.descEl.value;
+                    });
+                }
+            }
 
             el.querySelectorAll("[data-q]").forEach(ta => ta.addEventListener("input", () => {
                 const q = S.qs[+ta.dataset.q];
