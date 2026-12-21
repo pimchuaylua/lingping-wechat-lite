@@ -583,6 +583,7 @@ function formatReadingSessionToDisplay(s, eventOptions) {
         online: s.online,
         cost: s.cost,
         materials: s.materials || [],
+        questions: Array.isArray(s.questions) ? s.questions : [], // session detail only
         isOpenToAll: s.isOpenToAll === true,
         isSpecial: s.isSpecial === true,
         specialLabel: s.specialLabel || null,
