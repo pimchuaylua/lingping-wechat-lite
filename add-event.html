@@ -29,7 +29,7 @@
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612229">
-    <script src="js/host-ai-box.js?v=202612231"></script>
+    <script src="js/host-ai-box.js?v=202612232"></script>
     <style>
         .dup-note { margin: 4px 0 18px; padding: 12px 14px; border-radius: 12px; background: #EEF3FF; color: #23366F; font-size: 14px; line-height: 1.45; }
         .dup-date .sub { border-color: #2F5BEA; box-shadow: 0 0 0 3px rgba(47, 91, 234, .12); }
@@ -479,19 +479,22 @@
         function mountAiBox() {
             if (!window.HostAiBox) return;
             const dupQs = (dupSource?.questions || []).filter(q => typeof q === 'string' && q.trim());
+            const titleEl = document.getElementById('title_en');
+            const descEl = document.getElementById('fullDescription_en');
             if (dupQs.length) {
                 aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                     page: 'add',
                     category: (dupSource.categories || [])[0] || 'discussion',
-                    titleEl: document.getElementById('title_en'),
-                    descEl: document.getElementById('fullDescription_en'),
+                    descMax: AI_BOX_DESC_MAX,
                     saved: {
                         mode: 'B',
                         copied: true,
-                        desc: document.getElementById('fullDescription_en').value,
+                        title: titleEl.value,
+                        desc: descEl.value,
                         qs: dupQs.map(text => ({ text, spare: '', side: 'text', edits: { text: null, spare: null } }))
                     }
                 });
+                hideOwnTitleAndDesc();
                 return;
             }
             if (dupSource) return;
@@ -500,8 +503,20 @@
             aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                 page: 'add',
                 category,
-                titleEl: document.getElementById('title_en'),
-                descEl: document.getElementById('fullDescription_en')
+                descMax: AI_BOX_DESC_MAX,
+                title: titleEl.value,
+                desc: descEl.value
+            });
+            hideOwnTitleAndDesc();
+        }
+
+        // The box has its own Title / Description (like host-claim), so the form's are hidden:
+        // nothing shows twice. createSession() copies the box's values into them.
+        const AI_BOX_DESC_MAX = 2000;
+        function hideOwnTitleAndDesc() {
+            ['title_en', 'fullDescription_en'].forEach(id => {
+                const section = document.getElementById(id)?.closest('.section');
+                if (section) section.hidden = true;
             });
         }
 
@@ -1050,6 +1065,27 @@
         async function createSession() {
             if (materialsEditor?.isBusy()) return;
             const descriptionEl = document.getElementById('fullDescription_en');
+            if (aiBox) {
+                // Title / Description are in the box: check them there, then copy them into the form.
+                const boxTitle = aiBox.title().trim();
+                const boxDesc = aiBox.desc().trim();
+                const boxWords = countWords(boxDesc);
+                const manual = aiBox.mode() === 'C' || aiBox.mode() === 'D';
+                const titleMsg = boxTitle ? '' : (aiBox.mode() === 'A' ? tr('habAddTitle', 'Add a session title') : tr('eeTitleEmpty', 'Title cannot be empty.'));
+                const descMsg = Utils.isPlaceholderDescription(boxDesc) ? tr('hsErrDesc', 'Add a short description')
+                    : manual && boxWords < MIN_WORDS ? tr('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: boxWords })
+                    : '';
+                const titleBad = titleMsg ? aiBox.requireTitle(titleMsg) : (aiBox.setTitleError(''), null);
+                const descBad = descMsg ? aiBox.requireDesc(descMsg) : (aiBox.setDescError(''), null);
+                const firstBad = titleBad || descBad;
+                if (firstBad) {
+                    firstBad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstBad.focus({ preventScroll: true });
+                    return;
+                }
+                document.getElementById('title_en').value = boxTitle;
+                descriptionEl.value = boxDesc;
+            }
             const wordCount = countWords(descriptionEl.value);
 
             const title = document.getElementById('title_en').value.trim();
@@ -1059,7 +1095,7 @@
                 return;
             }
 
-            if (wordCount < MIN_WORDS) {
+            if (!aiBox && wordCount < MIN_WORDS) {
                 showValidationError(descriptionEl, tr('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: wordCount }));
                 descriptionEl.focus();
                 return;

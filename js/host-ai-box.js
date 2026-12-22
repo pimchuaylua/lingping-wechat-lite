@@ -4,16 +4,19 @@
  *   const box = HostAiBox.mount(el, {
  *       page: "claim" | "add",
  *       category,                    // "discussion" | "language" | undefined (sent to the AI)
- *       title, desc,                 // claim: starting values of the box's own fields
- *       titleEl, descEl,             // add: the form's own Title / Description fields
+ *       title, desc,                 // starting values of the box's own Title / Description
+ *       descMax,                     // optional: Description maxlength (default 300)
  *       saved,                       // claim: box.snapshot() from sessionStorage, if any
- *                                    // add (Duplicate): { mode: "B", copied: true, qs } with the old session's questions
+ *                                    // add (Duplicate): { mode: "B", copied: true, title, desc, qs }
  *       onChange                     // called after anything the host types or gets back
  *   });
  *   box.questions()   → string[] to send, or undefined (A; C / D unless they wrote their own on claim)
- *   box.title(), box.desc()          claim only
- *   box.requireTitle(message)        claim: state A without a title → state C + inline error
- *   box.requireDesc(message)         claim: same for the description (required)
+ *   box.title(), box.desc()          what's in the box's Title / Description
+ *   box.requireTitle(message)        state A without a title → state C + inline error
+ *   box.requireDesc(message)         same for the description (required)
+ *
+ * The page hides its own Title / Description while the box is there: they live in the box
+ * (B, C, D), so nothing shows twice.
  *   box.snapshot()                   claim: what to keep while they move between dates
  *
  * States: A idea · B questions · C their own · D not in this region.
@@ -82,6 +85,7 @@
 
     function mount(el, opts = {}) {
         const page = opts.page === "add" ? "add" : "claim";
+        const descMax = opts.descMax || DESC_MAX;
         const saved = opts.saved || {};
         const S = {
             mode: null,                          // A | B | C | D | null (no box)
@@ -123,7 +127,7 @@
             return `
                 <div class="hab-field">
                     <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
-                    <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${DESC_MAX}" required
+                    <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${descMax}" required
                         aria-describedby="descError" aria-invalid="${S.descError ? "true" : "false"}"
                         placeholder="${esc(tr("habDescPlaceholder", "Let's share the places we call home, the memories and experiences that shaped who we are, and how the places we've lived have changed our perspectives. Explore different corners of the world through each other's stories!"))}"></textarea>
                     <p class="hc-error hab-error" id="descError"${S.descError ? "" : " hidden"}>${esc(S.descError)}</p>
@@ -178,16 +182,10 @@
                     <p class="hab-msg" id="habMsg" aria-live="polite"></p>
                     <button type="button" class="hab-link" id="habNoThanks">${esc(tr("habNoThanks", "No thanks, I'll prepare my own"))}</button>`;
             } else if (S.mode === "B") {
-                const fields = page === "claim" ? `
-                    ${titleFieldHtml(true)}
-                    ${descFieldHtml()}` : `
-                    <div class="hab-field">
-                        <label class="hab-label" for="habDesc">${esc(tr("habDescription", "Description"))}</label>
-                        <textarea class="hab-textarea" id="habDesc" rows="4"></textarea>
-                    </div>`;
                 html = `
-                    ${fields}
-                    <h2 class="hab-h${page === "claim" ? " hab-h--mid" : ""}" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>
+                    ${titleFieldHtml(true)}
+                    ${descFieldHtml()}
+                    <h2 class="hab-h hab-h--mid" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>
                     <p class="hab-sub">${esc(tr("habQuestionsText", "These are some questions we'll explore. Feel free to go with the flow too!"))}</p>
                     <ol class="hab-qs">
                         ${S.qs.map((q, i) => `
@@ -196,15 +194,14 @@
                             <textarea class="hab-qtext" rows="1" maxlength="${Q_MAX}" data-q="${i}" aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}"></textarea>
                             ${q.spare && q.spare !== q.text ? `<button type="button" class="hab-swap" data-swap="${i}" aria-label="${esc(tr("habSwapN", "Swap question {n}", { n: i + 1 }))}">${SWAP}</button>` : ""}
                         </li>`).join("")}
-                    </ol>
-                    ${page === "add" && !saved.copied ? `<p class="hab-foot">${esc(tr("habFilledBelow", "We've filled in your title and description below too. Change anything you like."))}</p>` : ""}`;
+                    </ol>`;
             } else if (S.mode === "C") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ownQuestionsHtml()}
+                    ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
                     <button type="button" class="hab-link" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>`;
             } else if (S.mode === "D") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ownQuestionsHtml()}
+                    ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
                     <button type="button" class="hab-btn" disabled aria-describedby="habRegion">${esc(tr("habHelp", "Help me prepare"))}</button>
                     <p class="hab-region" id="habRegion">${INFO}<span>${esc(tr("habRegion", "This feature is not available in your country or region. You can still prepare your own questions."))}</span></p>`;
             }
@@ -224,8 +221,6 @@
             if (topic) topic.value = S.title;
             const desc = el.querySelector("#desc");
             if (desc) { desc.value = S.desc; }
-            const habDesc = el.querySelector("#habDesc");
-            if (habDesc && opts.descEl) habDesc.value = opts.descEl.value;
             el.querySelectorAll("[data-own]").forEach(ta => { ta.value = S.ownQs[+ta.dataset.own]; requestAnimationFrame(() => autoGrow(ta)); });
             el.querySelectorAll("[data-q]").forEach(ta => { ta.value = shown(S.qs[+ta.dataset.q]); requestAnimationFrame(() => autoGrow(ta)); });
             refreshButton();
@@ -285,23 +280,6 @@
                 changed();
             });
 
-            // add-event: the box's Description and the form's own one are the same text.
-            const habDesc = el.querySelector("#habDesc");
-            if (habDesc && opts.descEl) {
-                habDesc.addEventListener("input", () => {
-                    opts.descEl.value = habDesc.value;
-                    opts.descEl.dispatchEvent(new Event("input", { bubbles: true })); // word count
-                    const tag = opts.descEl.closest(".section")?.querySelector(".hab-tag");
-                    if (tag) tag.hidden = true;
-                });
-                if (!opts.descEl.dataset.habSync) {
-                    opts.descEl.dataset.habSync = "1";
-                    opts.descEl.addEventListener("input", e => {
-                        const box = el.querySelector("#habDesc");
-                        if (e.isTrusted && box) box.value = opts.descEl.value;
-                    });
-                }
-            }
 
             el.querySelectorAll("[data-own]").forEach(ta => ta.addEventListener("input", () => {
                 S.ownQs[+ta.dataset.own] = ta.value;
@@ -383,31 +361,10 @@
                 text: clip(q?.text, Q_MAX), spare: clip(q?.spare || q?.text, Q_MAX), side: "text", edits: { text: null, spare: null }
             }));
             // A title the host typed stays; the description always becomes the AI's.
-            const desc = clip(d.description, DESC_MAX);
-            if (page === "claim") {
-                if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
-                if (desc) S.desc = desc;
-            } else {
-                fillFormField(opts.titleEl, clip(d.title, TITLE_MAX), false);
-                fillFormField(opts.descEl, desc, true);
-            }
+            const desc = clip(d.description, descMax);
+            if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
+            if (desc) S.desc = desc;
             go("B", "heading");
-        }
-
-        // add-event.html: the form's own Title / Description, plus a "Filled in for you" tag.
-        function fillFormField(input, value, overwrite) {
-            if (!input || !value || (!overwrite && input.value.trim())) return;
-            input.value = value;
-            input.dispatchEvent(new Event("input", { bubbles: true }));
-            const label = input.closest(".section")?.querySelector(".label");
-            if (!label || label.querySelector(".hab-tag")) return;
-            const tag = document.createElement("span");
-            tag.className = "hab-tag";
-            tag.textContent = tr("habFilledTag", "Filled in for you");
-            label.appendChild(tag);
-            const clear = () => { tag.remove(); input.removeEventListener("input", onEdit); };
-            const onEdit = e => { if (e.isTrusted) clear(); };
-            input.addEventListener("input", onEdit);
         }
 
         /* ---------- start ---------- */
@@ -423,8 +380,8 @@
                 return list.length ? list : undefined;
             },
             title() { return S.title; },
-            // claim: what's in the Description box (B, C, D); add-event keeps its own field.
-            desc() { return S.mode === "B" || (page === "claim" && (S.mode === "C" || S.mode === "D")) ? S.desc : (opts.desc || ""); },
+            // What's in the box's Description (B, C, D). In A there's no field yet.
+            desc() { return S.mode === "B" || S.mode === "C" || S.mode === "D" ? S.desc : (opts.desc || ""); },
             mode() { return S.mode; },
             // claim: state A with no title → state C with "Add a session title".
             requireTitle(message) {
@@ -464,21 +421,21 @@
         }
 
         // While /host-topics loads, the claim page still needs somewhere to type a title.
-        if (page === "claim") { S.mode = "C"; render(); }
+        S.mode = "C"; render();
 
         getTopics().then(r => {
             S.aiOn = r.aiStatus === "on";
             S.topics = r.topics;
             if (r.aiStatus === "region") return "D";
             if (r.aiStatus === "on") return saved.mode === "C" ? "C" : "A";
-            return page === "claim" ? "C" : null;
+            return "C"; // AI off: they prepare on their own, in the box
         }).catch(err => {
             console.error(err);
             S.aiOn = false;
-            return page === "claim" ? "C" : null;
+            return "C";
         }).then(next => {
             // Someone already typing a title while this loaded: leave them in "their own".
-            const typing = page === "claim" && S.mode === "C" && (S.title.trim() || S.desc.trim()) && el.contains(document.activeElement);
+            const typing = S.mode === "C" && (S.title.trim() || S.desc.trim()) && el.contains(document.activeElement);
             if (typing) next = "C";
             if (next === S.mode) { // still C: just show or hide the link, keep their caret
                 const back = el.querySelector("#habBack");
