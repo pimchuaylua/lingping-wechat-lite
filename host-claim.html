@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612229">
-    <script src="js/host-ai-box.js?v=202612229"></script>
+    <script src="js/host-ai-box.js?v=202612230"></script>
 </head>
 
 <body class="hs-page">
@@ -166,8 +166,7 @@
 
             function renderForm(s) {
                 const draft = readDraft();
-                // A slot the office already gave a topic / description starts with them filled in.
-                if (!draft.topic && H.hasRealTopic(s)) draft.topic = String(s.title).trim().slice(0, TOPIC_MAX);
+                // The session title starts blank; a description the office gave the slot is kept.
                 // Never the slot's "Details to be announced…": the host writes their own (required below).
                 if (H.isPlaceholderDescription(draft.desc)) draft.desc = "";
                 if (draft.ai && H.isPlaceholderDescription(draft.ai.desc)) draft.ai.desc = "";

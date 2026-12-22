@@ -130,7 +130,7 @@
                 </div>`;
         }
 
-        // claim C / D: up to 3 questions of their own, optional. Placeholders show the idea.
+        // C / D (claim and add-event): up to 3 questions of their own, optional. Placeholders show the idea.
         function ownQuestionsHtml() {
             const ph = [
                 tr("habOwnQ1", "What's your hometown like?"),
@@ -200,11 +200,11 @@
                     ${page === "add" && !saved.copied ? `<p class="hab-foot">${esc(tr("habFilledBelow", "We've filled in your title and description below too. Change anything you like."))}</p>` : ""}`;
             } else if (S.mode === "C") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ""}
+                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ownQuestionsHtml()}
                     <button type="button" class="hab-link" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>`;
             } else if (S.mode === "D") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ""}
+                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ownQuestionsHtml()}
                     <button type="button" class="hab-btn" disabled aria-describedby="habRegion">${esc(tr("habHelp", "Help me prepare"))}</button>
                     <p class="hab-region" id="habRegion">${INFO}<span>${esc(tr("habRegion", "This feature is not available in your country or region. You can still prepare your own questions."))}</span></p>`;
             }
@@ -414,7 +414,7 @@
 
         const api = {
             questions() {
-                if (page === "claim" && (S.mode === "C" || S.mode === "D")) {
+                if (S.mode === "C" || S.mode === "D") { // their own questions (claim and add-event)
                     const own = S.ownQs.map(q => q.trim()).filter(Boolean).map(q => q.slice(0, Q_MAX));
                     return own.length ? own : undefined;
                 }

@@ -29,7 +29,7 @@
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612229">
-    <script src="js/host-ai-box.js?v=202612229"></script>
+    <script src="js/host-ai-box.js?v=202612230"></script>
     <style>
         .dup-note { margin: 4px 0 18px; padding: 12px 14px; border-radius: 12px; background: #EEF3FF; color: #23366F; font-size: 14px; line-height: 1.45; }
         .dup-date .sub { border-color: #2F5BEA; box-shadow: 0 0 0 3px rgba(47, 91, 234, .12); }
@@ -645,7 +645,8 @@
         }
 
         function renderForm() {
-            const placeholderDesc = tr("eeDescPlaceholder", "Where did you grow up? Share your hometown, favorite places, local food, childhood memories, and what makes your hometown special to you. Discover where everyone comes from and the stories behind each place.");
+            // Same example as host-claim's "prepare on my own" (js/host-ai-box.js).
+            const placeholderDesc = tr("habDescPlaceholder", "Let's share the places that shaped us and explore the world together!");
 
             // Cities come from GET /levels already sorted (Thailand, Hong Kong, China);
             // emojis stay here. A new city shows up with a 📍 until it gets one.
@@ -697,7 +698,7 @@
                     <input
                         class="sub"
                         id="title_en"
-                        placeholder="${escHtml(tr("eeTitlePlaceholder", "🏡 Your Hometown"))}"
+                        placeholder="${escHtml(tr("habTitlePlaceholder", "My Hometown"))}"
                     >
                 </div>
 
