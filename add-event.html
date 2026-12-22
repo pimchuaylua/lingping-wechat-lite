@@ -57,7 +57,8 @@
         }
         .ae-levels { margin-top: 16px; padding-top: 14px; border-top: 1px solid #EEEEEE; }
         .ae-levels-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
-        .ae-levels-t { font-size: 15px; font-weight: 700; color: #1F2328; }
+        .ae-levels-t { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #1F2328; }
+        .ae-levels-head { align-items: center; }
         .ae-levels-all { font-size: 14px; color: #5F6368; }
         .ae-levels-all[hidden] { display: none; }
 
@@ -971,7 +972,7 @@
                 return `
                     <div class="ae-levels" role="group" aria-label="${escHtmlAttr(name)}">
                         <div class="ae-levels-head">
-                            <span class="ae-levels-t">${escHtmlAttr(name)}</span>
+                            <span class="ae-levels-t">${LanguageFlags.html(b.language)}<span>${escHtmlAttr(name)}</span></span>
                             <span class="ae-levels-all"${b.levels.length ? ' hidden' : ''}>${escHtmlAttr(tr('allLevels', 'All levels'))}</span>
                         </div>
                         <div class="ae-chips">
