@@ -1059,6 +1059,11 @@ const TRANSLATIONS = {
     pastDuplicate: { en: "Host again", zh: "再办一场", th: "จัดอีกครั้ง" },
     pastDuplicateHint: { en: "Same details, new date", zh: "内容相同，换个日期", th: "รายละเอียดเดิม วันใหม่" },
     aeDupNote: { en: "Copied from “{title}”. Pick a new date, then change anything you like.", zh: "已复制「{title}」。选一个新日期，其他内容可随意修改。", th: "คัดลอกจาก “{title}” แล้ว เลือกวันใหม่ แล้วแก้ไขอะไรก็ได้ตามต้องการ" },
+    // Share: "Where are your friends?" (js/share-zone.js)
+    szTitle: { en: "Where are your friends?", zh: "你的朋友在哪里？", th: "เพื่อนของคุณอยู่ที่ไหน?" },
+    szSub: { en: "We'll write the date and time in their time zone.", zh: "我们会用他们当地的时区写日期和时间。", th: "เราจะเขียนวันและเวลาตามเขตเวลาของพวกเขา" },
+    szLastUsed: { en: "Last used", zh: "上次使用", th: "ใช้ล่าสุด" },
+    szSessionTime: { en: "Session's time", zh: "活动时间", th: "เวลาของเซสชัน" },
     // reflect.html (js/reflect.js)
     rfPageTitle: { en: "Reflect", zh: "回顾", th: "ทบทวนเซสชัน" },
     rfClose: { en: "Close", zh: "关闭", th: "ปิด" },

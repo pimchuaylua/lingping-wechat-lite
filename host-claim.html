@@ -14,7 +14,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612223"></script>
+    <script src="js/translations.js?v=202612224"></script>
     <script src="js/utils.js?v=202612045"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/booking.js?v=202612220"></script>
@@ -26,7 +26,8 @@
     <script src="js/analytics.js?v=202612090"></script>
     <script src="js/invite-card.js?v=202612090"></script>
     <link rel="stylesheet" href="assets/invite-card.css?v=202612091">
-    <script src="js/host-slots.js?v=202612048"></script>
+    <script src="js/host-slots.js?v=202612224"></script>
+    <script src="js/share-zone.js?v=202612224"></script>
     <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
@@ -553,7 +554,12 @@
                     await copyText(shareUrl);
                     toast(tr("hsLinkCopied"));
                 };
-                const shareMore = () => shareInvite(H.buildInviteMessage(s, options));
+                // Share: first "Where are your friends?" (js/share-zone.js), so the time is in their zone.
+                const shareMore = async () => {
+                    const zone = window.ShareZone ? await ShareZone.pick(s) : undefined;
+                    if (zone === null) return; // closed the picker
+                    shareInvite(H.buildInviteMessage(s, options, zone));
+                };
                 if (inviteFriends) {
                     // "Invite people you like": invite members by email, then Copy link / Share (js/invite-card.js).
                     InviteCard.mount(document.getElementById("inviteCard"), {
