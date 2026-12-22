@@ -8,7 +8,10 @@
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
     <script src="js/translations.js?v=202612231"></script>
-    <script src="js/utils.js?v=202612228"></script>
+    <script src="js/utils.js?v=202612235"></script>
+    <!-- Topic still "to be announced": title + description in the help box, like host-claim -->
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612229">
+    <script src="js/host-ai-box.js?v=202612234"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
@@ -243,7 +246,8 @@
         async function loadSession() {
             try {
                 const adminCheck = OpenToAll.fetchIsAdmin(localStorage.getItem('userId'));
-                const res = await fetch(`${BASE_URL}/reading-sessions/${sessionId}?locale=en_US`, {
+                const viewerId = localStorage.getItem('userId') || '';
+                const res = await fetch(`${BASE_URL}/reading-sessions/${sessionId}?locale=en_US${viewerId ? `&userId=${encodeURIComponent(viewerId)}` : ''}`, {
                     headers: {
                         'Content-Type': 'application/json',
                         'X-API-KEY': API_KEY
@@ -265,7 +269,9 @@
                 const dateVal = startTime.toISOString().slice(0, 10);
                 const timeVal = startTime.toISOString().slice(11, 16);
 
-                const isTopicTBD = (s.title || '').includes('TBD');
+                const isTopicTBD = Utils.isPlaceholderTitle(s.title);
+                // Topic still to be announced: the help box takes over Title / Description (host-claim pattern).
+                const useAiBox = isTopicTBD && !!window.HostAiBox;
 
                 const desc = s.fullDescription || '';
                 const isDescriptionTBD = /TBD|TBA/i.test(desc) || Utils.isPlaceholderDescription(desc);
@@ -292,7 +298,9 @@
                     </div>
                     <h1>${T('eeEditSession', 'Edit Session')}</h1>
 
-                    <div class="section">
+                    ${useAiBox ? `<section id="aiBox" aria-label="${escAttr(T('habCurious', 'What are you curious about?'))}"></section>` : ''}
+
+                    <div class="section"${useAiBox ? ' hidden' : ''}>
                     <div class="label">${T('eeTitle', 'Title')}</div>
                     <input
                         class="sub"
@@ -302,7 +310,7 @@
                     >
                 </div>
 
-                    <div class="section">
+                    <div class="section"${useAiBox ? ' hidden' : ''}>
                         <div class="label">${T('eeDescription', 'Description')}</div>
                         <div class="hint">${T('eeDescHint', "Give a brief idea of what we'll talk about—not a list of questions.")}</div>
                         <textarea
@@ -402,6 +410,7 @@
                 `;
 
                 document.querySelectorAll('textarea[id^="fullDescription"]').forEach(updateWordCount);
+                if (useAiBox) mountAiBox(s, isDescriptionTBD ? '' : desc);
                 mountCohostPicker(s);
                 mountMaterials(s.materials);
                 if (isAdmin) {
@@ -519,6 +528,24 @@
             document.getElementById('matWaitNote').hidden = !busy;
         }
 
+        // Same box as host-claim / add-event (js/host-ai-box.js): AI help, or their own title,
+        // description and questions. Questions already on the session come back in it.
+        let aiBox = null;
+        function mountAiBox(s, desc) {
+            const cats = s.categories || [];
+            const qs = (s.questions || []).filter(q => typeof q === 'string' && q.trim());
+            aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
+                page: 'add',
+                category: cats.includes('language') ? 'language' : 'discussion',
+                descMax: 2000,
+                title: '',
+                desc,
+                ...(qs.length ? {
+                    saved: { mode: 'B', copied: true, title: '', desc, qs: qs.map(text => ({ text, spare: '', side: 'text', edits: { text: null, spare: null } })) }
+                } : {})
+            });
+        }
+
         function mountCohostPicker(s) {
             const viewerId = localStorage.getItem('userId');
             const hosts = (s.hosts || []).map(CohostPicker.fromUser).filter(h => h && h.id);
@@ -571,6 +598,28 @@
             }
 
             const descriptionEl = document.getElementById('fullDescription_en');
+            if (aiBox) {
+                // Title / Description are in the box: check them there, then copy them into the form.
+                const boxTitle = aiBox.title().trim();
+                const boxDesc = aiBox.desc().trim();
+                const boxWords = countWords(boxDesc);
+                const manual = aiBox.mode() === 'C' || aiBox.mode() === 'D';
+                const titleMsg = boxTitle && !Utils.isPlaceholderTitle(boxTitle) ? ''
+                    : (aiBox.mode() === 'A' ? T('habAddTitle', 'Add a session title') : T('eeTitleEmpty', 'Title cannot be empty.'));
+                const descMsg = Utils.isPlaceholderDescription(boxDesc) ? T('hsErrDesc', 'Add a short description')
+                    : manual && boxWords < MIN_WORDS ? T('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: boxWords })
+                    : '';
+                const titleBad = titleMsg ? aiBox.requireTitle(titleMsg) : (aiBox.setTitleError(''), null);
+                const descBad = descMsg ? aiBox.requireDesc(descMsg) : (aiBox.setDescError(''), null);
+                const firstBad = titleBad || descBad;
+                if (firstBad) {
+                    firstBad.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstBad.focus({ preventScroll: true });
+                    return;
+                }
+                document.getElementById('title_en').value = boxTitle;
+                descriptionEl.value = boxDesc;
+            }
             const wordCount = countWords(descriptionEl.value);
 
             const title = document.getElementById('title_en').value.trim();
@@ -586,7 +635,7 @@
                 return;
             }
 
-            if (wordCount < MIN_WORDS) {
+            if (!aiBox && wordCount < MIN_WORDS) {
                 showValidationError(descriptionEl, T('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: wordCount }));
                 descriptionEl.focus();
                 return;
@@ -646,6 +695,8 @@
                 photoUrl: uploadedPhotoUrl || undefined,
                 materials: materialsEditor ? materialsEditor.getPayload() : undefined,
                 ...(whoCanJoinField ? { isOpenToAll: whoCanJoinField.getValue() } : {}),
+                // From the box: the AI's (edited) questions or their own; none → the list is left as is.
+                ...(aiBox && aiBox.questions() ? { questions: aiBox.questions() } : {}),
                 translations: {
                     en_US: {
                         title: toTitleCase(val('title_en')),
