@@ -15,9 +15,9 @@
 
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612225"></script>
+    <script src="js/translations.js?v=202612226"></script>
     <script src="js/hosts.js?v=9"></script>
-    <script src="js/booking.js?v=202612220"></script>
+    <script src="js/booking.js?v=202612226"></script>
     <script src="js/materials.js?v=202611101"></script>
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
@@ -36,8 +36,8 @@
     <script src="js/share-zone.js?v=202612225"></script>
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
-    <link rel="stylesheet" href="assets/event-page.css?v=202612225">
-    <script src="js/event-page.js?v=202612222"></script>
+    <link rel="stylesheet" href="assets/event-page.css?v=202612226">
+    <script src="js/event-page.js?v=202612226"></script>
 </head>
 
 <body class="ev-page">
@@ -182,7 +182,8 @@
 
         async function loadSessionById(sessionId) {
             const [sessionRes, eventOptions] = await Promise.all([
-                fetch(`${BASE_URL}/reading-sessions/${sessionId}?locale=en_US`, {
+                // ?userId=: hosts, co-hosts and admins get every question; members the first 3.
+                fetch(`${BASE_URL}/reading-sessions/${sessionId}?locale=en_US${userId ? `&userId=${encodeURIComponent(userId)}` : ""}`, {
                     headers: {
                         "Content-Type": "application/json",
                         "X-API-KEY": API_KEY

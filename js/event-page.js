@@ -433,7 +433,28 @@ function renderQuestions() {
         li.append(n, text);
         ol.appendChild(li);
     });
+
+    // Members get the first 3 from the API; the rest stay with the host (not in the response).
+    const more = Number(s.moreQuestionsCount) || 0;
+    if (more > 0) {
+        const row = document.createElement("div");
+        row.className = "ev-qs-locked";
+        row.innerHTML = `<span class="ev-qs-lock" aria-hidden="true">${EV_LOCK}</span><span class="ev-qs-locked-text"><span class="ev-qs-locked-t"></span><span class="ev-qs-locked-s"></span></span>`;
+        row.querySelector(".ev-qs-locked-t").textContent = more === 1
+            ? evTx("evOneMoreQuestion", "1 more question")
+            : evTx("evMoreQuestions", "{n} more questions").replace("{n}", more);
+        row.querySelector(".ev-qs-locked-s").textContent = evTx("evMoreQuestionsNote", "Saved for the session. Let's see where the conversation goes!");
+        card.appendChild(row);
+    } else if (list.length > 3) {
+        // Only hosts, co-hosts and admins get more than 3 back.
+        const note = document.createElement("p");
+        note.className = "ev-qs-hostnote";
+        note.textContent = evTx("evQsHostNote", "Only hosts see all {total}. Members see the first 3.").replace("{total}", list.length);
+        card.appendChild(note);
+    }
 }
+
+const EV_LOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
 const EV_FIT_LINES = {
     beginner: "You're just starting {language}. Simple words are fine, and we'll help.",

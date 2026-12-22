@@ -13,7 +13,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612225"></script>
+    <script src="js/translations.js?v=202612226"></script>
     <script src="js/utils.js?v=202612045"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
@@ -517,7 +517,8 @@
             const id = new URLSearchParams(location.search).get('duplicate');
             if (!id) return null;
             try {
-                const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(id)}?locale=en_US`, {
+                // ?userId=: a host gets all the questions back, not just the first 3.
+                const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(id)}?locale=en_US&userId=${encodeURIComponent(userId)}`, {
                     headers: { 'Content-Type': 'application/json', 'X-API-KEY': API_KEY }
                 });
                 const json = await res.json();
