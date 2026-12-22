@@ -36,7 +36,7 @@
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612239">
     <script src="js/host-ai-box.js?v=202612239"></script>
 </head>
@@ -174,9 +174,14 @@
                 if (!draft.desc && !H.isPlaceholderDescription(H.realDescription(s))) draft.desc = H.realDescription(s).slice(0, DESC_MAX);
                 root.innerHTML = `
                     <form class="hc-form" id="claimForm" novalidate>
+                        <!-- Desktop: two columns (main | photo, venue, co-hosts, submit). Phones: one column, as before. -->
+                        <div class="hc-main">
                         ${summaryHtml(s)}
 
                         <section id="aiBox" aria-label="${esc(tr("habCurious", "What are you curious about?"))}"></section>
+                        </div>
+
+                        <div class="hc-side">
 
                         ${venueToBeAnnounced(s) ? `
                         <div class="hc-field hc-venue">
@@ -210,6 +215,7 @@
                         <button type="submit" class="btn-primary hc-submit" id="submitBtn">${esc(tr("hsHostThisSession"))}</button>
                         <p class="hc-note">${esc(tr("hsGoesLive"))}</p>
                         <p class="hc-error hc-save-error" id="saveError" role="alert" hidden></p>
+                        </div>
                     </form>`;
 
                 aiBox = HostAiBox.mount(document.getElementById("aiBox"), {
