@@ -1008,6 +1008,7 @@ const TRANSLATIONS = {
     habStartOverConfirm: { en: "Start over? This clears the title, description and questions.", zh: "要重新开始吗？标题、简介和问题都会被清空。", th: "เริ่มใหม่ไหม? ชื่อ คำอธิบาย และคำถามจะถูกล้างทั้งหมด" },
     habPreparingGood: { en: "Preparing a good conversation…", zh: "正在准备一场好的对话……", th: "กำลังเตรียมบทสนทนาดี ๆ…" },
     habStillPreparing: { en: "Still preparing. This can take up to 30 seconds.", zh: "还在准备中，最多可能需要 30 秒。", th: "ยังเตรียมอยู่ อาจใช้เวลาถึง 30 วินาที" },
+    habAddQuestion: { en: "+ Add a question", zh: "+ 添加问题", th: "+ เพิ่มคำถาม" },
     habCurious: { en: "What are you curious about?", zh: "你对什么感到好奇？", th: "คุณอยากรู้เรื่องอะไร?" },
     habCuriousText: { en: "Tell us about your idea and what you'd like to learn. We'll help you prepare a good conversation!", zh: "说说你的想法，以及你想了解什么。我们会帮你准备一场好的交流！", th: "เล่าไอเดียของคุณและสิ่งที่อยากเรียนรู้ให้เราฟัง แล้วเราจะช่วยเตรียมบทสนทนาดี ๆ ให้!" },
     habIdeaPlaceholder: { en: "Food. I'm curious what food reminds people of home, and I want to learn about food in their cultures…", zh: "美食。我好奇什么食物会让大家想起家乡，也想了解不同文化里的美食……", th: "อาหาร อยากรู้ว่าอาหารอะไรทำให้แต่ละคนคิดถึงบ้าน และอยากรู้จักอาหารในวัฒนธรรมของพวกเขา…" },

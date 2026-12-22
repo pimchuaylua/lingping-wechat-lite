@@ -10,6 +10,9 @@
  *       descMax,                     // optional: Description maxlength (default 300)
  *       saved,                       // claim: box.snapshot() from sessionStorage, if any
  *                                    // add (Duplicate): { mode: "B", copied: true, title, desc, qs }
+ *       questionsOnly,               // edit-event, a session that already has a topic: the box only
+ *                                    // handles the questions; the page keeps its own Title / Description
+ *       ideaSeed,                    // optional () => text put in the idea box the first time (questionsOnly)
  *       onChange                     // called after anything the host types or gets back
  *   });
  *   box.questions()   → string[] to send, or undefined (A; C / D unless they wrote their own on claim)
@@ -102,6 +105,8 @@
     function mount(el, opts = {}) {
         const page = opts.page === "add" ? "add" : "claim";
         const descMax = opts.descMax || DESC_MAX;
+        const qOnly = !!opts.questionsOnly;
+        const MAX_QS = 5;
         const saved = opts.saved || {};
         const S = {
             mode: null,                          // A | B | C | D | null (no box)
@@ -111,7 +116,8 @@
             title: saved.title ?? opts.title ?? "",
             desc: saved.desc ?? opts.desc ?? "",
             qs: Array.isArray(saved.qs) ? saved.qs : [],    // [{ text, spare, side, edits: { text, spare } }]
-            ownQs: [0, 1, 2].map(i => String((saved.ownQs || [])[i] || "")), // claim C / D: their own questions (optional)
+            // C / D: their own questions (optional), 3 boxes, up to 5 ("+ Add a question").
+            ownQs: Array.from({ length: Math.min(MAX_QS, Math.max(3, (saved.ownQs || []).length)) }, (_, i) => String((saved.ownQs || [])[i] || "")),
             preparing: false,
             token: 0,                            // bumps on "No thanks", so a late reply is ignored
             cooldownUntil: 0,
@@ -161,13 +167,14 @@
                 <fieldset class="hab-field hab-own">
                     <legend class="hab-label">${esc(tr("habQuestions", "Questions to explore"))} <span class="hab-opt">${esc(tr("hsOptional", "(optional)"))}</span></legend>
                     <ol class="hab-own-list">
-                        ${ph.map((p, i) => `
+                        ${S.ownQs.map((_, i) => `
                         <li class="hab-own-q">
                             <span class="hab-qn" aria-hidden="true">${i + 1}</span>
                             <textarea class="hab-input hab-own-text" rows="1" maxlength="${Q_MAX}" data-own="${i}"
-                                aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}" placeholder="${esc(p)}"></textarea>
+                                aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}" placeholder="${esc(ph[i] || "")}"></textarea>
                         </li>`).join("")}
                     </ol>
+                    ${S.ownQs.length < MAX_QS ? `<button type="button" class="hab-textbtn hab-add-q" id="habAddQ">${esc(tr("habAddQuestion", "+ Add a question"))}</button>` : ""}
                 </fieldset>`;
         }
 
@@ -206,9 +213,8 @@
                     <p class="hab-msg" id="habMsg" aria-live="polite"></p>`;
             } else if (S.mode === "B") {
                 html = `
-                    ${titleFieldHtml(true)}
-                    ${descFieldHtml()}
-                    <h2 class="hab-h hab-h--mid" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>
+                    ${qOnly ? "" : titleFieldHtml(true) + descFieldHtml()}
+                    <h2 class="hab-h${qOnly ? "" : " hab-h--mid"}" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>
                     <p class="hab-sub">${esc(tr("habQuestionsText", "These are some questions we'll explore. Feel free to go with the flow too!"))}</p>
                     <ol class="hab-qs">
                         ${S.qs.map((q, i) => `
@@ -223,7 +229,7 @@
                     </div>`;
             } else if (S.mode === "C") {
                 html = `
-                    ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
+                    ${qOnly ? ownQuestionsHtml() : titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
                     <div class="hab-own-row" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
                         <span>${esc(tr("habPreparingOwn", "You're preparing your own."))}</span>
                         <button type="button" class="hab-textbtn" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>
@@ -300,12 +306,27 @@
                 S.error = "";
                 go("C", "topic");
             });
-            el.querySelector("#habBack")?.addEventListener("click", () => go("A", "habIdea"));
+            el.querySelector("#habBack")?.addEventListener("click", () => {
+                // questionsOnly: start the idea from the session (e.g. its title), editable.
+                if (qOnly && !S.idea.trim() && typeof opts.ideaSeed === "function") {
+                    try { S.idea = String(opts.ideaSeed() || "").slice(0, IDEA_MAX); } catch (e) { }
+                }
+                go("A", "habIdea");
+            });
+            el.querySelector("#habAddQ")?.addEventListener("click", () => {
+                if (S.ownQs.length >= MAX_QS) return;
+                S.ownQs.push("");
+                const n = S.ownQs.length - 1;
+                render();
+                el.querySelector(`[data-own="${n}"]`)?.focus();
+                changed();
+            });
             // Don't like it: back to "What are you curious about?" with everything cleared.
             el.querySelector("#habReset")?.addEventListener("click", () => {
                 if (!window.confirm(tr("habStartOverConfirm", "Start over? This clears the title, description and questions."))) return;
                 S.token++; // a reply still on its way is ignored
-                S.idea = ""; S.title = ""; S.desc = ""; S.qs = []; S.ownQs = ["", "", ""];
+                S.idea = ""; S.qs = []; S.ownQs = ["", "", ""];
+                if (!qOnly) { S.title = ""; S.desc = ""; } // questionsOnly: the page's own title / description stay
                 S.error = ""; S.titleError = ""; S.descError = "";
                 go("A", "habIdea");
                 changed();
@@ -412,8 +433,10 @@
             }));
             // A title the host typed stays; the description always becomes the AI's.
             const desc = clip(d.description, descMax);
-            if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
-            if (desc) S.desc = desc;
+            if (!qOnly) { // questionsOnly: only the questions are used
+                if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
+                if (desc) S.desc = desc;
+            }
             go("B", "heading");
         }
 
@@ -421,7 +444,9 @@
 
         const api = {
             questions() {
-                if (S.mode === "C" || S.mode === "D") { // their own questions (claim and add-event)
+                // Their own questions (C / D). questionsOnly: also on the idea step, so the saved
+                // ones aren't dropped if they look at AI help and save without using it.
+                if (S.mode === "C" || S.mode === "D" || (qOnly && S.mode === "A")) {
                     const own = S.ownQs.map(q => q.trim()).filter(Boolean).map(q => q.slice(0, Q_MAX));
                     return own.length ? own : undefined;
                 }
@@ -479,7 +504,7 @@
             // Hong Kong / China / Macau (the server's AI_BLOCKED_COUNTRIES): straight to
             // "prepare on my own", no AI button. Everywhere else starts with the AI (A).
             if (r.aiStatus === "region") return "C";
-            if (r.aiStatus === "on") return saved.mode === "C" ? "C" : "A";
+            if (r.aiStatus === "on") return saved.mode === "C" || qOnly ? "C" : "A";
             return "C"; // AI off: they prepare on their own, in the box
         }).catch(err => {
             console.error(err);

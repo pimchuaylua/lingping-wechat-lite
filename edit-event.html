@@ -7,11 +7,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612239"></script>
+    <script src="js/translations.js?v=202612241"></script>
     <script src="js/utils.js?v=202612235"></script>
     <!-- Topic still "to be announced": title + description in the help box, like host-claim -->
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612239">
-    <script src="js/host-ai-box.js?v=202612239"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612241">
+    <script src="js/host-ai-box.js?v=202612241"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
@@ -272,6 +272,9 @@
                 const isTopicTBD = Utils.isPlaceholderTitle(s.title);
                 // Topic still to be announced: the help box takes over Title / Description (host-claim pattern).
                 const useAiBox = isTopicTBD && !!window.HostAiBox;
+                // A real topic: title / description stay as they are; a box for the questions under them.
+                // Only with the full list (hosts / admins): otherwise saving would drop the hidden ones.
+                const useQuestionsBox = !isTopicTBD && !!window.HostAiBox && !(Number(s.moreQuestionsCount) > 0);
 
                 const desc = s.fullDescription || '';
                 const isDescriptionTBD = /TBD|TBA/i.test(desc) || Utils.isPlaceholderDescription(desc);
@@ -322,6 +325,8 @@
                         >${isDescriptionTBD ? '' : desc}</textarea>
                         <div class="char-count" id="fullDescription_en_count"></div>
                     </div>
+
+                    ${useQuestionsBox ? `<section id="aiBox" aria-label="${escAttr(T('habQuestions', 'Questions to explore'))}"></section>` : ''}
 
                     <div class="section">
                         <div class="label">${T('labelPerfectFor', 'Perfect For')}</div>
@@ -411,6 +416,7 @@
 
                 document.querySelectorAll('textarea[id^="fullDescription"]').forEach(updateWordCount);
                 if (useAiBox) mountAiBox(s, isDescriptionTBD ? '' : desc);
+                if (useQuestionsBox) mountQuestionsBox(s);
                 mountCohostPicker(s);
                 mountMaterials(s.materials);
                 if (isAdmin) {
@@ -547,6 +553,23 @@
             });
         }
 
+        // Questions for a session that has its topic: their own (the saved ones), or Help me prepare,
+        // starting from the session title. Only the questions change.
+        let questionsOnlyBox = false;
+        function mountQuestionsBox(s) {
+            const cats = s.categories || [];
+            const qs = (s.questions || []).filter(q => typeof q === 'string' && q.trim());
+            questionsOnlyBox = true;
+            aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
+                page: 'add',
+                questionsOnly: true,
+                category: cats.includes('language') ? 'language' : 'discussion',
+                language: () => HostAiBox.sessionLanguage((s.languages || []).map(l => l.language), s.options),
+                ideaSeed: () => document.getElementById('title_en')?.value || s.title || '',
+                saved: { mode: 'C', ownQs: qs }
+            });
+        }
+
         function mountCohostPicker(s) {
             const viewerId = localStorage.getItem('userId');
             const hosts = (s.hosts || []).map(CohostPicker.fromUser).filter(h => h && h.id);
@@ -599,7 +622,7 @@
             }
 
             const descriptionEl = document.getElementById('fullDescription_en');
-            if (aiBox) {
+            if (aiBox && !questionsOnlyBox) {
                 // Title / Description are in the box: check them there, then copy them into the form.
                 const boxTitle = aiBox.title().trim();
                 const boxDesc = aiBox.desc().trim();
@@ -636,7 +659,7 @@
                 return;
             }
 
-            if (!aiBox && wordCount < MIN_WORDS) {
+            if ((!aiBox || questionsOnlyBox) && wordCount < MIN_WORDS) {
                 showValidationError(descriptionEl, T('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: wordCount }));
                 descriptionEl.focus();
                 return;
@@ -697,7 +720,8 @@
                 materials: materialsEditor ? materialsEditor.getPayload() : undefined,
                 ...(whoCanJoinField ? { isOpenToAll: whoCanJoinField.getValue() } : {}),
                 // From the box: the AI's (edited) questions or their own; none → the list is left as is.
-                ...(aiBox && aiBox.questions() ? { questions: aiBox.questions() } : {}),
+                // Questions box: what's in it ([] if they cleared them all). Full box: only when it has some.
+                ...(questionsOnlyBox ? { questions: aiBox.questions() || [] } : (aiBox && aiBox.questions() ? { questions: aiBox.questions() } : {})),
                 translations: {
                     en_US: {
                         title: toTitleCase(val('title_en')),
