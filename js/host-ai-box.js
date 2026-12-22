@@ -19,7 +19,7 @@
  * (B, C, D), so nothing shows twice.
  *   box.snapshot()                   claim: what to keep while they move between dates
  *
- * States: A idea · B questions · C their own · D not in this region.
+ * States: A idea · B questions · C their own (also the start in HK / China / Macau) · D unused.
  * GET /host-topics → { aiStatus: on | off | region, topics[] } picks the first state.
  * POST /ai/session-draft is called at most once per form, never retried on its own.
  * AI text only ever goes in with .value / .textContent.
@@ -426,7 +426,9 @@
         getTopics().then(r => {
             S.aiOn = r.aiStatus === "on";
             S.topics = r.topics;
-            if (r.aiStatus === "region") return "D";
+            // Hong Kong / China / Macau (the server's AI_BLOCKED_COUNTRIES): straight to
+            // "prepare on my own", no AI button. Everywhere else starts with the AI (A).
+            if (r.aiStatus === "region") return "C";
             if (r.aiStatus === "on") return saved.mode === "C" ? "C" : "A";
             return "C"; // AI off: they prepare on their own, in the box
         }).catch(err => {
