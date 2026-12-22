@@ -13,6 +13,7 @@
  *   box.questions()   → string[] to send, or undefined (states A, C, D)
  *   box.title(), box.desc()          claim only
  *   box.requireTitle(message)        claim: state A without a title → state C + inline error
+ *   box.requireDesc(message)         claim: same for the description (required)
  *   box.snapshot()                   claim: what to keep while they move between dates
  *
  * States: A idea · B questions · C their own · D not in this region.
@@ -95,7 +96,8 @@
             cooldownUntil: 0,
             limitHit: false,
             error: "",
-            titleError: ""
+            titleError: "",
+            descError: ""
         };
         const changed = () => { try { opts.onChange && opts.onChange(); } catch (e) { } };
 
@@ -120,8 +122,10 @@
             return `
                 <div class="hab-field">
                     <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
-                    <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${DESC_MAX}"
+                    <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${DESC_MAX}" required
+                        aria-describedby="descError" aria-invalid="${S.descError ? "true" : "false"}"
                         placeholder="${esc(tr("habDescPlaceholder", "What will you talk about? A line or two is enough."))}"></textarea>
+                    <p class="hc-error hab-error" id="descError"${S.descError ? "" : " hidden"}>${esc(S.descError)}</p>
                 </div>`;
         }
 
@@ -252,7 +256,11 @@
                 changed();
             });
             const desc = el.querySelector("#desc");
-            desc?.addEventListener("input", () => { S.desc = desc.value; changed(); });
+            desc?.addEventListener("input", () => {
+                S.desc = desc.value;
+                if (S.descError && desc.value.trim()) setDescError("");
+                changed();
+            });
 
             // add-event: the box's Description and the form's own one are the same text.
             const habDesc = el.querySelector("#habDesc");
@@ -298,6 +306,14 @@
             S.titleError = message;
             const p = el.querySelector("#topicError");
             const input = el.querySelector("#topic");
+            if (p) { p.textContent = message; p.hidden = !message; }
+            if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+        }
+
+        function setDescError(message) {
+            S.descError = message;
+            const p = el.querySelector("#descError");
+            const input = el.querySelector("#desc");
             if (p) { p.textContent = message; p.hidden = !message; }
             if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
         }
@@ -390,6 +406,18 @@
                 return el.querySelector("#topic");
             },
             setTitleError,
+            // claim: no description → state C (from A) with the error under Description.
+            requireDesc(message) {
+                if (S.mode === "A") {
+                    S.token++;
+                    S.descError = message;
+                    go("C", "desc");
+                    return el.querySelector("#desc");
+                }
+                setDescError(message);
+                return el.querySelector("#desc");
+            },
+            setDescError,
             snapshot() {
                 return { mode: S.mode, idea: S.idea, title: S.title, desc: S.desc, qs: S.mode === "B" ? S.qs : [] };
             }

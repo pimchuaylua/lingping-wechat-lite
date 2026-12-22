@@ -716,6 +716,8 @@ const TRANSLATIONS = {
     hsErrUrl: { en: "Please paste a full link starting with https://", zh: "请粘贴以 https:// 开头的完整链接", th: "กรุณาวางลิงก์เต็มที่ขึ้นต้นด้วย https://" },
     hsAgree: { en: "I'll be there 5 min early. If plans change, I'll let Lingping know at least 24 hours before.", zh: "我会提前 5 分钟到。如果计划有变，我会至少提前 24 小时告诉 Lingping。", th: "ฉันจะมาถึงก่อนเวลา 5 นาที ถ้าแผนเปลี่ยน ฉันจะแจ้ง Lingping ล่วงหน้าอย่างน้อย 24 ชั่วโมง" },
     hsGoesLive: { en: "It goes live straight away. First come, first served.", zh: "提交后立即发布。先到先得。", th: "เผยแพร่ทันที ใครมาก่อนได้ก่อน" },
+    hsErrDesc: { en: "Add a short description", zh: "请写一段简短的介绍", th: "กรุณาเขียนคำอธิบายสั้น ๆ" },
+    eeDescIsPlaceholder: { en: "Please write your own description for this session.", zh: "请为这场活动写一段你自己的介绍。", th: "กรุณาเขียนคำอธิบายของคุณเองสำหรับเซสชันนี้" },
     hsErrTopic: { en: "Please add a topic.", zh: "请填写话题。", th: "กรุณาใส่หัวข้อ" },
     hsErrTopicShort: { en: "Please use at least {min} characters.", zh: "请至少输入 {min} 个字符。", th: "กรุณาพิมพ์อย่างน้อย {min} ตัวอักษร" },
     hsErrAgree: { en: "Please tick the box to confirm.", zh: "请勾选确认。", th: "กรุณาติ๊กช่องเพื่อยืนยัน" },

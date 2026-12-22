@@ -773,6 +773,10 @@
 
     window.HostSlots = {
         openPillHtml, detailHostCardHtml, hasRealTopic, realDescription, decorateOpenSlotCard,
+        // Host forms: is this the slot's placeholder text (js/utils.js)? realDescription stays as is
+        // for the event page, which still shows members the placeholder on an open slot.
+        isPlaceholderDescription: text => (window.Utils && Utils.isPlaceholderDescription
+            ? Utils.isPlaceholderDescription(text) : !String(text ?? "").trim()),
         pickHostSuggestion, loadHostSuggestion, bookedHostSectionHtml,
         buildInviteMessage, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
         COPY, REASONS, LINKS,
