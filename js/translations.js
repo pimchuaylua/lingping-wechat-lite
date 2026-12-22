@@ -1062,6 +1062,9 @@ const TRANSLATIONS = {
     // Share: "Where are your friends?" (js/share-zone.js)
     szTitle: { en: "Where are your friends?", zh: "你的朋友在哪里？", th: "เพื่อนของคุณอยู่ที่ไหน?" },
     szSub: { en: "We'll write the date and time in their time zone.", zh: "我们会用他们当地的时区写日期和时间。", th: "เราจะเขียนวันและเวลาตามเขตเวลาของพวกเขา" },
+    szSearchLabel: { en: "Search countries", zh: "搜索国家或地区", th: "ค้นหาประเทศ" },
+    szSearchPh: { en: "Type a country", zh: "输入国家或地区", th: "พิมพ์ชื่อประเทศ" },
+    szNoMatch: { en: "No country called “{q}”.", zh: "没有找到「{q}」。", th: "ไม่พบประเทศ “{q}”" },
     szLastUsed: { en: "Last used", zh: "上次使用", th: "ใช้ล่าสุด" },
     szSessionTime: { en: "Session's time", zh: "活动时间", th: "เวลาของเซสชัน" },
     // reflect.html (js/reflect.js)
