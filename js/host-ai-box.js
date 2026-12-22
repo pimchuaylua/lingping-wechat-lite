@@ -230,7 +230,7 @@
                 // The heading is the textarea's label.
                 html = `
                     <h2 class="hab-h" id="habHeading" tabindex="-1"><label for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label></h2>
-                    <p class="hab-sub" id="habIdeaHint">${esc(tr("habShareIdea", "Share your idea and we'll help you prepare a good conversation."))}</p>
+                    <p class="hab-sub" id="habIdeaHint">${esc(tr("habShareIdea", "Share what you're curious about, even if it's just a rough idea. We'll help you turn it into a great conversation."))}</p>
                     <textarea class="hab-textarea hab-idea" id="habIdea" rows="6" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
                         placeholder="${esc(tr("habIdeaPh", "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, which foods from your country are overrated by foreigners, and how the food you grew up with has shaped your food preferences."))}"></textarea>
                     ${chips}

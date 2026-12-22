@@ -999,7 +999,7 @@ const TRANSLATIONS = {
     pkEmpty: { en: "No kudos yet. People from your sessions can send you kudos after each session.", zh: "还没有点赞。和你一起参加活动的人可以在每次活动后给你点赞。", th: "ยังไม่มีคำชม คนที่ร่วมเซสชันกับคุณส่งคำชมให้คุณได้หลังจบแต่ละเซสชัน" },
     prKudosAll: { en: "Kudos you received", zh: "你收到的点赞", th: "คำชมที่คุณได้รับ" },
     // host-claim.html / add-event.html AI box (js/host-ai-box.js)
-    habShareIdea: { en: "Share your idea and we'll help you prepare a good conversation.", zh: "说说你的想法，我们帮你准备一场好的对话。", th: "เล่าไอเดียของคุณ แล้วเราจะช่วยเตรียมบทสนทนาดี ๆ ให้" },
+    habShareIdea: { en: "Share what you're curious about, even if it's just a rough idea. We'll help you turn it into a great conversation.", zh: "说说你好奇的事，哪怕只是一个初步的想法。我们会帮你把它变成一场精彩的对话。", th: "เล่าสิ่งที่คุณอยากรู้ให้เราฟัง แม้จะเป็นแค่ไอเดียคร่าว ๆ แล้วเราจะช่วยเปลี่ยนให้เป็นบทสนทนาที่ยอดเยี่ยม" },
     habIdeaPh: { en: "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, which foods from your country are overrated by foreigners, and how the food you grew up with has shaped your food preferences.", zh: "我好奇你家乡的美食：你从小吃什么长大，哪些菜只有在你家乡才吃得到、别处都做不出那个味道，你们国家哪些食物被外国人高估了，以及从小吃的东西如何影响了你现在的口味。", th: "ฉันอยากรู้เรื่องอาหารจากบ้านเกิดของคุณ คุณโตมากับอาหารอะไร เมนูไหนที่หากินได้แค่ที่บ้านเกิดและไม่มีที่ไหนทำได้อร่อยกว่า อาหารอะไรจากประเทศของคุณที่ชาวต่างชาติชื่นชมเกินจริง และอาหารที่คุณโตมาด้วยหล่อหลอมความชอบเรื่องอาหารของคุณอย่างไร" },
     habTopicsWeek: { en: "Or start with a topic this week", zh: "或者从本周的话题开始", th: "หรือเริ่มจากหัวข้อประจำสัปดาห์นี้" },
     habOwnBtn: { en: "I'll prepare my own", zh: "我自己准备", th: "ฉันจะเตรียมเอง" },
