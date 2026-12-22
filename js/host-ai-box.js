@@ -5,6 +5,7 @@
  *       page: "claim" | "add",
  *       category,                    // "discussion" | "language" | undefined (sent to the AI)
  *       language,                    // optional () => "Spanish" | undefined: the draft's language
+ *       levels,                      // optional () => ["beginner", …]: that language's levels (simple language for beginners)
  *                                    // (none: the language of the idea)
  *       title, desc,                 // starting values of the box's own Title / Description
  *       descMax,                     // optional: Description maxlength (default 300)
@@ -76,7 +77,8 @@
     }
 
     // `language` (e.g. "Spanish") is what the draft is written in; without it, the idea's language.
-    async function getDraft(idea, category, language) {
+    // levels: the session language's levels (codes); Beginner / Upper Beginner → simple language (A1–A2).
+    async function getDraft(idea, category, language, levels) {
         const { BASE_URL, API_KEY } = window.CONFIG;
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -84,7 +86,7 @@
             const res = await fetch(`${BASE_URL}/ai/session-draft`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-API-KEY": API_KEY },
-                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}), ...(language ? { language: String(language).slice(0, 40) } : {}) }),
+                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}), ...(language ? { language: String(language).slice(0, 40) } : {}), ...(Array.isArray(levels) && levels.length ? { levels } : {}) }),
                 signal: ctrl.signal
             });
             const body = await res.json().catch(() => ({}));
@@ -443,7 +445,9 @@
             try {
                 let language;
                 try { language = typeof opts.language === "function" ? opts.language() : opts.language; } catch (e) { }
-                const d = await getDraft(idea, opts.category, language);
+                let levels;
+                try { levels = typeof opts.levels === "function" ? opts.levels() : opts.levels; } catch (e) { }
+                const d = await getDraft(idea, opts.category, language, levels);
                 S.preparing = false; S.slow = false; clearTimeout(S.slowTimer);
                 if (token !== S.token) { refreshButton(); return; } // they chose "No thanks" meanwhile
                 applyDraft(d);
@@ -578,5 +582,15 @@
         return NAMES[code] || fromOptions || code;
     }
 
-    window.HostAiBox = { mount, sessionLanguage };
+    // The levels of the AI's session language: the first non-English language's, or English's.
+    // pairs: a session's languages, [{ language, proficiencyLevel }] (from the database).
+    function sessionLevels(pairs) {
+        const list = (pairs || []).filter(p => p && p.language);
+        const code = list.map(p => p.language).find(c => c !== "en") || (list.length ? "en" : null);
+        if (!code) return undefined;
+        const levels = [...new Set(list.filter(p => p.language === code).map(p => p.proficiencyLevel).filter(Boolean))];
+        return levels.length ? levels : undefined;
+    }
+
+    window.HostAiBox = { mount, sessionLanguage, sessionLevels };
 })();

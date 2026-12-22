@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612243">
     <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
     <script src="js/language-flags.js?v=202612236"></script>
-    <script src="js/host-ai-box.js?v=202612245"></script>
+    <script src="js/host-ai-box.js?v=202612246"></script>
     <style>
         /* Top of the form: "Which language?" + "What are you curious about?" as two cards,
            in one 720px column with the rest of the form. */
@@ -513,6 +513,10 @@
         function aiLanguage() {
             return HostAiBox.sessionLanguage(langBlocks.map(b => b.language), eventOptions);
         }
+        // That language's levels, as picked on the form (none picked = all levels, as saved).
+        function aiLevels() {
+            return HostAiBox.sessionLevels(languagesPayload());
+        }
         // A duplicated session brings its questions along (state B, already filled in).
         function mountAiBox() {
             if (!window.HostAiBox) return;
@@ -523,6 +527,7 @@
                 aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                     page: 'add',
                     language: aiLanguage,
+                    levels: aiLevels,
                     category: (dupSource.categories || [])[0] || 'discussion',
                     descMax: AI_BOX_DESC_MAX,
                     saved: {
@@ -543,6 +548,7 @@
                 page: 'add',
                 category,
                 language: aiLanguage,
+                levels: aiLevels,
                 descMax: AI_BOX_DESC_MAX,
                 title: titleEl.value,
                 desc: descEl.value

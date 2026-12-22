@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612243">
-    <script src="js/host-ai-box.js?v=202612245"></script>
+    <script src="js/host-ai-box.js?v=202612246"></script>
 </head>
 
 <body class="hs-page">
@@ -222,6 +222,7 @@
                     page: "claim",
                     // The slot's language: not English → that language + English.
                     language: () => HostAiBox.sessionLanguage((s.languages || []).map(l => l.language), options),
+                    levels: () => HostAiBox.sessionLevels(s.languages),
                     title: draft.topic || "",
                     desc: draft.desc || "",
                     saved: draft.ai,
