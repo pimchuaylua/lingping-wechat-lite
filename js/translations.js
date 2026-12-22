@@ -999,6 +999,11 @@ const TRANSLATIONS = {
     pkEmpty: { en: "No kudos yet. People from your sessions can send you kudos after each session.", zh: "还没有点赞。和你一起参加活动的人可以在每次活动后给你点赞。", th: "ยังไม่มีคำชม คนที่ร่วมเซสชันกับคุณส่งคำชมให้คุณได้หลังจบแต่ละเซสชัน" },
     prKudosAll: { en: "Kudos you received", zh: "你收到的点赞", th: "คำชมที่คุณได้รับ" },
     // host-claim.html / add-event.html AI box (js/host-ai-box.js)
+    habShareIdea: { en: "Share your idea and we'll help you prepare a good conversation.", zh: "说说你的想法，我们帮你准备一场好的对话。", th: "เล่าไอเดียของคุณ แล้วเราจะช่วยเตรียมบทสนทนาดี ๆ ให้" },
+    habIdeaPh: { en: "I'm curious what food reminds people of home…", zh: "我好奇什么食物会让人想起家乡……", th: "ฉันอยากรู้ว่าอาหารอะไรทำให้คนคิดถึงบ้าน…" },
+    habTopicsWeek: { en: "Or start with a topic this week", zh: "或者从本周的话题开始", th: "หรือเริ่มจากหัวข้อประจำสัปดาห์นี้" },
+    habOwnBtn: { en: "I'll prepare my own", zh: "我自己准备", th: "ฉันจะเตรียมเอง" },
+    habPreparingOwn: { en: "You're preparing your own.", zh: "你正在自己准备。", th: "คุณกำลังเตรียมเอง" },
     habCurious: { en: "What are you curious about?", zh: "你对什么感到好奇？", th: "คุณอยากรู้เรื่องอะไร?" },
     habCuriousText: { en: "Tell us about your idea and what you'd like to learn. We'll help you prepare a good conversation!", zh: "说说你的想法，以及你想了解什么。我们会帮你准备一场好的交流！", th: "เล่าไอเดียของคุณและสิ่งที่อยากเรียนรู้ให้เราฟัง แล้วเราจะช่วยเตรียมบทสนทนาดี ๆ ให้!" },
     habIdeaPlaceholder: { en: "Food. I'm curious what food reminds people of home, and I want to learn about food in their cultures…", zh: "美食。我好奇什么食物会让大家想起家乡，也想了解不同文化里的美食……", th: "อาหาร อยากรู้ว่าอาหารอะไรทำให้แต่ละคนคิดถึงบ้าน และอยากรู้จักอาหารในวัฒนธรรมของพวกเขา…" },
@@ -1077,6 +1082,12 @@ const TRANSLATIONS = {
     szNoMatch: { en: "No country called “{q}”.", zh: "没有找到「{q}」。", th: "ไม่พบประเทศ “{q}”" },
     szLastUsed: { en: "Last used", zh: "上次使用", th: "ใช้ล่าสุด" },
     szSessionTime: { en: "Session's time", zh: "活动时间", th: "เวลาของเซสชัน" },
+    // add-event.html: "Which language?" card
+    aeWhichLanguage: { en: "Which language?", zh: "用什么语言？", th: "ใช้ภาษาอะไร?" },
+    aePickOneOrMore: { en: "Pick one or more.", zh: "可以选一个或多个。", th: "เลือกได้หนึ่งภาษาหรือมากกว่า" },
+    aeAnyLanguage: { en: "Any language", zh: "任何语言", th: "ภาษาใดก็ได้" },
+    aeMoreLangs: { en: "+ More", zh: "+ 更多", th: "+ เพิ่มเติม" },
+    aeLevelFor: { en: "{lang} level", zh: "{lang}水平", th: "ระดับ{lang}" },
     // reflect.html (js/reflect.js)
     rfPageTitle: { en: "Reflect", zh: "回顾", th: "ทบทวนเซสชัน" },
     rfClose: { en: "Close", zh: "关闭", th: "ปิด" },

@@ -4,6 +4,8 @@
  *   const box = HostAiBox.mount(el, {
  *       page: "claim" | "add",
  *       category,                    // "discussion" | "language" | undefined (sent to the AI)
+ *       language,                    // optional () => "Spanish" | undefined: the draft's language
+ *                                    // (none: the language of the idea)
  *       title, desc,                 // starting values of the box's own Title / Description
  *       descMax,                     // optional: Description maxlength (default 300)
  *       saved,                       // claim: box.snapshot() from sessionStorage, if any
@@ -65,8 +67,8 @@
         return { aiStatus, topics: Array.isArray(data.topics) ? data.topics.slice(0, 6) : [] };
     }
 
-    // No `language`: the draft is always in English; the session language is just what people speak.
-    async function getDraft(idea, category) {
+    // `language` (e.g. "Spanish") is what the draft is written in; without it, the idea's language.
+    async function getDraft(idea, category, language) {
         const { BASE_URL, API_KEY } = window.CONFIG;
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -74,7 +76,7 @@
             const res = await fetch(`${BASE_URL}/ai/session-draft`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-API-KEY": API_KEY },
-                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}) }),
+                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}), ...(language ? { language: String(language).slice(0, 40) } : {}) }),
                 signal: ctrl.signal
             });
             const body = await res.json().catch(() => ({}));
@@ -178,20 +180,22 @@
 
             if (S.mode === "A") {
                 const chips = S.topics.length ? `
-                    <p class="hab-chips-h" id="habTopicsH">${esc(tr("habSuggested", "Suggested topics this week"))}</p>
+                    <p class="hab-chips-h" id="habTopicsH">${esc(tr("habTopicsWeek", "Or start with a topic this week"))}</p>
                     <div class="hab-chips" role="group" aria-labelledby="habTopicsH">
                         ${S.topics.map((t, i) => `<button type="button" class="hab-chip" data-topic="${i}"></button>`).join("")}
                     </div>` : "";
+                // The heading is the textarea's label.
                 html = `
-                    <h2 class="hab-h" id="habHeading" tabindex="-1">${esc(tr("habCurious", "What are you curious about?"))}</h2>
-                    <p class="hab-sub" id="habIdeaHint">${esc(tr("habCuriousText", "Tell us about your idea and what you'd like to learn. We'll help you prepare a good conversation!"))}</p>
-                    <label class="hab-sr" for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label>
-                    <textarea class="hab-textarea" id="habIdea" rows="4" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
-                        placeholder="${esc(tr("habIdeaPlaceholder", "Food. I'm curious what food reminds people of home, and I want to learn about food in their cultures…"))}"></textarea>
+                    <h2 class="hab-h" id="habHeading" tabindex="-1"><label for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label></h2>
+                    <p class="hab-sub" id="habIdeaHint">${esc(tr("habShareIdea", "Share your idea and we'll help you prepare a good conversation."))}</p>
+                    <textarea class="hab-textarea hab-idea" id="habIdea" rows="3" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
+                        placeholder="${esc(tr("habIdeaPh", "I'm curious what food reminds people of home…"))}"></textarea>
                     ${chips}
-                    ${helpButtonHtml(true)}
-                    <p class="hab-msg" id="habMsg" aria-live="polite"></p>
-                    <button type="button" class="hab-link" id="habNoThanks">${esc(tr("habNoThanks", "No thanks, I'll prepare my own"))}</button>`;
+                    <div class="hab-actions">
+                        ${helpButtonHtml(true)}
+                        <button type="button" class="hab-textbtn hab-own-btn" id="habNoThanks">${esc(tr("habOwnBtn", "I'll prepare my own"))}</button>
+                    </div>
+                    <p class="hab-msg" id="habMsg" aria-live="polite"></p>`;
             } else if (S.mode === "B") {
                 html = `
                     ${titleFieldHtml(true)}
@@ -209,7 +213,10 @@
             } else if (S.mode === "C") {
                 html = `
                     ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
-                    <button type="button" class="hab-link" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>`;
+                    <div class="hab-own-row" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
+                        <span>${esc(tr("habPreparingOwn", "You're preparing your own."))}</span>
+                        <button type="button" class="hab-textbtn" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>
+                    </div>`;
             } else if (S.mode === "D") {
                 html = `
                     ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
@@ -348,7 +355,9 @@
             const token = S.token;
             if (window.Analytics?.track) try { Analytics.track("host_ai_prepare", { page }); } catch (e) { }
             try {
-                const d = await getDraft(idea, opts.category);
+                let language;
+                try { language = typeof opts.language === "function" ? opts.language() : opts.language; } catch (e) { }
+                const d = await getDraft(idea, opts.category, language);
                 S.preparing = false;
                 if (token !== S.token) { refreshButton(); return; } // they chose "No thanks" meanwhile
                 applyDraft(d);
@@ -453,6 +462,8 @@
             if (next === S.mode) { // still C: just show or hide the link, keep their caret
                 const back = el.querySelector("#habBack");
                 if (back) back.hidden = !S.aiOn;
+                const row = el.querySelector("#habOwnRow");
+                if (row) row.hidden = !S.aiOn;
                 return;
             }
             S.mode = next;

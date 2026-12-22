@@ -2,26 +2,27 @@
 
 .hab[hidden] { display: none; }
 .hab {
-    background: #FFF8EC;
-    border: 1.5px solid #F2D9A8;
-    border-radius: 14px;
-    padding: 16px 14px;
-    margin: 0 0 16px;
+    background: #FFFFFF;
+    border: 1px solid #E6E6E6;
+    border-radius: 16px;
+    padding: 18px;
+    margin: 0 0 14px;
     color: #24211D;
     text-align: left;
     box-sizing: border-box;
 }
 .hab *, .hab *::before, .hab *::after { box-sizing: border-box; }
 
-.hab-h { margin: 0 0 4px; font-size: 18px; font-weight: 800; line-height: 1.3; color: #24211D; }
+.hab-h { margin: 0 0 4px; font-size: 18px; font-weight: 700; line-height: 1.3; color: #1F2328; }
+.hab-h label { cursor: pointer; }
 .hab-h:focus { outline: none; }
 .hab-h:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; border-radius: 4px; }
 .hab-h--mid { margin-top: 18px; }
-.hab-sub { margin: 0 0 12px; font-size: 13.5px; line-height: 1.45; color: #5E584F; }
+.hab-sub { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: #5F6368; }
 .hab-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .hab-field { margin: 0 0 12px; }
-.hab-label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 800; color: #24211D; }
+.hab-label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 700; color: #1F2328; }
 .hab-input, .hab-textarea {
     display: block; width: 100%;
     border: 1px solid #E8D3AC; border-radius: 10px; background: #fff;
@@ -34,21 +35,38 @@
 .hab-error { margin: 6px 0 0; font-size: 13px; color: #B3261E; }
 .hab-error[hidden] { display: none; }
 
-.hab-chips-h { margin: 14px 0 8px; font-size: 13.5px; font-weight: 800; color: #24211D; }
+/* the idea: 16px text so iPhones don't zoom in */
+.hab-textarea.hab-idea {
+    resize: none; min-height: 0; border: 1px solid #D6D6D6; border-radius: 12px;
+    padding: 12px 14px; font-size: 16px; line-height: 1.45;
+}
+.hab-chips-h { margin: 14px 0 8px; font-size: 14px; font-weight: 600; color: #5F6368; }
 .hab-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .hab-chip {
-    min-height: 44px; padding: 8px 14px; border-radius: 22px;
-    background: #fff; border: 1px solid #E8D3AC; color: #7A4A0B;
-    font: inherit; font-size: 13.5px; font-weight: 700; line-height: 1.25; text-align: left; cursor: pointer;
+    min-height: 44px; padding: 0 14px; border-radius: 22px;
+    background: #FFF4E2; border: 0; color: #7A4A0B;
+    font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer;
 }
-.hab-chip:hover { background: #FFF0D2; }
+.hab-chip:hover { background: #FFEBCB; }
 .hab-chip:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; }
 
 .hab-btn {
     display: block; width: 100%; min-height: 48px; margin-top: 14px;
-    border: 0; border-radius: 12px; background: #FFB14E; color: #fff;
-    font: inherit; font-size: 16px; font-weight: 800; cursor: pointer;
+    border: 0; border-radius: 12px; background: #F7A84A; color: #fff;
+    font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
 }
+/* Help me prepare + I'll prepare my own: side by side on desktop, stacked on phones */
+.hab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 20px; }
+.hab-actions .hab-btn { flex: 1 1 240px; width: auto; height: 48px; margin: 0; }
+.hab-textbtn {
+    min-height: 44px; padding: 0 8px; background: none; border: 0; cursor: pointer;
+    font: inherit; font-size: 15px; font-weight: 700; color: #8A4B00; text-decoration: none;
+}
+.hab-textbtn[hidden] { display: none; }
+.hab-textbtn:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; border-radius: 8px; }
+.hab-own-btn { flex: 1 1 200px; height: 44px; }
+.hab-own-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #EEEEEE; font-size: 15px; color: #5F6368; }
+.hab-own-row[hidden] { display: none; }
 .hab-btn:disabled { background: #EBE5DA; color: #6B655C; cursor: not-allowed; }
 .hab-btn:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; }
 
