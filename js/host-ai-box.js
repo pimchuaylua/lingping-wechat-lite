@@ -33,7 +33,7 @@
 (function () {
     // Two-language drafts: title "thai (english)", description in two paragraphs,
     // questions up to three lines (session language, pronunciation, English). Same limits as the server.
-    const IDEA_MIN = 2, IDEA_MAX = 500, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
+    const IDEA_MIN = 2, IDEA_MAX = 1000, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
     const COOLDOWN_MS = 5000;
     const SLOW_MS = 8000; // then "Still preparing…"
     const TIMEOUT_MS = 30000;
