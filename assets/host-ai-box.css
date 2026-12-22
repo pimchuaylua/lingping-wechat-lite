@@ -163,3 +163,7 @@
 .hab-qprep[hidden] { display: none; }
 .hab-qprep-note { margin: 0; font-size: 14px; line-height: 1.45; color: #5F6368; }
 .hab-qprep .hab-btn { margin-top: 10px; }
+
+/* "Share with us a general idea…" under Description (only when the AI is on) */
+.hab-desc-hint { margin: -2px 0 8px; }
+.hab-desc-hint[hidden] { display: none; }

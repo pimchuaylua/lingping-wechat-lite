@@ -153,9 +153,10 @@
             return `
                 <div class="hab-field">
                     <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
+                    <p class="hab-sub hab-desc-hint" id="habDescHint"${S.aiOn ? "" : " hidden"}>${esc(tr("eeDescHintAi", "Share with us a general idea of what you want to discuss, we'll prepare you a set of questions!"))}</p>
                     <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${descMax}" required
-                        aria-describedby="descError" aria-invalid="${S.descError ? "true" : "false"}"
-                        placeholder="${esc(tr("habDescPlaceholder", "Let's share the places we call home, the memories and experiences that shaped who we are, and how the places we've lived have changed our perspectives. Explore different corners of the world through each other's stories!"))}"></textarea>
+                        aria-describedby="habDescHint descError" aria-invalid="${S.descError ? "true" : "false"}"
+                        placeholder="${esc(tr("eeDescPlaceholderFood", "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, and how the food you grew up with has shaped your food preferences."))}"></textarea>
                     <p class="hc-error hab-error" id="descError"${S.descError ? "" : " hidden"}>${esc(S.descError)}</p>
                 </div>`;
         }
@@ -213,7 +214,7 @@
                     <h2 class="hab-h" id="habHeading" tabindex="-1"><label for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label></h2>
                     <p class="hab-sub" id="habIdeaHint">${esc(tr("habShareIdea", "Share your idea and we'll help you prepare a good conversation."))}</p>
                     <textarea class="hab-textarea hab-idea" id="habIdea" rows="3" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
-                        placeholder="${esc(tr("habIdeaPh", "I'm curious what food reminds people of home…"))}"></textarea>
+                        placeholder="${esc(tr("habIdeaPh", "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, which foods from your country are overrated by foreigners, and how the food you grew up with has shaped your food preferences."))}"></textarea>
                     ${chips}
                     <div class="hab-actions">
                         ${helpButtonHtml(true)}
@@ -561,6 +562,8 @@
                 if (back) back.hidden = !S.aiOn;
                 const row = el.querySelector("#habOwnRow");
                 if (row) row.hidden = !S.aiOn;
+                const hint = el.querySelector("#habDescHint");
+                if (hint) hint.hidden = !S.aiOn;
                 return;
             }
             S.mode = next;
