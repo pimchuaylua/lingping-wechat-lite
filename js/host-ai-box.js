@@ -115,6 +115,16 @@
                 </div>`;
         }
 
+        // claim: the session's description (B, and C / D when they prepare on their own).
+        function descFieldHtml() {
+            return `
+                <div class="hab-field">
+                    <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
+                    <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${DESC_MAX}"
+                        placeholder="${esc(tr("habDescPlaceholder", "What will you talk about? A line or two is enough."))}"></textarea>
+                </div>`;
+        }
+
         function helpButtonHtml(disabled, describedBy) {
             return `<button type="button" class="hab-btn" id="habPrepare"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${esc(S.preparing ? tr("habPreparing", "Preparing…") : tr("habHelp", "Help me prepare"))}</button>`;
         }
@@ -144,10 +154,7 @@
             } else if (S.mode === "B") {
                 const fields = page === "claim" ? `
                     ${titleFieldHtml(true)}
-                    <div class="hab-field">
-                        <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
-                        <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${DESC_MAX}"></textarea>
-                    </div>` : `
+                    ${descFieldHtml()}` : `
                     <div class="hab-field">
                         <label class="hab-label" for="habDesc">${esc(tr("habDescription", "Description"))}</label>
                         <textarea class="hab-textarea" id="habDesc" rows="4"></textarea>
@@ -167,11 +174,11 @@
                     ${page === "add" && !saved.copied ? `<p class="hab-foot">${esc(tr("habFilledBelow", "We've filled in your title and description below too. Change anything you like."))}</p>` : ""}`;
             } else if (S.mode === "C") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) : ""}
+                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() : ""}
                     <button type="button" class="hab-link" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>`;
             } else if (S.mode === "D") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) : ""}
+                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() : ""}
                     <button type="button" class="hab-btn" disabled aria-describedby="habRegion">${esc(tr("habHelp", "Help me prepare"))}</button>
                     <p class="hab-region" id="habRegion">${INFO}<span>${esc(tr("habRegion", "This feature is not available in your country or region. You can still prepare your own questions."))}</span></p>`;
             }
@@ -368,7 +375,8 @@
                 return list.length ? list : undefined;
             },
             title() { return S.title; },
-            desc() { return S.mode === "B" ? S.desc : (opts.desc || ""); },
+            // claim: what's in the Description box (B, C, D); add-event keeps its own field.
+            desc() { return S.mode === "B" || (page === "claim" && (S.mode === "C" || S.mode === "D")) ? S.desc : (opts.desc || ""); },
             mode() { return S.mode; },
             // claim: state A with no title → state C with "Add a session title".
             requireTitle(message) {
@@ -410,7 +418,7 @@
             return page === "claim" ? "C" : null;
         }).then(next => {
             // Someone already typing a title while this loaded: leave them in "their own".
-            const typing = page === "claim" && S.mode === "C" && S.title.trim() && el.contains(document.activeElement);
+            const typing = page === "claim" && S.mode === "C" && (S.title.trim() || S.desc.trim()) && el.contains(document.activeElement);
             if (typing) next = "C";
             if (next === S.mode) { // still C: just show or hide the link, keep their caret
                 const back = el.querySelector("#habBack");

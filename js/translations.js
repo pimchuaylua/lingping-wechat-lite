@@ -1006,6 +1006,7 @@ const TRANSLATIONS = {
     habNoThanks: { en: "No thanks, I'll prepare my own", zh: "不用了，我自己准备", th: "ไม่เป็นไร ฉันเตรียมเอง" },
     habSessionTitle: { en: "Session title", zh: "活动标题", th: "ชื่อเซสชัน" },
     habTitlePlaceholder: { en: "Street food stories", zh: "街头小吃的故事", th: "เรื่องเล่าสตรีทฟู้ด" },
+    habDescPlaceholder: { en: "What will you talk about? A line or two is enough.", zh: "你们会聊些什么？写一两句就够了。", th: "จะคุยเรื่องอะไรกัน? เขียนสักหนึ่งหรือสองประโยคก็พอ" },
     habDescription: { en: "Description", zh: "简介", th: "คำอธิบาย" },
     habQuestions: { en: "Questions to explore", zh: "一起探讨的问题", th: "คำถามที่จะคุยกัน" },
     habQuestionsText: { en: "These are some questions we'll explore. Feel free to go with the flow too!", zh: "这些是我们会一起探讨的问题，也可以随着聊天自由发挥！", th: "นี่คือคำถามบางส่วนที่เราจะคุยกัน จะคุยไปตามจังหวะก็ได้นะ!" },
