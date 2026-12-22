@@ -120,6 +120,26 @@
         btn.id = 'lpLangFloat'; // pages with their own bottom bar move it up (e.g. feed-detail's reply composer)
         const current = LANG_OPTIONS.find(o => o.code === currentLang) || LANG_OPTIONS[0];
         btn.textContent = current.label;
+
+        // A page with an #lpLangSlot (event-detail.html's top bar) gets the same
+        // button there, as "🇬🇧 EN", instead of floating over the content.
+        const slot = document.getElementById('lpLangSlot');
+        if (slot) {
+            const [flag, ...name] = current.label.split(' ');
+            btn.className = 'lp-lang-slot-btn';
+            btn.innerHTML = '';
+            const f = document.createElement('span');
+            f.setAttribute('aria-hidden', 'true');
+            f.textContent = flag;
+            btn.append(f, document.createTextNode(` ${current.code.toUpperCase()}`));
+            btn.setAttribute('aria-label', `${name.join(' ')}: ${t('evChangeLanguage') !== 'evChangeLanguage' ? t('evChangeLanguage') : 'change language'}`);
+            btn.onclick = () => {
+                const idx = LANG_OPTIONS.findIndex(o => o.code === currentLang);
+                window.setSiteLanguage(LANG_OPTIONS[(idx + 1) % LANG_OPTIONS.length].code);
+            };
+            slot.appendChild(btn);
+            return;
+        }
         // Sits bottom-right; pages with a fixed bottom action bar (e.g.
         // event-detail.html's Attend/Cancel bar) get extra clearance above
         // it instead of overlapping.
@@ -146,6 +166,7 @@
      * whole #header subtree, and mounts the picker into the menu — or as
      * a floating pill if no header shows up at all. */
     function mountToggle(currentLang) {
+        if (document.getElementById('lpLangSlot')) return mountFloating(currentLang);
         const existing = document.getElementById('moreMenu');
         if (existing) {
             applyTranslations(document.getElementById('header') || existing);

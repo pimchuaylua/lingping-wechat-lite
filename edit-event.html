@@ -6,10 +6,10 @@
     <title data-i18n="eeEditSession">Edit Session</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
-    <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612162"></script>
-    <script src="js/utils.js?v=202612045"></script>
-    <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
+    <script src="js/translate.js?v=202612220"></script>
+    <script src="js/translations.js?v=202612231"></script>
+    <script src="js/utils.js?v=202612228"></script>
+    <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <script src="js/render-langague-level.js?v=202612112"></script>
@@ -268,7 +268,7 @@
                 const isTopicTBD = (s.title || '').includes('TBD');
 
                 const desc = s.fullDescription || '';
-                const isDescriptionTBD = /TBD|TBA/i.test(desc);
+                const isDescriptionTBD = /TBD|TBA/i.test(desc) || Utils.isPlaceholderDescription(desc);
                 const placeholderDesc = T('eeDescPlaceholder', "Where did you grow up? Share your hometown, favorite places, local food, childhood memories, and what makes your hometown special to you. Discover where everyone comes from and the stories behind each place.");
 
                 const eventOptions = await loadSessionOptions();
@@ -577,6 +577,12 @@
 
             if (!title) {
                 alert(T('eeTitleEmpty', 'Title cannot be empty.'));
+                return;
+            }
+
+            if (Utils.isPlaceholderDescription(descriptionEl.value)) {
+                showValidationError(descriptionEl, T('eeDescIsPlaceholder', 'Please write your own description for this session.'));
+                descriptionEl.focus();
                 return;
             }
 

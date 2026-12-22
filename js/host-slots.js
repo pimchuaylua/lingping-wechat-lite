@@ -607,8 +607,9 @@
 
     // Plain-text invite (no markdown), in the site language. Never includes the meeting link, room
     // number or password: those are only for booked members.
-    function buildInviteMessage(s, options) {
-        const tz = zoneFor(s) || "Asia/Bangkok"; // online: the host's device time; in person: the city's
+    // zone: { tz, place } from ShareZone.pick (the friends' country); else the session's zone.
+    function buildInviteMessage(s, options, zone) {
+        const tz = zone?.tz || zoneFor(s) || "Asia/Bangkok"; // online: the host's device time; in person: the city's
         const start = new Date(s.startTimeISO || s.startTime);
         const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
         const date = new Intl.DateTimeFormat(locale(), { timeZone: tz, weekday: "short", month: "short", day: "numeric" }).format(start);
@@ -630,7 +631,7 @@
         return [
             tr("hsInviteHello", { title: stripTitleSuffix(s.title) }),
             "",
-            `🗓 ${date} · ${timeRangeText(start, end, tz)} (${window.Utils && Utils.sessionZoneName ? Utils.sessionZoneName(s) : tzLabel(tz, start)})`,
+            `🗓 ${date} · ${timeRangeText(start, end, tz)} (${zone?.tz && window.Utils ? Utils.getTimeZoneName(tz, zone.place) : window.Utils && Utils.sessionZoneName ? Utils.sessionZoneName(s) : tzLabel(tz, start)})`,
             placeLine,
             "",
             tr("hsInviteRsvp", { url: inviteUrl(s._id || s.id) })
@@ -772,6 +773,10 @@
 
     window.HostSlots = {
         openPillHtml, detailHostCardHtml, hasRealTopic, realDescription, decorateOpenSlotCard,
+        // Host forms: is this the slot's placeholder text (js/utils.js)? realDescription stays as is
+        // for the event page, which still shows members the placeholder on an open slot.
+        isPlaceholderDescription: text => (window.Utils && Utils.isPlaceholderDescription
+            ? Utils.isPlaceholderDescription(text) : !String(text ?? "").trim()),
         pickHostSuggestion, loadHostSuggestion, bookedHostSectionHtml,
         buildInviteMessage, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
         COPY, REASONS, LINKS,

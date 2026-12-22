@@ -14,30 +14,33 @@
     <meta property="og:type" content="website" />
 
     <script src="config.js"></script>
-    <script src="js/translate.js?v=202612051"></script>
-    <script src="js/translations.js?v=202612162"></script>
+    <script src="js/translate.js?v=202612220"></script>
+    <script src="js/translations.js?v=202612231"></script>
     <script src="js/hosts.js?v=9"></script>
-    <script src="js/booking.js?v=202612141"></script>
+    <script src="js/booking.js?v=202612226"></script>
     <script src="js/materials.js?v=202611101"></script>
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <script src="js/open-to-all.js?v=202612111"></script>
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
-    <script src="js/utils.js?v=202612045"></script>
+    <script src="js/utils.js?v=202612228"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/event-card.js?v=202612045"></script>
-    <link rel="stylesheet" href="assets/event-detail_style.css?v=202611111">
+    <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <link rel="stylesheet" href="assets/policy-modal.css?v=20260525">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <script src="js/specials.js?v=202612036"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612048"></script>
+    <script src="js/host-slots.js?v=202612228"></script>
+    <script src="js/share-zone.js?v=202612225"></script>
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
+    <link rel="stylesheet" href="assets/event-page.css?v=202612226">
+    <script src="js/event-page.js?v=202612226"></script>
 </head>
 
-<body>
+<body class="ev-page">
 
     <div id="policyModal" class="modal hidden">
         <div class="modal-content">
@@ -64,19 +67,28 @@
             </div>
         </div>
     </div>
-    <div class="container" id="sessionContainer">Loading...</div>
+    <div class="ev-wrap">
+        <header class="ev-top">
+            <button type="button" class="ev-round" onclick="goBack()" aria-label="Back" data-i18n-aria-label="back">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <p class="ev-top-title" data-i18n="barEvent">Event</p>
+            <div class="ev-top-actions">
+                <span id="lpLangSlot"></span>
+                <button type="button" class="ev-round" onclick="copyLink()" aria-label="Copy link" data-i18n-aria-label="evCopyLink">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                </button>
+                <button type="button" class="ev-round" onclick="shareSession()" aria-label="Share" data-i18n-aria-label="share">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
+                </button>
+            </div>
+        </header>
+        <main class="container" id="sessionContainer"></main>
+    </div>
 
-    <div class="book-bar">
-        <button id="bookBtn" class="book-btn" onclick="event.stopPropagation(); handleBookClick(s.id,s.levelName, s)">
-            Join
-        </button>
-
-        <div id="bookBarNote" class="book-bar-note" hidden></div>
-
-        <button id="cancelBtn" class="cancel-btn" onclick="event.stopPropagation(); cancelBooking(s.id)"
-            style="display:none;" data-i18n="cancelBooking">
-            Cancel Booking
-        </button>
+    <div class="book-bar ev-bar" hidden>
+        <div class="ev-bar-left" id="evBarLeft"></div>
+        <div class="ev-bar-right" id="evBarRight"></div>
     </div>
 
     <div id="membershipModal" class="modal" style="display:none;">
@@ -168,80 +180,10 @@
             return findMeta(s.options.platforms, platform)?.label || platform;
         }
 
-        // Online meeting number/link only come from GET /reading-sessions/:id/meeting,
-        // which answers only for people who booked this session or host it (403
-        // otherwise). Public session data carries just `online.platform`.
-        // In-person venue/location info is public and rendered elsewhere.
-        async function loadMeetingDetails() {
-            const el = document.getElementById("meetingDetails");
-            if (!el || !s) return;
-            const sessionIdAtRequest = s.id;
-
-            let meeting = null;
-            try {
-                const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(s.id)}/meeting?userId=${encodeURIComponent(userId)}`, {
-                    headers: { "X-API-KEY": API_KEY }
-                });
-                if (res.ok) meeting = (await res.json())?.data || null;
-            } catch (err) {
-                console.error("Failed to load meeting details:", err);
-            }
-
-            // The page may have re-rendered (e.g. after booking) while we waited.
-            const current = document.getElementById("meetingDetails");
-            if (!current || !s || s.id !== sessionIdAtRequest) return;
-
-            // Host or booked member, and the backend hasn't added the room yet.
-            if (meeting && meeting.meetingStatus === "pending" && !meeting.meetingNumber && !meeting.meetingUrl) {
-                current.innerHTML = `
-                    <span class="meeting-pending" style="display:inline-flex;align-items:center;gap:6px;color:#5F5F5F;font-weight:600;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-4v12l-6-4z"/></svg>
-                        <span>${escapeHtml(t("meetingLinkComingSoon"))}</span>
-                    </span><br>
-                    <span class="meeting-pending-note" style="font-size:14px;color:#5F5F5F;">${escapeHtml(t("meetingLinkComingSoonNote"))}</span>
-                `;
-                return;
-            }
-
-            if (!meeting || !meeting.meetingNumber && !meeting.meetingUrl) {
-                current.innerHTML = `
-                    ${t("platformLabel")}: ${escapeHtml(platformLabelFor(s.online?.platform))}<br>
-                    🔒 ${t("bookForMeetingDetails")}
-                `;
-                return;
-            }
-
-            const meetingUrl = meeting.meetingUrl
-                ? (/^https?:\/\//i.test(meeting.meetingUrl) ? meeting.meetingUrl : `https://${meeting.meetingUrl}`)
-                : "";
-            const meetingNumber = meeting.meetingNumber || "";
-
-            current.innerHTML = `
-                ${t("platformLabel")}: ${escapeHtml(platformLabelFor(meeting.platform || s.online?.platform))}<br>
-                ${meetingUrl ? `
-                    <a href="${escapeHtml(meetingUrl)}" target="_blank" rel="noopener" class="meeting-link">
-                        ${t("joinViaMeetingLink")}
-                    </a><br>
-                ` : ""}
-                ${meetingNumber ? `
-                    ${t("meetingRoomNumber")}
-                    <span class="meeting-number" data-number="${escapeHtml(meetingNumber)}">
-                        ${escapeHtml(meetingNumber)}
-                        <svg class="copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
-                        </svg>
-                    </span>
-                ` : ""}
-            `;
-            current.querySelector(".meeting-number")?.addEventListener("click", (e) => {
-                copyMeetingNumber(e.currentTarget.getAttribute("data-number"));
-            });
-        }
-
         async function loadSessionById(sessionId) {
             const [sessionRes, eventOptions] = await Promise.all([
-                fetch(`${BASE_URL}/reading-sessions/${sessionId}?locale=en_US`, {
+                // ?userId=: hosts, co-hosts and admins get every question; members the first 3.
+                fetch(`${BASE_URL}/reading-sessions/${sessionId}?locale=en_US${userId ? `&userId=${encodeURIComponent(userId)}` : ""}`, {
                     headers: {
                         "Content-Type": "application/json",
                         "X-API-KEY": API_KEY
@@ -315,49 +257,6 @@
                 .some(h => (h?._id || h?.id || h) === userId);
         }
 
-        // Only "Join" / "Join waitlist" are tappable; status chips just show state.
-        let currentBookAction = null;
-
-        function updateBookBar() {
-            if (s?.startTimeISO && new Date(s.startTimeISO) < new Date()) {
-                document.querySelector(".book-bar").style.display = "none";
-                return;
-            }
-
-            if (!s) return;
-
-            const bookBtn = document.getElementById("bookBtn");
-            const cancelBtn = document.getElementById("cancelBtn");
-            const note = document.getElementById("bookBarNote");
-
-            // myStatus is undefined when the status lookup failed or the user is logged out.
-            const myStatus = s.myStatus ?? (isHostOfSession(s) ? "hosting" : undefined);
-            const action = getSessionAction({ ...s, myStatus }, sessionViewer);
-            currentBookAction = action;
-
-            const isChip = action.variant.startsWith("chip-");
-            bookBtn.className = `book-btn sa-${action.variant}${isChip ? " sa-static" : ""}`;
-            bookBtn.disabled = !!action.disabled;
-            bookBtn.innerHTML = `${action.icon ? ACTION_ICONS[action.icon] : ""}<span>${action.label}</span>`;
-
-            let noteHtml = "";
-            if (myStatus === "hosting" && !s.canceledAt) {
-                noteHtml = `${cardText("hostHelpQuestion", "Need help with hosting?")} <a href="join-us.html">${cardText("hostHelpLink", "Just let us know!")}</a>`;
-            } else if (action.subtext) {
-                noteHtml = action.subtext + (action.whyLink
-                    ? ` · <a href="${action.whyLink}" target="_blank" rel="noopener">${cardText("why", "Why?")}</a>`
-                    : "");
-            }
-            note.innerHTML = noteHtml;
-            note.hidden = !noteHtml;
-
-            // Cancel only for a confirmed booking. If the status couldn't be
-            // loaded, keep the old behaviour so members can still cancel.
-            const showCancel = !!userId && !s.canceledAt
-                && (myStatus === "booked" || myStatus === undefined);
-            cancelBtn.style.display = showCancel ? "inline-block" : "none";
-        }
-
         function firstHostName(session) {
             const h = (session.hostObjects || session.hosts || [])[0];
             return h?.profile?.displayName || h?.displayName || h?.name || "";
@@ -372,330 +271,6 @@
             materialsScrollPending = false;
             section.scrollIntoView({ block: "start" });
             section.focus({ preventScroll: true });
-        }
-
-        function renderSession() {
-            updateBookBar();
-
-            if (!s) {
-                container.innerHTML = "<p>Session not found.</p>";
-                return;
-            }
-
-            document.title = `${s.title} | Lingping Club`;
-
-            const isOnline = s?.levelName?.toLowerCase().includes("online");
-            // No host yet, still to come, not cancelled → members can claim it (js/host-slots.js).
-            const openSlot = !!window.HostSlots && HostSlots.isOpenSlot(s);
-
-            const fullDescHTML = (s.fullDescription || s.description)
-                .split("\n")
-                .map(line => `<p>${linkify(line)}</p>`)
-                .join("");
-
-            container.innerHTML = `
-                <div class="detail-topbar">
-                    <div class="lp-backbar">
-                        <button type="button" class="lp-back" aria-label="Back" onclick="goBack()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-                        <h1 class="lp-backbar-title">${t("barEvent")}</h1>
-                    </div>
-                    <div class="topbar-actions">
-                        <button class="icon-btn" onclick="copyLink()" aria-label="Copy link" title="Copy link">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-                            </svg>
-                        </button>
-                        <button class="share-btn" onclick="shareSession()" aria-label="Share">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"></path>
-                                <polyline points="16 6 12 2 8 6"></polyline>
-                                <line x1="12" y1="2" x2="12" y2="15"></line>
-                            </svg>
-                            ${t("share")}
-                        </button>
-                    </div>
-                </div>
-                <img class="event-photo" src="${s.photoUrl || 'https://via.placeholder.com/480x200'}">
-                ${openSlot
-                    ? `<div class="hs-detail-titlerow"><h1>${s.title}</h1>${HostSlots.openPillHtml()}</div>`
-                    : `<h1>${s.title}</h1>`}
-
-                <!-- Time -->
-                <div class="section">
-                    <div class="label">${t("labelTime")}</div>
-                    <div class="sub">
-                        ${Utils.formatDate(s.date)} · ${s.time} (${Utils.sessionZoneName(s)})
-                    </div>
-                </div>
-
-                ${isOnline
-                    ? `
-                <!-- Meeting (Online only) -->
-                <div class="section">
-                    <div class="label">${t("labelJoinOnline")}</div>
-
-                    ${userId
-                        ? `<div class="sub" id="meetingDetails" style="margin-top:10px;">${t("loading")}</div>`
-                        : `
-                        <div class="sub">
-                            ${t("loginForMeetingDetails")}
-                        </div>
-                            `
-                    }
-                </div>
-                        `
-                    : `
-                <!-- Location (Offline only) -->
-                <div class="section">
-                    <div class="label">${t("labelLocation")}</div>
-                    <div class="sub event-location">
-                        ${s.locationUrl
-                        ? `📍 <a href="${s.locationUrl}" target="_blank" rel="noopener">${s.location || t("viewLocation")}</a>`
-                        : `📍 ${s.location || t("locationTBA")}`
-                    }
-                    </div>
-                </div>
-                        `
-                }
-
-                <!-- Host -->
-                <div class="section">
-                    <div class="label" id="hostsLabel">${t("labelWith")}</div>
-                    <div id="hostsContainer"></div>
-                </div>
-
-                <!-- Cost (shown only when the session has a cost field) -->
-                <div class="section" id="costSection" hidden>
-                    <div class="cost-block">
-                        <div class="cost-header">
-                            <span class="cost-icon">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
-                            </span>
-                            <span data-i18n="costHeading">This event costs extra</span>
-                        </div>
-                        <div class="cost-subtext" data-i18n="costSubtext">
-                            Not covered by your Lingping membership — paid directly to the venue.
-                        </div>
-                        <div class="cost-amount-row">
-                            <span data-i18n="costPerPerson">Cost per person</span>
-                            <strong id="costAmount"></strong>
-                        </div>
-                        <div id="costModeContent"></div>
-                    </div>
-                </div>
-
-                <!-- Language & level -->
-                <div class="section">
-                    <div class="label">${t("labelPerfectFor")}</div>
-                    <div>${renderLanguageChipsForEventDetails(s.languages, s.options)}</div>
-                </div>
-
-                <!-- Format -->
-                <div class="section">
-                    <div class="label">${t("labelWhatWeDo")}</div>
-                    <div class="chip-row">${renderFormatChips(s.categories, s.options)}</div>
-                </div>
-
-                ${window.Materials ? Materials.detailSectionHtml(s.materials, firstHostName(s)) : ""}
-
-                <!-- Description -->
-                <div class="section">
-                    <div class="label">${t("labelOurTheme")}</div>
-                    <div class="description">${fullDescHTML}</div>
-                </div>
-
-                <!-- Attendees -->
-                <div id="attendeesSection" class="section">
-                    <div class="label">${t("labelAttendees")}</div>
-                    <div class="sub">${t("loading")}</div>
-                </div>
-            `;
-
-            scrollToMaterialsOnce();
-
-            const hostsContainer = document.getElementById("hostsContainer");
-            const hostsLabel = document.getElementById("hostsLabel");
-
-            if (hostsLabel) {
-                if (s.hostObjects && s.hostObjects.length) {
-                    const namesHtml = s.hostObjects.map(h => `
-                        <span class="host-link" onclick="event.stopPropagation(); viewProfile('${h._id}')">${h.profile?.displayName || h.displayName || 'Host'}</span>
-                    `).join(", ");
-                    hostsLabel.innerHTML = `${t("hostedBy")} ${namesHtml} ${t("hostedByEnd")}`;
-                } else {
-                    hostsLabel.textContent = t("labelWith");
-                }
-            }
-
-            if (s.hostObjects && s.hostObjects.length) {
-                hostsContainer.innerHTML = s.hostObjects.map(h => {
-                    const profile = h.profile || {};
-                    const bio = profile.bio || "";
-
-                    const words = bio.split(/\s+/).filter(Boolean);
-                    const shortBio = words.length
-                        ? words.slice(0, 20).join(" ") + (words.length > 20 ? "..." : "")
-                        : "";
-
-                    return `
-            <div class="host-card">
-                <img
-                    src="${profile.profilePic || 'assets/logos/lingping_logo.png'}"
-                    alt="${profile.displayName || h.displayName || 'Host'}"
-                    class="host-avatar"
-                    style="cursor:pointer;"
-                    onclick="openPhoto('${profile.profilePic || 'assets/logos/lingping_logo.png'}')"
-                />
-
-                <div class="host-info">
-                    <div
-                        class="host-name host-link"
-                        onclick="event.stopPropagation(); viewProfile('${h._id}')"
-                    >
-                        ${profile.displayName || h.displayName || 'Host'}
-                    </div>
-
-                    ${shortBio ? `
-                        <div class="host-desc">${shortBio}</div>
-                    ` : ""}
-
-                    <div class="host-help" onclick="openHostHelpPopup()" style="cursor:pointer;">
-                        <strong>${t("needHelpFinding")}</strong>
-                    </div>
-                </div>
-            </div>
-        `;
-                }).join("");
-            } else if (openSlot) {
-                hostsContainer.innerHTML = HostSlots.detailHostCardHtml(s);
-            } else {
-                hostsContainer.innerHTML = `<div class="sub">${t("hostTBA")}</div>`;
-            }
-
-            renderEventCost(s);
-
-            // Renders the "This event costs extra" section, shown only when
-            // s.cost is set (events fully covered by membership have none).
-            // Prepayment isn't built yet — prepayRequired/prepayOptional render
-            // their buttons as inert placeholders (no onclick) until a real
-            // checkout exists, matching the event-list/Confirm-Booking scope.
-            function renderEventCost(s) {
-                const costSection = document.getElementById("costSection");
-                const cost = formatEventCost(s.cost);
-
-                if (!cost) {
-                    costSection?.setAttribute("hidden", "");
-                    return;
-                }
-
-                costSection?.removeAttribute("hidden");
-                document.getElementById("costAmount").textContent = cost.amountLabel;
-
-                const modeContent = document.getElementById("costModeContent");
-
-                if (cost.paymentMode === "prepayRequired") {
-                    // TODO: wire this button up to a real payment/checkout flow once built.
-                    modeContent.innerHTML = `
-                        <div class="cost-note-label">${t("costPrepayRequiredLabel")}</div>
-                        <button class="cost-btn cost-btn-primary" disabled>
-                            ${t("costPayAmountNowBtn").replace("{amount}", cost.amountLabel)}
-                        </button>
-                    `;
-                } else if (cost.paymentMode === "prepayOptional") {
-                    // TODO: wire "Prepay now" up to a real payment/checkout flow once built.
-                    modeContent.innerHTML = `
-                        <div class="cost-btn-row">
-                            <button class="cost-btn cost-btn-outline">${t("costPrepayNowBtn")}</button>
-                            <button class="cost-btn cost-btn-neutral">${t("costPayAtVenueBtn")}</button>
-                        </div>
-                        <div class="cost-helper">${t("costPrepayOptionalHelper")}</div>
-                    `;
-                } else {
-                    modeContent.innerHTML = `
-                        <div class="cost-note">
-                            <span class="cost-icon">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                            </span>
-                            <span>${t("costPayOnSpotNote")}</span>
-                        </div>
-                    `;
-                }
-            }
-
-            loadAttendees();
-            if (userId && document.getElementById("meetingDetails")) loadMeetingDetails();
-        }
-
-        // Hoisted out of renderSession() (instead of nested inside it) so it's
-        // a page-level global — js/booking.js's bookSession() calls this
-        // directly after a successful booking to refresh the attendee list
-        // and seat count immediately, without a full page reload.
-        async function loadAttendees() {
-            try {
-                const res = await fetch(`${BASE_URL}/reading-sessions/${s.id}/attendees`, {
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-API-KEY": API_KEY
-                    }
-                });
-
-                const json = await res.json();
-
-                const section = document.getElementById("attendeesSection");
-
-                if (json.status && json.data.length > 0) {
-
-                    const joined = s.maxParticipants - s.seatsLeft;
-                    const left = s.seatsLeft;
-
-                    let seatText = "";
-
-                    if (left === 0) {
-                        seatText = `${joined} ${t("joinedFull")}`;
-                    } else if (left === 1) {
-                        seatText = `${joined} ${t("joinedSeatLeft")}`;
-                    } else {
-                        seatText = `${joined} ${t("joinedSeatsLeft").replace("{n}", left)}`;
-                    }
-                    section.innerHTML = `
-                <div class="label">
-                    ${t("peopleYoullMeet")} (${seatText})
-                </div>
-
-                <div class="sub">
-                    ${t("tapToKnowMembers")}
-                </div>
-
-                <div class="attendee-list">
-                    ${json.data.map(a => `
-                        <div class="attendee-row">
-                            <img
-                                class="attendee-avatar"
-                                src="${a.profile?.profilePic || 'assets/logos/lingping_logo.png'}"
-                                alt="${a.profile?.displayName || a.name}"
-                                onclick="viewProfile('${a.userId}')"
-                            />
-
-                            <span
-                                class="attendee-link"
-                                onclick="viewProfile('${a.userId}')"
-                            >
-                                ${a.profile?.displayName?.trim() || a.name}
-                            </span>
-                        </div>
-                    `).join("")}
-                </div>
-            `;
-                } else {
-                    section.innerHTML = `
-                <div class="label">${t("peopleYoullMeet")}</div>
-                <div class="sub">${t("beFirstToJoin")}</div>
-            `;
-                }
-            } catch (err) {
-                console.error(err);
-            }
         }
 
         function viewProfile(userId) {
@@ -723,9 +298,9 @@
 
         // The host's own session: Share and Copy link use the personal invite
         // message from the You're hosting screen (HostSlots.buildInviteMessage).
-        function hostInviteMessage() {
+        function hostInviteMessage(zone) {
             const hosting = s && (s.myStatus === "hosting" || isHostOfSession(s));
-            return hosting && window.HostSlots ? HostSlots.buildInviteMessage(s, s.options) : null;
+            return hosting && window.HostSlots ? HostSlots.buildInviteMessage(s, s.options, zone) : null;
         }
 
         async function copyText(text) {
@@ -824,20 +399,22 @@
             return timeStr;
         }
 
-        function buildShareText() {
+        // zone: { tz, place } from ShareZone.pick (the friends' country), or none.
+        function buildShareText(zone) {
             const isOnline = s?.levelName?.toLowerCase().includes("online");
+            const inZone = zone?.tz && window.ShareZone ? ShareZone.when(s, zone, "en-US") : null;
 
             const lines = [
                 "🌏 Join Lingping Club! Meet people from different backgrounds, explore the world through stories, and discover new perspectives.",
                 "",
                 `💬 Topic: ${s.title}`,
                 ...formatLanguageLevelLines(),
-                `📅 ${formatShareDate(s.date)}`,
-                `🕗 ${formatShareTimeRange(s.time)} (${Utils.sessionZoneName(s)})`,
+                `📅 ${inZone ? inZone.date : formatShareDate(s.date)}`,
+                inZone ? `🕗 ${inZone.time} (${inZone.zoneName})` : `🕗 ${formatShareTimeRange(s.time)} (${Utils.sessionZoneName(s)})`,
             ];
 
             if (isOnline) {
-                lines.push(`🌐 Time zone: ${Utils.getUserTimeZone()}`);
+                if (!inZone) lines.push(`🌐 Time zone: ${Utils.getUserTimeZone()}`);
 
                 // Never put the meeting number in shared text — only booked
                 // members get it (via the /meeting endpoint on this page).
@@ -869,8 +446,11 @@
         async function shareSession() {
             if (!s) return;
 
-            const invite = hostInviteMessage();
-            const text = invite || buildShareText();
+            // "Where are your friends?" first (js/share-zone.js): the time is written in their zone.
+            const zone = window.ShareZone ? await ShareZone.pick(s) : undefined;
+            if (zone === null) return; // closed the picker
+            const invite = hostInviteMessage(zone);
+            const text = invite || buildShareText(zone);
 
             if (navigator.share) {
                 try {
@@ -957,6 +537,7 @@
             }
         }
 
+        container.innerHTML = evSkeletonHtml();
         init();
 
         // Back/forward cache restores the old page as-is; refresh it too.

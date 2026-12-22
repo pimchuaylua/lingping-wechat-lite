@@ -199,6 +199,16 @@ window.Utils = {
         return this._tr(key, city);
     },
 
+    // The description open slots come with ("Details to be announced. Our host will
+    // share the topic…", "TBD", "NA", …) or nothing: a host has to write their own.
+    isPlaceholderDescription(text) {
+        const t = String(text ?? "").trim();
+        return !t
+            || /^(na|n\/a|tbd|tba)\.?$/i.test(t)
+            || /^details\s+(tbd|tba|to be announced)\b/i.test(t)
+            || /^to be announced\b/i.test(t);
+    },
+
     _tr(key, fallback) {
         if (typeof window.t !== "function") return fallback;
         const v = window.t(key);

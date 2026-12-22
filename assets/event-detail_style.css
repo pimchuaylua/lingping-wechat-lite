@@ -754,3 +754,7 @@ h1 {
     font-size: 12px;
     color: #92400E;
 }
+/* "Questions to explore" the host saved (event-detail.html). */
+.ev-qs-sub { margin: 0 0 8px; font-size: 14px; color: #5E584F; }
+.ev-qs { margin: 0; padding-left: 22px; }
+.ev-qs li { margin: 0 0 6px; line-height: 1.5; }
