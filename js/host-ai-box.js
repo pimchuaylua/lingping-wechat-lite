@@ -10,7 +10,7 @@
  *                                    // add (Duplicate): { mode: "B", copied: true, qs } with the old session's questions
  *       onChange                     // called after anything the host types or gets back
  *   });
- *   box.questions()   → string[] to send, or undefined (states A, C, D)
+ *   box.questions()   → string[] to send, or undefined (A; C / D unless they wrote their own on claim)
  *   box.title(), box.desc()          claim only
  *   box.requireTitle(message)        claim: state A without a title → state C + inline error
  *   box.requireDesc(message)         claim: same for the description (required)
@@ -91,6 +91,7 @@
             title: saved.title ?? opts.title ?? "",
             desc: saved.desc ?? opts.desc ?? "",
             qs: Array.isArray(saved.qs) ? saved.qs : [],    // [{ text, spare, side, edits: { text, spare } }]
+            ownQs: [0, 1, 2].map(i => String((saved.ownQs || [])[i] || "")), // claim C / D: their own questions (optional)
             preparing: false,
             token: 0,                            // bumps on "No thanks", so a late reply is ignored
             cooldownUntil: 0,
@@ -127,6 +128,27 @@
                         placeholder="${esc(tr("habDescPlaceholder", "What will you talk about? A line or two is enough."))}"></textarea>
                     <p class="hc-error hab-error" id="descError"${S.descError ? "" : " hidden"}>${esc(S.descError)}</p>
                 </div>`;
+        }
+
+        // claim C / D: up to 3 questions of their own, optional. Placeholders show the idea.
+        function ownQuestionsHtml() {
+            const ph = [
+                tr("habOwnQ1", "What's your hometown like?"),
+                tr("habOwnQ2", "How has it shaped who you are?"),
+                tr("habOwnQ3", "Where do you live now? How is it different from your hometown?")
+            ];
+            return `
+                <fieldset class="hab-field hab-own">
+                    <legend class="hab-label">${esc(tr("habQuestions", "Questions to explore"))} <span class="hab-opt">${esc(tr("hsOptional", "(optional)"))}</span></legend>
+                    <ol class="hab-own-list">
+                        ${ph.map((p, i) => `
+                        <li class="hab-own-q">
+                            <span class="hab-qn" aria-hidden="true">${i + 1}</span>
+                            <textarea class="hab-input hab-own-text" rows="1" maxlength="${Q_MAX}" data-own="${i}"
+                                aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}" placeholder="${esc(p)}"></textarea>
+                        </li>`).join("")}
+                    </ol>
+                </fieldset>`;
         }
 
         function helpButtonHtml(disabled, describedBy) {
@@ -178,11 +200,11 @@
                     ${page === "add" && !saved.copied ? `<p class="hab-foot">${esc(tr("habFilledBelow", "We've filled in your title and description below too. Change anything you like."))}</p>` : ""}`;
             } else if (S.mode === "C") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() : ""}
+                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ""}
                     <button type="button" class="hab-link" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>`;
             } else if (S.mode === "D") {
                 html = `
-                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() : ""}
+                    ${page === "claim" ? titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml() : ""}
                     <button type="button" class="hab-btn" disabled aria-describedby="habRegion">${esc(tr("habHelp", "Help me prepare"))}</button>
                     <p class="hab-region" id="habRegion">${INFO}<span>${esc(tr("habRegion", "This feature is not available in your country or region. You can still prepare your own questions."))}</span></p>`;
             }
@@ -204,6 +226,7 @@
             if (desc) { desc.value = S.desc; }
             const habDesc = el.querySelector("#habDesc");
             if (habDesc && opts.descEl) habDesc.value = opts.descEl.value;
+            el.querySelectorAll("[data-own]").forEach(ta => { ta.value = S.ownQs[+ta.dataset.own]; requestAnimationFrame(() => autoGrow(ta)); });
             el.querySelectorAll("[data-q]").forEach(ta => { ta.value = shown(S.qs[+ta.dataset.q]); requestAnimationFrame(() => autoGrow(ta)); });
             refreshButton();
         }
@@ -280,6 +303,11 @@
                 }
             }
 
+            el.querySelectorAll("[data-own]").forEach(ta => ta.addEventListener("input", () => {
+                S.ownQs[+ta.dataset.own] = ta.value;
+                autoGrow(ta);
+                changed();
+            }));
             el.querySelectorAll("[data-q]").forEach(ta => ta.addEventListener("input", () => {
                 const q = S.qs[+ta.dataset.q];
                 q.edits[q.side] = ta.value;
@@ -386,6 +414,10 @@
 
         const api = {
             questions() {
+                if (page === "claim" && (S.mode === "C" || S.mode === "D")) {
+                    const own = S.ownQs.map(q => q.trim()).filter(Boolean).map(q => q.slice(0, Q_MAX));
+                    return own.length ? own : undefined;
+                }
                 if (S.mode !== "B") return undefined;
                 const list = S.qs.map(q => shown(q).trim()).filter(Boolean).map(q => q.slice(0, Q_MAX));
                 return list.length ? list : undefined;
@@ -419,7 +451,7 @@
             },
             setDescError,
             snapshot() {
-                return { mode: S.mode, idea: S.idea, title: S.title, desc: S.desc, qs: S.mode === "B" ? S.qs : [] };
+                return { mode: S.mode, idea: S.idea, title: S.title, desc: S.desc, qs: S.mode === "B" ? S.qs : [], ownQs: S.ownQs };
             }
         };
 
