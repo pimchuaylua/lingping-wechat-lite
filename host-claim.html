@@ -69,6 +69,7 @@
             const sessionId = new URLSearchParams(location.search).get("sessionId");
             const root = document.getElementById("claimRoot");
             const DRAFT_KEY = "lp_hostClaimDraft";
+            const DESC_MIN_WORDS = 20; // when they write it themselves
             const TOPIC_MIN = 3, TOPIC_MAX = 80, DESC_MAX = 300; // saved as fullDescription (max 500 on the server)
             let options = null;
             let session = null; // raw GET /reading-sessions/:id
@@ -359,7 +360,12 @@
 
                 const topicMsg = !topic ? tr("hsErrTopic")
                     : topic.length < TOPIC_MIN ? tr("hsErrTopicShort", { min: TOPIC_MIN }) : "";
-                const descMsg = H.isPlaceholderDescription(desc) ? tr("hsErrDesc", "Add a short description") : "";
+                // Written on their own (not by the AI): at least 20 words, the same rule as add-event.
+                const descWords = desc.split(/\s+/).filter(Boolean).length;
+                const manual = aiBox.mode() === "C" || aiBox.mode() === "D";
+                const descMsg = H.isPlaceholderDescription(desc) ? tr("hsErrDesc", "Add a short description")
+                    : manual && descWords < DESC_MIN_WORDS ? tr("eeDescMinWords", { min: DESC_MIN_WORDS, n: descWords })
+                    : "";
                 const urlMsg = locationUrl && !isWebUrl(locationUrl) ? tr("hsErrUrl") : "";
                 // Still on "What are you curious about?" with no title: show the title field.
                 const topicEl = topicMsg
