@@ -427,9 +427,15 @@ function renderQuestions() {
         n.className = "ev-qn";
         n.setAttribute("aria-hidden", "true");
         n.textContent = String(i + 1);
+        // Up to three lines (session language, pronunciation, English), each its own line.
         const text = document.createElement("span");
         text.className = "ev-qt";
-        text.textContent = q;
+        String(q).split("\n").map(x => x.trim()).filter(Boolean).forEach((line, li2) => {
+            const part = document.createElement("span");
+            part.className = li2 === 0 ? "ev-qt-main" : "ev-qt-more";
+            part.textContent = line;
+            text.appendChild(part);
+        });
         li.append(n, text);
         ol.appendChild(li);
     });

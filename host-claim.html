@@ -37,8 +37,8 @@
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612236">
-    <script src="js/host-ai-box.js?v=202612236"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612237">
+    <script src="js/host-ai-box.js?v=202612237"></script>
 </head>
 
 <body class="hs-page">
@@ -70,7 +70,7 @@
             const root = document.getElementById("claimRoot");
             const DRAFT_KEY = "lp_hostClaimDraft";
             const DESC_MIN_WORDS = 20; // when they write it themselves
-            const TOPIC_MIN = 3, TOPIC_MAX = 80, DESC_MAX = 300; // saved as fullDescription (max 500 on the server)
+            const TOPIC_MIN = 3, TOPIC_MAX = 200, DESC_MAX = 700; // saved as fullDescription (max 700 on the server)
             let options = null;
             let session = null; // raw GET /reading-sessions/:id
             const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -214,6 +214,8 @@
 
                 aiBox = HostAiBox.mount(document.getElementById("aiBox"), {
                     page: "claim",
+                    // The slot's language: not English → that language + English.
+                    language: () => HostAiBox.sessionLanguage((s.languages || []).map(l => l.language), options),
                     title: draft.topic || "",
                     desc: draft.desc || "",
                     saved: draft.ai,

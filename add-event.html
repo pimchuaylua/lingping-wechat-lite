@@ -28,10 +28,10 @@
     <script src="js/open-to-all.js?v=202612111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612236">
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612237">
     <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
     <script src="js/language-flags.js?v=202612236"></script>
-    <script src="js/host-ai-box.js?v=202612236"></script>
+    <script src="js/host-ai-box.js?v=202612237"></script>
     <style>
         /* Top of the form: "Which language?" + "What are you curious about?" as two cards,
            in one 720px column with the rest of the form. */
@@ -508,9 +508,10 @@
         let aiBox = null;
         // The draft is written in the first language picked under Languages & Levels
         // (its English name, e.g. "Spanish"); none picked: the language of the idea.
+        // Two languages when it isn't English: the first non-English one picked + English.
+        // Only English → "English"; Any language → left out (the language of the idea).
         function aiLanguage() {
-            const value = langBlocks.map(b => b.language).find(Boolean);
-            return (eventOptions.languages || []).find(l => l.value === value)?.label || undefined;
+            return HostAiBox.sessionLanguage(langBlocks.map(b => b.language), eventOptions);
         }
         // A duplicated session brings its questions along (state B, already filled in).
         function mountAiBox() {
@@ -551,7 +552,7 @@
 
         // The box has its own Title / Description (like host-claim), so the form's are hidden:
         // nothing shows twice. createSession() copies the box's values into them.
-        const AI_BOX_DESC_MAX = 2000;
+        const AI_BOX_DESC_MAX = 700; // the server's fullDescription limit
         function hideOwnTitleAndDesc() {
             ['title_en', 'fullDescription_en'].forEach(id => {
                 const section = document.getElementById(id)?.closest('.section');

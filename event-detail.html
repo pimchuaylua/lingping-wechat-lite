@@ -36,8 +36,8 @@
     <script src="js/share-zone.js?v=202612225"></script>
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
-    <link rel="stylesheet" href="assets/event-page.css?v=202612226">
-    <script src="js/event-page.js?v=202612226"></script>
+    <link rel="stylesheet" href="assets/event-page.css?v=202612237">
+    <script src="js/event-page.js?v=202612237"></script>
 </head>
 
 <body class="ev-page">
@@ -426,7 +426,8 @@
                 lines.push(`📍 Location: ${s.location || "TBA"}`);
             }
 
-            const descExcerpt = truncateWords(s.fullDescription || s.description, 30);
+            // Two-language descriptions: only the first paragraph (the session language).
+            const descExcerpt = truncateWords(String(s.fullDescription || s.description || "").split(/\n\s*\n/)[0], 30);
             if (descExcerpt) {
                 lines.push("");
                 lines.push("📖 About the session");

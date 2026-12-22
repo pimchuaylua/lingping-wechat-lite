@@ -27,7 +27,9 @@
  * AI text only ever goes in with .value / .textContent.
  */
 (function () {
-    const IDEA_MIN = 2, IDEA_MAX = 500, TITLE_MAX = 80, DESC_MAX = 300, Q_MAX = 200;
+    // Two-language drafts: title "thai (english)", description in two paragraphs,
+    // questions up to three lines (session language, pronunciation, English). Same limits as the server.
+    const IDEA_MIN = 2, IDEA_MAX = 500, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
     const COOLDOWN_MS = 5000;
     const TIMEOUT_MS = 30000;
 
@@ -238,7 +240,7 @@
             const topic = el.querySelector("#topic");
             if (topic) topic.value = S.title;
             const desc = el.querySelector("#desc");
-            if (desc) { desc.value = S.desc; }
+            if (desc) { desc.value = S.desc; requestAnimationFrame(() => autoGrow(desc)); }
             el.querySelectorAll("[data-own]").forEach(ta => { ta.value = S.ownQs[+ta.dataset.own]; requestAnimationFrame(() => autoGrow(ta)); });
             el.querySelectorAll("[data-q]").forEach(ta => { ta.value = shown(S.qs[+ta.dataset.q]); requestAnimationFrame(() => autoGrow(ta)); });
             refreshButton();
@@ -294,6 +296,7 @@
             const desc = el.querySelector("#desc");
             desc?.addEventListener("input", () => {
                 S.desc = desc.value;
+                autoGrow(desc);
                 if (S.descError && desc.value.trim()) setDescError("");
                 changed();
             });
@@ -474,5 +477,16 @@
         return api;
     }
 
-    window.HostAiBox = { mount };
+    // The AI's session language as its English name ("Thai"): the first non-English
+    // language; only English → "English"; none → undefined (the language of the idea).
+    function sessionLanguage(codes, options) {
+        const list = [...new Set((codes || []).filter(Boolean))];
+        if (!list.length) return undefined;
+        const code = list.find(c => c !== "en") || "en";
+        const fromOptions = (options?.languages || []).find(l => l.value === code)?.label;
+        const NAMES = { en: "English", th: "Thai", zh: "Chinese", yue: "Cantonese", ja: "Japanese", es: "Spanish", fr: "French", ru: "Russian", it: "Italian", de: "German", ko: "Korean" };
+        return NAMES[code] || fromOptions || code;
+    }
+
+    window.HostAiBox = { mount, sessionLanguage };
 })();

@@ -119,3 +119,8 @@
 .hab-own-q { display: flex; align-items: flex-start; gap: 10px; }
 .hab-own-q .hab-qn { margin-top: 12px; }
 .hab-own-text { flex: 1; min-width: 0; resize: none; overflow: hidden; padding-top: 12px; padding-bottom: 12px; line-height: 1.4; }
+
+/* Two-language drafts: the description and questions grow to fit their text (no inner scroll). */
+.hab-textarea#desc { resize: none; overflow: hidden; }
+.hab-qtext, .hab-own-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hab-input { overflow-wrap: anywhere; }
