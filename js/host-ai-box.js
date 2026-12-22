@@ -106,6 +106,24 @@
         el.style.height = `${el.scrollHeight}px`;
     }
 
+    // The idea box: tall enough for the whole placeholder, and grows with longer text.
+    function fitIdea(ta) {
+        if (!ta || !ta.offsetWidth) return;
+        if (ta._phW !== ta.offsetWidth) { // measure the placeholder once per width
+            const v = ta.value;
+            ta.value = ta.placeholder;
+            ta.style.height = "auto";
+            ta._phH = ta.scrollHeight;
+            ta.value = v;
+            ta._phW = ta.offsetWidth;
+        }
+        ta.style.height = "auto";
+        const border = ta.offsetHeight - ta.clientHeight; // height includes the border
+        ta.style.height = `${Math.max(ta._phH, ta.scrollHeight) + border}px`;
+    }
+
+    window.addEventListener("resize", () => document.querySelectorAll("#habIdea").forEach(fitIdea));
+
     function mount(el, opts = {}) {
         const page = opts.page === "add" ? "add" : "claim";
         const descMax = opts.descMax || DESC_MAX;
@@ -213,7 +231,7 @@
                 html = `
                     <h2 class="hab-h" id="habHeading" tabindex="-1"><label for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label></h2>
                     <p class="hab-sub" id="habIdeaHint">${esc(tr("habShareIdea", "Share your idea and we'll help you prepare a good conversation."))}</p>
-                    <textarea class="hab-textarea hab-idea" id="habIdea" rows="3" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
+                    <textarea class="hab-textarea hab-idea" id="habIdea" rows="6" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
                         placeholder="${esc(tr("habIdeaPh", "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, which foods from your country are overrated by foreigners, and how the food you grew up with has shaped your food preferences."))}"></textarea>
                     ${chips}
                     <div class="hab-actions">
@@ -270,7 +288,7 @@
         function fill() {
             el.querySelectorAll("[data-topic]").forEach(b => { b.textContent = S.topics[+b.dataset.topic]; });
             const idea = el.querySelector("#habIdea");
-            if (idea) idea.value = S.idea;
+            if (idea) { idea.value = S.idea; requestAnimationFrame(() => fitIdea(idea)); }
             const topic = el.querySelector("#topic");
             if (topic) topic.value = S.title;
             const desc = el.querySelector("#desc");
@@ -309,13 +327,14 @@
 
         function wire() {
             const idea = el.querySelector("#habIdea");
-            idea?.addEventListener("input", () => { S.idea = idea.value; refreshButton(); changed(); });
+            idea?.addEventListener("input", () => { S.idea = idea.value; fitIdea(idea); refreshButton(); changed(); });
             idea?.addEventListener("keydown", e => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); prepare(); }
             });
             el.querySelectorAll("[data-topic]").forEach(b => b.addEventListener("click", () => {
                 S.idea = S.topics[+b.dataset.topic];
                 idea.value = S.idea;
+                fitIdea(idea);
                 idea.focus();
                 refreshButton();
                 changed();
