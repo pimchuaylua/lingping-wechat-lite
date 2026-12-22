@@ -5,6 +5,7 @@
  *       page: "claim" | "add",
  *       category,                    // "discussion" | "language" | undefined (sent to the AI)
  *       language,                    // optional () => "Spanish" | undefined: the draft's language
+ *       levels,                      // optional () => ["beginner", …]: that language's levels (simple language for beginners)
  *                                    // (none: the language of the idea)
  *       title, desc,                 // starting values of the box's own Title / Description
  *       descMax,                     // optional: Description maxlength (default 300)
@@ -14,6 +15,7 @@
  *                                    // handles the questions; the page keeps its own Title / Description
  *       ideaSeed,                    // questionsOnly: () => the session's title + description. Help me prepare
  *                                    // sends it straight away (no idea step); empty → the idea step
+ *       onDraft,                     // questionsOnly: (title, description) from the AI, for the page's own fields
  *       onChange                     // called after anything the host types or gets back
  *   });
  *   box.questions()   → string[] to send, or undefined (A; C / D unless they wrote their own on claim)
@@ -33,7 +35,7 @@
 (function () {
     // Two-language drafts: title "thai (english)", description in two paragraphs,
     // questions up to three lines (session language, pronunciation, English). Same limits as the server.
-    const IDEA_MIN = 2, IDEA_MAX = 500, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
+    const IDEA_MIN = 2, IDEA_MAX = 1000, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
     const COOLDOWN_MS = 5000;
     const SLOW_MS = 8000; // then "Still preparing…"
     const TIMEOUT_MS = 30000;
@@ -75,7 +77,8 @@
     }
 
     // `language` (e.g. "Spanish") is what the draft is written in; without it, the idea's language.
-    async function getDraft(idea, category, language) {
+    // levels: the session language's levels (codes); Beginner / Upper Beginner → simple language (A1–A2).
+    async function getDraft(idea, category, language, levels) {
         const { BASE_URL, API_KEY } = window.CONFIG;
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -83,7 +86,7 @@
             const res = await fetch(`${BASE_URL}/ai/session-draft`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-API-KEY": API_KEY },
-                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}), ...(language ? { language: String(language).slice(0, 40) } : {}) }),
+                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}), ...(language ? { language: String(language).slice(0, 40) } : {}), ...(Array.isArray(levels) && levels.length ? { levels } : {}) }),
                 signal: ctrl.signal
             });
             const body = await res.json().catch(() => ({}));
@@ -238,7 +241,7 @@
                 html = `
                     ${ownQuestionsHtml()}
                     <div class="hab-qprep" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
-                        <p class="hab-qprep-note">${esc(tr("habFromTitleDesc", "Get questions from your title and description."))}</p>
+                        <p class="hab-qprep-note">${esc(tr("habFromTitleDesc", "We'll use your title and description to suggest a new title, description and questions."))}</p>
                         ${helpButtonHtml(false)}
                         <p class="hab-msg" id="habMsg" aria-live="polite"></p>
                     </div>`;
@@ -442,7 +445,9 @@
             try {
                 let language;
                 try { language = typeof opts.language === "function" ? opts.language() : opts.language; } catch (e) { }
-                const d = await getDraft(idea, opts.category, language);
+                let levels;
+                try { levels = typeof opts.levels === "function" ? opts.levels() : opts.levels; } catch (e) { }
+                const d = await getDraft(idea, opts.category, language, levels);
                 S.preparing = false; S.slow = false; clearTimeout(S.slowTimer);
                 if (token !== S.token) { refreshButton(); return; } // they chose "No thanks" meanwhile
                 applyDraft(d);
@@ -467,9 +472,12 @@
             }));
             // A title the host typed stays; the description always becomes the AI's.
             const desc = clip(d.description, descMax);
-            if (!qOnly) { // questionsOnly: only the questions are used
+            if (!qOnly) {
                 if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
                 if (desc) S.desc = desc;
+            } else if (typeof opts.onDraft === "function") {
+                // questionsOnly: the page's own Title / Description take the AI's too.
+                try { opts.onDraft(clip(d.title, TITLE_MAX), desc); } catch (e) { console.error(e); }
             }
             go("B", "heading");
         }
@@ -574,5 +582,15 @@
         return NAMES[code] || fromOptions || code;
     }
 
-    window.HostAiBox = { mount, sessionLanguage };
+    // The levels of the AI's session language: the first non-English language's, or English's.
+    // pairs: a session's languages, [{ language, proficiencyLevel }] (from the database).
+    function sessionLevels(pairs) {
+        const list = (pairs || []).filter(p => p && p.language);
+        const code = list.map(p => p.language).find(c => c !== "en") || (list.length ? "en" : null);
+        if (!code) return undefined;
+        const levels = [...new Set(list.filter(p => p.language === code).map(p => p.proficiencyLevel).filter(Boolean))];
+        return levels.length ? levels : undefined;
+    }
+
+    window.HostAiBox = { mount, sessionLanguage, sessionLevels };
 })();

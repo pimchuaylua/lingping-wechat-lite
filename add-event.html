@@ -13,7 +13,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612243"></script>
+    <script src="js/translations.js?v=202612245"></script>
     <script src="js/utils.js?v=202612235"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612243">
     <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
     <script src="js/language-flags.js?v=202612236"></script>
-    <script src="js/host-ai-box.js?v=202612243"></script>
+    <script src="js/host-ai-box.js?v=202612246"></script>
     <style>
         /* Top of the form: "Which language?" + "What are you curious about?" as two cards,
            in one 720px column with the rest of the form. */
@@ -513,6 +513,15 @@
         function aiLanguage() {
             return HostAiBox.sessionLanguage(langBlocks.map(b => b.language), eventOptions);
         }
+        // That language's levels, as picked on the form. None picked: Intermediate and
+        // Advanced–Native ("conversation to fluent"), so the AI writes normal language.
+        const AI_DEFAULT_LEVELS = ['intermediate', 'advanced'];
+        function aiLevels() {
+            const blocks = langBlocks.filter(b => b.language);
+            const code = blocks.map(b => b.language).find(c => c !== 'en') || blocks[0]?.language;
+            const picked = [...new Set(blocks.filter(b => b.language === code).flatMap(b => b.levels))];
+            return picked.length ? picked : AI_DEFAULT_LEVELS;
+        }
         // A duplicated session brings its questions along (state B, already filled in).
         function mountAiBox() {
             if (!window.HostAiBox) return;
@@ -523,6 +532,7 @@
                 aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                     page: 'add',
                     language: aiLanguage,
+                    levels: aiLevels,
                     category: (dupSource.categories || [])[0] || 'discussion',
                     descMax: AI_BOX_DESC_MAX,
                     saved: {
@@ -543,6 +553,7 @@
                 page: 'add',
                 category,
                 language: aiLanguage,
+                levels: aiLevels,
                 descMax: AI_BOX_DESC_MAX,
                 title: titleEl.value,
                 desc: descEl.value
