@@ -127,3 +127,22 @@
 
 /* B: "Start over" back to the idea, everything cleared */
 .hab-reset-row { display: flex; justify-content: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid #EEEEEE; }
+
+/* Preparing: the button stays orange with a spinner, so it doesn't look stuck */
+.hab-btn.hab-btn--busy, .hab-btn.hab-btn--busy:disabled {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    background: #F7A84A; color: #fff; cursor: progress;
+}
+.hab-actions .hab-btn.hab-btn--busy { display: inline-flex; }
+.hab-spinner {
+    flex: none; width: 18px; height: 18px; border-radius: 50%;
+    border: 2.5px solid rgba(255, 255, 255, .45); border-top-color: #fff;
+    animation: hab-spin .8s linear infinite;
+}
+@keyframes hab-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .hab-spinner { animation: hab-pulse 1.6s ease-in-out infinite; border-top-color: rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .6); }
+    @keyframes hab-pulse { 50% { opacity: .35; } }
+}
+/* the first "Preparing…" is for screen readers only (the button already says it) */
+.hab-msg.hab-msg--quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

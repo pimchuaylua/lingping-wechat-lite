@@ -31,6 +31,7 @@
     // questions up to three lines (session language, pronunciation, English). Same limits as the server.
     const IDEA_MIN = 2, IDEA_MAX = 500, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
     const COOLDOWN_MS = 5000;
+    const SLOW_MS = 8000; // then "Still preparing…"
     const TIMEOUT_MS = 30000;
 
     function tr(key, en, vars) {
@@ -171,7 +172,12 @@
         }
 
         function helpButtonHtml(disabled, describedBy) {
-            return `<button type="button" class="hab-btn" id="habPrepare"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${esc(S.preparing ? tr("habPreparing", "Preparing…") : tr("habHelp", "Help me prepare"))}</button>`;
+            return `<button type="button" class="hab-btn" id="habPrepare"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${S.preparing ? busyLabelHtml() : esc(tr("habHelp", "Help me prepare"))}</button>`;
+        }
+
+        // While the AI works (it can take up to 30 s): a spinner, and the button keeps its colour.
+        function busyLabelHtml() {
+            return `<span class="hab-spinner" aria-hidden="true"></span><span>${esc(tr("habPreparingGood", "Preparing a good conversation…"))}</span>`;
         }
 
         function render(focus) {
@@ -261,11 +267,17 @@
             if (!btn || S.mode !== "A") return;
             btn.disabled = S.preparing || S.limitHit || cooling() || S.idea.trim().length < IDEA_MIN;
             btn.setAttribute("aria-busy", String(S.preparing));
-            btn.textContent = S.preparing ? tr("habPreparing", "Preparing…") : tr("habHelp", "Help me prepare");
+            btn.classList.toggle("hab-btn--busy", S.preparing);
+            if (S.preparing) { if (!btn.querySelector(".hab-spinner")) btn.innerHTML = busyLabelHtml(); }
+            else btn.textContent = tr("habHelp", "Help me prepare");
             const msg = el.querySelector("#habMsg");
             if (msg) {
-                msg.textContent = S.preparing ? tr("habPreparing", "Preparing…") : S.error;
+                // Said once for screen readers; after 8 s, a line that it's still working.
+                msg.textContent = S.preparing
+                    ? (S.slow ? tr("habStillPreparing", "Still preparing. This can take up to 30 seconds.") : tr("habPreparingGood", "Preparing a good conversation…"))
+                    : S.error;
                 msg.classList.toggle("hab-msg--error", !S.preparing && !!S.error);
+                msg.classList.toggle("hab-msg--quiet", S.preparing && !S.slow);
             }
         }
 
@@ -365,7 +377,10 @@
             const idea = S.idea.trim();
             if (idea.length < IDEA_MIN) return;
             S.preparing = true;
+            S.slow = false;
             S.error = "";
+            clearTimeout(S.slowTimer);
+            S.slowTimer = setTimeout(() => { if (S.preparing) { S.slow = true; refreshButton(); } }, SLOW_MS);
             refreshButton();
             const token = S.token;
             if (window.Analytics?.track) try { Analytics.track("host_ai_prepare", { page }); } catch (e) { }
@@ -373,11 +388,11 @@
                 let language;
                 try { language = typeof opts.language === "function" ? opts.language() : opts.language; } catch (e) { }
                 const d = await getDraft(idea, opts.category, language);
-                S.preparing = false;
+                S.preparing = false; S.slow = false; clearTimeout(S.slowTimer);
                 if (token !== S.token) { refreshButton(); return; } // they chose "No thanks" meanwhile
                 applyDraft(d);
             } catch (e) {
-                S.preparing = false;
+                S.preparing = false; S.slow = false; clearTimeout(S.slowTimer);
                 if (token !== S.token) { refreshButton(); return; }
                 const code = e.code;
                 if (code === "AI_REGION") return go("D");
