@@ -12,7 +12,8 @@
  *                                    // add (Duplicate): { mode: "B", copied: true, title, desc, qs }
  *       questionsOnly,               // edit-event, a session that already has a topic: the box only
  *                                    // handles the questions; the page keeps its own Title / Description
- *       ideaSeed,                    // optional () => text put in the idea box the first time (questionsOnly)
+ *       ideaSeed,                    // questionsOnly: () => the session's title + description. Help me prepare
+ *                                    // sends it straight away (no idea step); empty → the idea step
  *       onChange                     // called after anything the host types or gets back
  *   });
  *   box.questions()   → string[] to send, or undefined (A; C / D unless they wrote their own on claim)
@@ -232,9 +233,18 @@
                     <div class="hab-reset-row">
                         <button type="button" class="hab-textbtn" id="habReset">${esc(tr("habStartOver", "Start over"))}</button>
                     </div>`;
+            } else if (S.mode === "C" && qOnly) {
+                // A session with its title / description: Help me prepare uses them, no idea step.
+                html = `
+                    ${ownQuestionsHtml()}
+                    <div class="hab-qprep" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
+                        <p class="hab-qprep-note">${esc(tr("habFromTitleDesc", "Get questions from your title and description."))}</p>
+                        ${helpButtonHtml(false)}
+                        <p class="hab-msg" id="habMsg" aria-live="polite"></p>
+                    </div>`;
             } else if (S.mode === "C") {
                 html = `
-                    ${qOnly ? ownQuestionsHtml() : titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
+                    ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
                     <div class="hab-own-row" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
                         <span>${esc(tr("habPreparingOwn", "You're preparing your own."))}</span>
                         <button type="button" class="hab-textbtn" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>
@@ -275,8 +285,9 @@
 
         function refreshButton() {
             const btn = el.querySelector("#habPrepare");
-            if (!btn || S.mode !== "A") return;
-            btn.disabled = S.preparing || S.limitHit || cooling() || S.idea.trim().length < IDEA_MIN;
+            const direct = qOnly && S.mode === "C";
+            if (!btn || !(S.mode === "A" || direct)) return;
+            btn.disabled = S.preparing || S.limitHit || cooling() || (!direct && S.idea.trim().length < IDEA_MIN);
             btn.setAttribute("aria-busy", String(S.preparing));
             btn.classList.toggle("hab-btn--busy", S.preparing);
             if (S.preparing) { if (!btn.querySelector(".hab-spinner")) btn.innerHTML = busyLabelHtml(); }
@@ -341,7 +352,9 @@
                 S.idea = ""; S.qs = []; S.ownQs = ["", "", ""];
                 if (!qOnly) { S.title = ""; S.desc = ""; } // questionsOnly: the page's own title / description stay
                 S.error = ""; S.titleError = ""; S.descError = "";
-                go("A", "habIdea");
+                // questionsOnly: back to the question boxes, where Help me prepare is.
+                if (qOnly) { go("C"); el.querySelector('[data-own="0"]')?.focus(); }
+                else go("A", "habIdea");
                 changed();
             });
 
@@ -405,10 +418,18 @@
 
         /* ---------- the one AI call ---------- */
 
+        // questionsOnly: the session's title + description, as the idea.
+        function seedIdea() {
+            if (typeof opts.ideaSeed !== "function") return "";
+            try { return String(opts.ideaSeed() || "").trim().slice(0, IDEA_MAX); } catch (e) { return ""; }
+        }
+
         async function prepare() {
             if (S.preparing) return; // set before the request: fast taps send one
-            if (S.mode !== "A" || S.limitHit || cooling()) return;
-            const idea = S.idea.trim();
+            const direct = qOnly && S.mode === "C";
+            if ((S.mode !== "A" && !direct) || S.limitHit || cooling()) return;
+            const idea = direct ? seedIdea() : S.idea.trim();
+            if (direct && idea.length < IDEA_MIN) { go("A", "habIdea"); return; } // no title / description yet
             if (idea.length < IDEA_MIN) return;
             S.preparing = true;
             S.slow = false;

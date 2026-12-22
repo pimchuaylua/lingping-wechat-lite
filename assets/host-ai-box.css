@@ -157,3 +157,9 @@
     font: inherit; font-size: 14px; font-weight: 600; color: #8A4B00;
 }
 .hab-clear:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; border-radius: 6px; }
+
+/* edit-event, session with a topic: Help me prepare right under the questions */
+.hab-qprep { margin-top: 14px; padding-top: 12px; border-top: 1px solid #EEEEEE; }
+.hab-qprep[hidden] { display: none; }
+.hab-qprep-note { margin: 0; font-size: 14px; line-height: 1.45; color: #5F6368; }
+.hab-qprep .hab-btn { margin-top: 10px; }
