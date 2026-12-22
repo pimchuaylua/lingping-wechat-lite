@@ -1015,7 +1015,7 @@ const TRANSLATIONS = {
     eeClearDesc: { en: "Clear description", zh: "清空简介", th: "ล้างคำอธิบาย" },
     eeNewTopic: { en: "Clear, start a new topic", zh: "清空，换一个新话题", th: "ล้างทั้งหมด เริ่มหัวข้อใหม่" },
     eeNewTopicConfirm: { en: "Clear the title, description and questions, and start a new topic?", zh: "要清空标题、简介和问题，开始一个新话题吗？", th: "ล้างชื่อ คำอธิบาย และคำถาม แล้วเริ่มหัวข้อใหม่ไหม?" },
-    habFromTitleDesc: { en: "Get questions from your title and description.", zh: "根据你的标题和简介生成问题。", th: "สร้างคำถามจากชื่อและคำอธิบายของคุณ" },
+    habFromTitleDesc: { en: "We'll use your title and description to suggest a new title, description and questions.", zh: "我们会根据你的标题和简介，建议新的标题、简介和问题。", th: "เราจะใช้ชื่อและคำอธิบายของคุณ เพื่อแนะนำชื่อ คำอธิบาย และคำถามใหม่" },
     habCurious: { en: "What are you curious about?", zh: "你对什么感到好奇？", th: "คุณอยากรู้เรื่องอะไร?" },
     habCuriousText: { en: "Tell us about your idea and what you'd like to learn. We'll help you prepare a good conversation!", zh: "说说你的想法，以及你想了解什么。我们会帮你准备一场好的交流！", th: "เล่าไอเดียของคุณและสิ่งที่อยากเรียนรู้ให้เราฟัง แล้วเราจะช่วยเตรียมบทสนทนาดี ๆ ให้!" },
     habIdeaPlaceholder: { en: "Food. I'm curious what food reminds people of home, and I want to learn about food in their cultures…", zh: "美食。我好奇什么食物会让大家想起家乡，也想了解不同文化里的美食……", th: "อาหาร อยากรู้ว่าอาหารอะไรทำให้แต่ละคนคิดถึงบ้าน และอยากรู้จักอาหารในวัฒนธรรมของพวกเขา…" },

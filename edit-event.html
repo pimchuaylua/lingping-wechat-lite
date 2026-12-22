@@ -7,11 +7,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612243"></script>
+    <script src="js/translations.js?v=202612245"></script>
     <script src="js/utils.js?v=202612235"></script>
     <!-- Topic still "to be announced": title + description in the help box, like host-claim -->
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612243">
-    <script src="js/host-ai-box.js?v=202612244"></script>
+    <script src="js/host-ai-box.js?v=202612245"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
@@ -574,6 +574,7 @@
         // Questions for a session that has its topic: their own (the saved ones), or Help me prepare,
         // starting from the session title. Only the questions change.
         let questionsOnlyBox = false;
+        let descFromAi = false;
         function mountQuestionsBox(s) {
             const cats = s.categories || [];
             const qs = (s.questions || []).filter(q => typeof q === 'string' && q.trim());
@@ -585,7 +586,19 @@
                 language: () => HostAiBox.sessionLanguage((s.languages || []).map(l => l.language), s.options),
                 // Help me prepare: the title + description as they are now (no idea step).
                 ideaSeed: () => [document.getElementById('title_en')?.value, document.getElementById('fullDescription_en')?.value].map(v => String(v || '').trim()).filter(Boolean).join('\n'),
-                saved: { mode: 'C', ownQs: qs }
+                saved: { mode: 'C', ownQs: qs },
+                // The AI's title / description replace what's in the fields (Save Changes keeps them).
+                onDraft: (title, desc) => {
+                    const titleEl = document.getElementById('title_en');
+                    const descEl = document.getElementById('fullDescription_en');
+                    if (title && titleEl) titleEl.value = title;
+                    if (desc && descEl) {
+                        descFromAi = true; // an AI description isn't held to 20 words (same as host-claim / add-event)
+                        descEl.value = desc;
+                        updateWordCount(descEl);
+                        clearValidationError(descEl);
+                    }
+                }
             });
         }
 
@@ -714,7 +727,7 @@
                 return;
             }
 
-            if ((!aiBox || questionsOnlyBox) && wordCount < MIN_WORDS) {
+            if ((!aiBox || questionsOnlyBox) && !descFromAi && wordCount < MIN_WORDS) {
                 showValidationError(descriptionEl, T('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: wordCount }));
                 descriptionEl.focus();
                 return;

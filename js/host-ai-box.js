@@ -14,6 +14,7 @@
  *                                    // handles the questions; the page keeps its own Title / Description
  *       ideaSeed,                    // questionsOnly: () => the session's title + description. Help me prepare
  *                                    // sends it straight away (no idea step); empty → the idea step
+ *       onDraft,                     // questionsOnly: (title, description) from the AI, for the page's own fields
  *       onChange                     // called after anything the host types or gets back
  *   });
  *   box.questions()   → string[] to send, or undefined (A; C / D unless they wrote their own on claim)
@@ -238,7 +239,7 @@
                 html = `
                     ${ownQuestionsHtml()}
                     <div class="hab-qprep" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
-                        <p class="hab-qprep-note">${esc(tr("habFromTitleDesc", "Get questions from your title and description."))}</p>
+                        <p class="hab-qprep-note">${esc(tr("habFromTitleDesc", "We'll use your title and description to suggest a new title, description and questions."))}</p>
                         ${helpButtonHtml(false)}
                         <p class="hab-msg" id="habMsg" aria-live="polite"></p>
                     </div>`;
@@ -467,9 +468,12 @@
             }));
             // A title the host typed stays; the description always becomes the AI's.
             const desc = clip(d.description, descMax);
-            if (!qOnly) { // questionsOnly: only the questions are used
+            if (!qOnly) {
                 if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
                 if (desc) S.desc = desc;
+            } else if (typeof opts.onDraft === "function") {
+                // questionsOnly: the page's own Title / Description take the AI's too.
+                try { opts.onDraft(clip(d.title, TITLE_MAX), desc); } catch (e) { console.error(e); }
             }
             go("B", "heading");
         }
