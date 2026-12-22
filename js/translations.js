@@ -1055,6 +1055,10 @@ const TRANSLATIONS = {
     evYoureIn: { en: "You're in!", zh: "你已报名！", th: "คุณได้ที่แล้ว!" },
     evSeeYou: { en: "See you {day}", zh: "{day}见", th: "เจอกัน{day}" },
     evAddCalendar: { en: "Add to calendar", zh: "加入日历", th: "เพิ่มลงปฏิทิน" },
+    // Duplicate a past session (past-sessions.html → add-event.html?duplicate=)
+    pastDuplicate: { en: "Host again", zh: "再办一场", th: "จัดอีกครั้ง" },
+    pastDuplicateHint: { en: "Same details, new date", zh: "内容相同，换个日期", th: "รายละเอียดเดิม วันใหม่" },
+    aeDupNote: { en: "Copied from “{title}”. Pick a new date, then change anything you like.", zh: "已复制「{title}」。选一个新日期，其他内容可随意修改。", th: "คัดลอกจาก “{title}” แล้ว เลือกวันใหม่ แล้วแก้ไขอะไรก็ได้ตามต้องการ" },
     // reflect.html (js/reflect.js)
     rfPageTitle: { en: "Reflect", zh: "回顾", th: "ทบทวนเซสชัน" },
     rfClose: { en: "Close", zh: "关闭", th: "ปิด" },

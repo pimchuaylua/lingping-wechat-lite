@@ -7,6 +7,7 @@
  *       title, desc,                 // claim: starting values of the box's own fields
  *       titleEl, descEl,             // add: the form's own Title / Description fields
  *       saved,                       // claim: box.snapshot() from sessionStorage, if any
+ *                                    // add (Duplicate): { mode: "B", copied: true, qs } with the old session's questions
  *       onChange                     // called after anything the host types or gets back
  *   });
  *   box.questions()   → string[] to send, or undefined (states A, C, D)
@@ -160,10 +161,10 @@
                         <li class="hab-q">
                             <span class="hab-qn" aria-hidden="true">${i + 1}</span>
                             <textarea class="hab-qtext" rows="1" maxlength="${Q_MAX}" data-q="${i}" aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}"></textarea>
-                            <button type="button" class="hab-swap" data-swap="${i}" aria-label="${esc(tr("habSwapN", "Swap question {n}", { n: i + 1 }))}">${SWAP}</button>
+                            ${q.spare && q.spare !== q.text ? `<button type="button" class="hab-swap" data-swap="${i}" aria-label="${esc(tr("habSwapN", "Swap question {n}", { n: i + 1 }))}">${SWAP}</button>` : ""}
                         </li>`).join("")}
                     </ol>
-                    ${page === "add" ? `<p class="hab-foot">${esc(tr("habFilledBelow", "We've filled in your title and description below too. Change anything you like."))}</p>` : ""}`;
+                    ${page === "add" && !saved.copied ? `<p class="hab-foot">${esc(tr("habFilledBelow", "We've filled in your title and description below too. Change anything you like."))}</p>` : ""}`;
             } else if (S.mode === "C") {
                 html = `
                     ${page === "claim" ? titleFieldHtml(true) : ""}

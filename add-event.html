@@ -13,7 +13,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612221"></script>
+    <script src="js/translations.js?v=202612223"></script>
     <script src="js/utils.js?v=202612045"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
@@ -29,8 +29,11 @@
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612212">
-    <script src="js/host-ai-box.js?v=202612212"></script>
+    <script src="js/host-ai-box.js?v=202612223"></script>
     <style>
+        .dup-note { margin: 4px 0 18px; padding: 12px 14px; border-radius: 12px; background: #EEF3FF; color: #23366F; font-size: 14px; line-height: 1.45; }
+        .dup-date .sub { border-color: #2F5BEA; box-shadow: 0 0 0 3px rgba(47, 91, 234, .12); }
+
         .blurb {
             color: #6b7280;
             font-size: 14px;
@@ -409,6 +412,8 @@
         const DEFAULT_PHOTO_URL = 'https://lingping-club.s3.ap-southeast-1.amazonaws.com/cm+pim.jpg';
         let langBlockCounter = 0;
         let langBlocks = []; // { id, language, levels: [] }
+        // ?duplicate=<sessionId> (Past sessions → Duplicate): that session's details, or null.
+        let dupSource = null;
 
         if (!userId) {
             container.innerHTML = `
@@ -451,13 +456,15 @@
 
         async function init() {
             try {
-                [eventOptions, levels, hostDisplayName] = await Promise.all([
+                [eventOptions, levels, hostDisplayName, dupSource] = await Promise.all([
                     loadSessionOptions(),
                     loadLevels(),
-                    loadHostDisplayName()
+                    loadHostDisplayName(),
+                    loadDuplicateSource()
                 ]);
                 renderForm();
                 preselectCategoryFromUrl();
+                if (dupSource) applyDuplicate(dupSource);
                 prefillFromUrl();
                 mountAiBox();
             } catch (err) {
@@ -468,9 +475,28 @@
 
         // "What are you curious about?" (js/host-ai-box.js): only for Talk and Language sessions.
         let aiBox = null;
+        // A duplicated session brings its questions along (state B, already filled in).
         function mountAiBox() {
+            if (!window.HostAiBox) return;
+            const dupQs = (dupSource?.questions || []).filter(q => typeof q === 'string' && q.trim());
+            if (dupQs.length) {
+                aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
+                    page: 'add',
+                    category: (dupSource.categories || [])[0] || 'discussion',
+                    titleEl: document.getElementById('title_en'),
+                    descEl: document.getElementById('fullDescription_en'),
+                    saved: {
+                        mode: 'B',
+                        copied: true,
+                        desc: document.getElementById('fullDescription_en').value,
+                        qs: dupQs.map(text => ({ text, spare: '', side: 'text', edits: { text: null, spare: null } }))
+                    }
+                });
+                return;
+            }
+            if (dupSource) return;
             const category = new URLSearchParams(location.search).get('category');
-            if (!window.HostAiBox || !['discussion', 'language'].includes(category)) return;
+            if (!['discussion', 'language'].includes(category)) return;
             aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                 page: 'add',
                 category,
@@ -485,6 +511,106 @@
             if (!category) return;
             const box = [...container.querySelectorAll('.cat-check')].find(el => el.value === category);
             if (box) box.checked = true;
+        }
+
+        async function loadDuplicateSource() {
+            const id = new URLSearchParams(location.search).get('duplicate');
+            if (!id) return null;
+            try {
+                const res = await fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(id)}?locale=en_US`, {
+                    headers: { 'Content-Type': 'application/json', 'X-API-KEY': API_KEY }
+                });
+                const json = await res.json();
+                return json?.status && json.data ? json.data : null;
+            } catch (err) {
+                console.error(err);
+                return null;
+            }
+        }
+
+        // The other hosts of the copied session, when you hosted it too.
+        function dupCohosts() {
+            if (!dupSource) return [];
+            const hosts = (dupSource.hosts || []).map(CohostPicker.fromUser).filter(h => h && h.id);
+            if (!hosts.some(h => h.id === userId)) return [];
+            return hosts.filter(h => h.id !== userId).slice(0, MAX_COHOSTS);
+        }
+
+        // Same session, new date: everything is copied except the date.
+        // The time stays the same (in the session's own time zone).
+        function applyDuplicate(s) {
+            const setVal = (id, value) => {
+                const el = document.getElementById(id);
+                if (el && value != null && value !== '') el.value = value;
+            };
+            const setSelect = (id, value) => {
+                const el = document.getElementById(id);
+                if (!el || value == null || ![...el.options].some(o => o.value === String(value))) return false;
+                el.value = String(value);
+                return true;
+            };
+
+            const en = s.translations?.en_US || {};
+            const title = s.title || en.title || '';
+            if (!/TBD/.test(title)) setVal('title_en', title);
+            const desc = s.fullDescription || en.fullDescription || '';
+            if (!/^\s*(TBD|TBA)\s*$/i.test(desc)) {
+                setVal('fullDescription_en', desc);
+                updateWordCount(document.getElementById('fullDescription_en'));
+            }
+
+            container.querySelectorAll('.cat-check').forEach(el => { el.checked = (s.categories || []).includes(el.value); });
+
+            if (setSelect('type', s.type)) toggleTypeFields();
+            setSelect('levelId', s.levelId);
+            setSelect('timezone', s.timezone);
+            const tz = document.getElementById('timezone').value || s.timezone;
+            if (s.startTime) {
+                try {
+                    const hm = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+                        .format(new Date(s.startTime));
+                    if (/^\d{2}:\d{2}$/.test(hm)) setVal('time', hm);
+                } catch (e) { }
+            }
+            setVal('durationMins', s.durationMins);
+            if (s.location && s.location !== 'TBA') setVal('location_en', s.location || en.location);
+            setVal('locationUrl', s.locationUrl);
+            setVal('maxParticipants', s.maxParticipants);
+
+            const known = (eventOptions.languages || []).map(l => l.value);
+            const blocks = [];
+            (s.languages || []).forEach(({ language, proficiencyLevel }) => {
+                if (!known.includes(language)) return;
+                let b = blocks.find(x => x.language === language);
+                if (!b) blocks.push(b = { id: langBlockCounter++, language, levels: [] });
+                if (proficiencyLevel && !b.levels.includes(proficiencyLevel)) b.levels.push(proficiencyLevel);
+            });
+            if (blocks.length) { langBlocks = blocks; renderLangBlocks(); }
+
+            const c = s.cost;
+            if (c && (c.amount > 0 || c.amountMin > 0)) {
+                setSelect('hasCost', 'yes');
+                setSelect('costAmountType', c.amountType || (c.amountMin ? 'range' : 'fixed'));
+                setVal('costAmount', c.amount);
+                setVal('costAmountMin', c.amountMin);
+                setVal('costAmountMax', c.amountMax);
+                setSelect('costCurrency', c.currency);
+                setSelect('costPaymentMode', c.paymentMode);
+                toggleCostFields();
+            }
+
+            if (s.photoUrl) {
+                uploadedPhotoUrl = s.photoUrl;
+                document.getElementById('photoPreview').src = s.photoUrl;
+                document.getElementById('photoPreviewWrap').style.display = 'block';
+            }
+
+            const note = document.createElement('p');
+            note.className = 'dup-note';
+            note.setAttribute('role', 'status');
+            note.textContent = tr('aeDupNote', 'Copied from “{title}”. Pick a new date, then change anything you like.', { title: title || '…' });
+            container.querySelector('.blurb')?.replaceWith(note);
+            document.getElementById('date').closest('.section')?.classList.add('dup-date');
         }
 
         // From a full session card (js/full-host-strip.js):
@@ -724,11 +850,12 @@
                 hostId: userId,
                 hostName: hostDisplayName,
                 hostPic: hostProfilePic,
+                initial: dupCohosts(),
                 max: MAX_COHOSTS
             });
-            mountMaterials();
+            mountMaterials(dupSource?.materials);
             if (isAdmin) {
-                whoCanJoinField = OpenToAll.mountField(document.getElementById('whoCanJoinMount'), { initial: false });
+                whoCanJoinField = OpenToAll.mountField(document.getElementById('whoCanJoinMount'), { initial: dupSource?.isOpenToAll === true });
             }
         }
 

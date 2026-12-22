@@ -14,7 +14,7 @@
     <script src="config.js"></script>
     <script src="js/dropdown.js?v=202611111"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612221"></script>
+    <script src="js/translations.js?v=202612223"></script>
     <script src="js/utils.js?v=202612045"></script>
     <script src="js/reflect-labels.js?v=202612161"></script>
     <script src="js/past-reflect.js?v=202612162"></script>
@@ -149,6 +149,31 @@
         .past-card-no-posts {
             font-size: 14px;
             color: #6B6B6B;
+        }
+
+        .past-card-dup {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 0 14px;
+            border-top: 1px solid #F0EBE0;
+        }
+
+        .past-card-dup-link {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 44px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #2347C9;
+            text-decoration: none;
+        }
+
+        .past-card-dup-hint {
+            font-size: 13px;
+            color: #8A8378;
         }
 
         .past-card-write-link {
@@ -391,6 +416,14 @@
                         </div>
                     </div>
                     ${window.PastReflect ? PastReflect.sectionHtml(session) : ""}
+                    ${(session.roles || []).includes("host") ? `
+                    <div class="past-card-dup">
+                        <a class="past-card-dup-link" href="add-event.html?duplicate=${encodeURIComponent(session._id)}">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                            ${tr("pastDuplicate", "Host again")}
+                        </a>
+                        <span class="past-card-dup-hint">${tr("pastDuplicateHint", "Same details, new date")}</span>
+                    </div>` : ""}
                     <div class="past-card-footer">${footerHtml}</div>
                 </div>
             `;
