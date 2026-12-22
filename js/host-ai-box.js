@@ -165,7 +165,7 @@
             ];
             return `
                 <fieldset class="hab-field hab-own">
-                    <legend class="hab-label">${esc(tr("habQuestions", "Questions to explore"))} <span class="hab-opt">${esc(tr("hsOptional", "(optional)"))}</span></legend>
+                    <legend class="hab-label hab-legend">${esc(tr("habQuestions", "Questions to explore"))} <span class="hab-opt">${esc(tr("hsOptional", "(optional)"))}</span>${qOnly ? clearBtnHtml() : ""}</legend>
                     <ol class="hab-own-list">
                         ${S.ownQs.map((_, i) => `
                         <li class="hab-own-q">
@@ -176,6 +176,11 @@
                     </ol>
                     ${S.ownQs.length < MAX_QS ? `<button type="button" class="hab-textbtn hab-add-q" id="habAddQ">${esc(tr("habAddQuestion", "+ Add a question"))}</button>` : ""}
                 </fieldset>`;
+        }
+
+        // questionsOnly (edit-event): empty the questions, back to three empty boxes.
+        function clearBtnHtml() {
+            return `<button type="button" class="hab-clear" id="habClearQs" aria-label="${esc(tr("habClearQuestions", "Clear questions"))}">${esc(tr("habClear", "Clear"))}</button>`;
         }
 
         function helpButtonHtml(disabled, describedBy) {
@@ -214,7 +219,7 @@
             } else if (S.mode === "B") {
                 html = `
                     ${qOnly ? "" : titleFieldHtml(true) + descFieldHtml()}
-                    <h2 class="hab-h${qOnly ? "" : " hab-h--mid"}" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>
+                    <div class="hab-h-row"><h2 class="hab-h${qOnly ? "" : " hab-h--mid"}" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>${qOnly ? clearBtnHtml() : ""}</div>
                     <p class="hab-sub">${esc(tr("habQuestionsText", "These are some questions we'll explore. Feel free to go with the flow too!"))}</p>
                     <ol class="hab-qs">
                         ${S.qs.map((q, i) => `
@@ -312,6 +317,14 @@
                     try { S.idea = String(opts.ideaSeed() || "").slice(0, IDEA_MAX); } catch (e) { }
                 }
                 go("A", "habIdea");
+            });
+            el.querySelector("#habClearQs")?.addEventListener("click", e => {
+                e.preventDefault();
+                S.token++; // a reply still on its way is ignored
+                S.qs = []; S.ownQs = ["", "", ""];
+                go("C");
+                el.querySelector('[data-own="0"]')?.focus();
+                changed();
             });
             el.querySelector("#habAddQ")?.addEventListener("click", () => {
                 if (S.ownQs.length >= MAX_QS) return;
