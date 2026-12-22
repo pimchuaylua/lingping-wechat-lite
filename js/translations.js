@@ -1011,7 +1011,7 @@ const TRANSLATIONS = {
     habOwnQ1: { en: "What's your hometown like?", zh: "你的家乡是什么样的？", th: "บ้านเกิดของคุณเป็นแบบไหน?" },
     habOwnQ2: { en: "How has it shaped who you are?", zh: "它如何塑造了现在的你？", th: "บ้านเกิดหล่อหลอมตัวตนของคุณอย่างไร?" },
     habOwnQ3: { en: "Where do you live now? How is it different from your hometown?", zh: "你现在住在哪里？和家乡有什么不同？", th: "ตอนนี้คุณอาศัยอยู่ที่ไหน? ต่างจากบ้านเกิดอย่างไร?" },
-    habDescPlaceholder: { en: "Let's share the places that shaped us and explore the world together!", zh: "一起分享塑造了我们的地方，一起探索世界吧！", th: "มาแบ่งปันสถานที่ที่หล่อหลอมเรา และออกไปสำรวจโลกด้วยกัน!" },
+    habDescPlaceholder: { en: "Let's share the places we call home, the memories and experiences that shaped who we are, and how the places we've lived have changed our perspectives. Explore different corners of the world through each other's stories!", zh: "一起分享我们称之为家的地方，那些塑造了我们的回忆和经历，以及住过的地方如何改变了我们的视角。通过彼此的故事，探索世界的各个角落！", th: "มาแบ่งปันสถานที่ที่เราเรียกว่าบ้าน ความทรงจำและประสบการณ์ที่หล่อหลอมตัวตนของเรา และสถานที่ที่เราเคยอยู่เปลี่ยนมุมมองของเราอย่างไร มาสำรวจมุมต่าง ๆ ของโลกผ่านเรื่องราวของกันและกัน!" },
     habDescription: { en: "Description", zh: "简介", th: "คำอธิบาย" },
     habQuestions: { en: "Questions to explore", zh: "一起探讨的问题", th: "คำถามที่จะคุยกัน" },
     habQuestionsText: { en: "These are some questions we'll explore. Feel free to go with the flow too!", zh: "这些是我们会一起探讨的问题，也可以随着聊天自由发挥！", th: "นี่คือคำถามบางส่วนที่เราจะคุยกัน จะคุยไปตามจังหวะก็ได้นะ!" },

@@ -125,7 +125,7 @@
                     <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
                     <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${DESC_MAX}" required
                         aria-describedby="descError" aria-invalid="${S.descError ? "true" : "false"}"
-                        placeholder="${esc(tr("habDescPlaceholder", "What will you talk about? A line or two is enough."))}"></textarea>
+                        placeholder="${esc(tr("habDescPlaceholder", "Let's share the places we call home, the memories and experiences that shaped who we are, and how the places we've lived have changed our perspectives. Explore different corners of the world through each other's stories!"))}"></textarea>
                     <p class="hc-error hab-error" id="descError"${S.descError ? "" : " hidden"}>${esc(S.descError)}</p>
                 </div>`;
         }
