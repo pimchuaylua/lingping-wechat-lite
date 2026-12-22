@@ -46,12 +46,23 @@
     const SWAP = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 0-15-6.7L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15 6.7l3-2.7"/><path d="M16 16h5v5"/></svg>`;
     const INFO = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>`;
 
+    // Testing only: ?aiRegion=hk (or cn, mo) on localhost acts as if the server said
+    // "region", so you can see what Hong Kong / China / Macau hosts get. Ignored anywhere else.
+    function testRegionOverride() {
+        try {
+            if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return false;
+            return ["hk", "cn", "mo"].includes(String(new URLSearchParams(location.search).get("aiRegion") || "").toLowerCase());
+        } catch (e) { return false; }
+    }
+
     async function getTopics() {
         const { BASE_URL, API_KEY } = window.CONFIG;
         const res = await fetch(`${BASE_URL}/host-topics`, { headers: { "X-API-KEY": API_KEY }, cache: "no-store" });
         if (!res.ok) throw new Error(`host-topics ${res.status}`);
         const data = (await res.json())?.data || {};
-        return { aiStatus: data.aiStatus || "off", topics: Array.isArray(data.topics) ? data.topics.slice(0, 6) : [] };
+        const aiStatus = testRegionOverride() && data.aiStatus === "on" ? "region" : (data.aiStatus || "off");
+        if (aiStatus !== data.aiStatus) console.info("[host-ai-box] ?aiRegion test switch: acting as region");
+        return { aiStatus, topics: Array.isArray(data.topics) ? data.topics.slice(0, 6) : [] };
     }
 
     // No `language`: the draft is always in English; the session language is just what people speak.
