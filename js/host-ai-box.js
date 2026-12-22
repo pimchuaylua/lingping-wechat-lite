@@ -211,7 +211,10 @@
                             <textarea class="hab-qtext" rows="1" maxlength="${Q_MAX}" data-q="${i}" aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}"></textarea>
                             ${q.spare && q.spare !== q.text ? `<button type="button" class="hab-swap" data-swap="${i}" aria-label="${esc(tr("habSwapN", "Swap question {n}", { n: i + 1 }))}">${SWAP}</button>` : ""}
                         </li>`).join("")}
-                    </ol>`;
+                    </ol>
+                    <div class="hab-reset-row">
+                        <button type="button" class="hab-textbtn" id="habReset">${esc(tr("habStartOver", "Start over"))}</button>
+                    </div>`;
             } else if (S.mode === "C") {
                 html = `
                     ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
@@ -286,6 +289,15 @@
                 go("C", "topic");
             });
             el.querySelector("#habBack")?.addEventListener("click", () => go("A", "habIdea"));
+            // Don't like it: back to "What are you curious about?" with everything cleared.
+            el.querySelector("#habReset")?.addEventListener("click", () => {
+                if (!window.confirm(tr("habStartOverConfirm", "Start over? This clears the title, description and questions."))) return;
+                S.token++; // a reply still on its way is ignored
+                S.idea = ""; S.title = ""; S.desc = ""; S.qs = []; S.ownQs = ["", "", ""];
+                S.error = ""; S.titleError = ""; S.descError = "";
+                go("A", "habIdea");
+                changed();
+            });
 
             const topic = el.querySelector("#topic");
             topic?.addEventListener("input", () => {

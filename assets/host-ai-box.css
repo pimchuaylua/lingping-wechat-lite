@@ -124,3 +124,6 @@
 .hab-textarea#desc { resize: none; overflow: hidden; }
 .hab-qtext, .hab-own-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .hab-input { overflow-wrap: anywhere; }
+
+/* B: "Start over" back to the idea, everything cleared */
+.hab-reset-row { display: flex; justify-content: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid #EEEEEE; }
