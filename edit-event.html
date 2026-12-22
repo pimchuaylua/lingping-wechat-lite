@@ -7,11 +7,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612245"></script>
+    <script src="js/translations.js?v=202612251"></script>
     <script src="js/utils.js?v=202612235"></script>
     <!-- Topic still "to be announced": title + description in the help box, like host-claim -->
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612243">
-    <script src="js/host-ai-box.js?v=202612246"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612249">
+    <script src="js/host-ai-box.js?v=202612251"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
@@ -292,7 +292,6 @@
 
                 const desc = s.fullDescription || '';
                 const isDescriptionTBD = /TBD|TBA/i.test(desc) || Utils.isPlaceholderDescription(desc);
-                const placeholderDesc = T('eeDescPlaceholder', "Where did you grow up? Share your hometown, favorite places, local food, childhood memories, and what makes your hometown special to you. Discover where everyone comes from and the stories behind each place.");
 
                 const eventOptions = await loadSessionOptions();
                 s.options = eventOptions;
@@ -332,13 +331,13 @@
 
                     <div class="section"${useAiBox ? ' hidden' : ''}>
                         <div class="ee-label-row"><div class="label">${T('eeDescription', 'Description')}</div>${useQuestionsBox ? `<button type="button" class="ee-clear" onclick="clearField('fullDescription_en')" aria-label="${escAttr(T('eeClearDesc', 'Clear description'))}">${T('habClear', 'Clear')}</button>` : ''}</div>
-                        <div class="hint">${T('eeDescHint', "Give a brief idea of what we'll talk about—not a list of questions.")}</div>
+                        <div class="hint">${T('eeDescHintAi', "Share with us a general idea of what you want to discuss, we'll prepare you a set of questions!")}</div>
                         <textarea
                         style="min-height: 150px;"
                             class="sub"
                             id="fullDescription_en"
                             oninput="updateWordCount(this)"
-                            placeholder="${isDescriptionTBD ? escAttr(placeholderDesc) : ''}"
+                            placeholder="${escAttr(T('eeDescPlaceholderFood', "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, and how the food you grew up with has shaped your food preferences."))}"
                         >${isDescriptionTBD ? '' : desc}</textarea>
                         <div class="char-count" id="fullDescription_en_count"></div>
                     </div>
