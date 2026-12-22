@@ -4,10 +4,16 @@
  *   const box = HostAiBox.mount(el, {
  *       page: "claim" | "add",
  *       category,                    // "discussion" | "language" | undefined (sent to the AI)
+ *       language,                    // optional () => "Spanish" | undefined: the draft's language
+ *                                    // (none: the language of the idea)
  *       title, desc,                 // starting values of the box's own Title / Description
  *       descMax,                     // optional: Description maxlength (default 300)
  *       saved,                       // claim: box.snapshot() from sessionStorage, if any
  *                                    // add (Duplicate): { mode: "B", copied: true, title, desc, qs }
+ *       questionsOnly,               // edit-event, a session that already has a topic: the box only
+ *                                    // handles the questions; the page keeps its own Title / Description
+ *       ideaSeed,                    // questionsOnly: () => the session's title + description. Help me prepare
+ *                                    // sends it straight away (no idea step); empty → the idea step
  *       onChange                     // called after anything the host types or gets back
  *   });
  *   box.questions()   → string[] to send, or undefined (A; C / D unless they wrote their own on claim)
@@ -25,8 +31,11 @@
  * AI text only ever goes in with .value / .textContent.
  */
 (function () {
-    const IDEA_MIN = 2, IDEA_MAX = 500, TITLE_MAX = 80, DESC_MAX = 300, Q_MAX = 200;
+    // Two-language drafts: title "thai (english)", description in two paragraphs,
+    // questions up to three lines (session language, pronunciation, English). Same limits as the server.
+    const IDEA_MIN = 2, IDEA_MAX = 500, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
     const COOLDOWN_MS = 5000;
+    const SLOW_MS = 8000; // then "Still preparing…"
     const TIMEOUT_MS = 30000;
 
     function tr(key, en, vars) {
@@ -65,8 +74,8 @@
         return { aiStatus, topics: Array.isArray(data.topics) ? data.topics.slice(0, 6) : [] };
     }
 
-    // No `language`: the draft is always in English; the session language is just what people speak.
-    async function getDraft(idea, category) {
+    // `language` (e.g. "Spanish") is what the draft is written in; without it, the idea's language.
+    async function getDraft(idea, category, language) {
         const { BASE_URL, API_KEY } = window.CONFIG;
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -74,7 +83,7 @@
             const res = await fetch(`${BASE_URL}/ai/session-draft`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-API-KEY": API_KEY },
-                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}) }),
+                body: JSON.stringify({ userId: localStorage.getItem("userId"), idea, ...(category ? { category } : {}), ...(language ? { language: String(language).slice(0, 40) } : {}) }),
                 signal: ctrl.signal
             });
             const body = await res.json().catch(() => ({}));
@@ -97,6 +106,8 @@
     function mount(el, opts = {}) {
         const page = opts.page === "add" ? "add" : "claim";
         const descMax = opts.descMax || DESC_MAX;
+        const qOnly = !!opts.questionsOnly;
+        const MAX_QS = 5;
         const saved = opts.saved || {};
         const S = {
             mode: null,                          // A | B | C | D | null (no box)
@@ -106,7 +117,8 @@
             title: saved.title ?? opts.title ?? "",
             desc: saved.desc ?? opts.desc ?? "",
             qs: Array.isArray(saved.qs) ? saved.qs : [],    // [{ text, spare, side, edits: { text, spare } }]
-            ownQs: [0, 1, 2].map(i => String((saved.ownQs || [])[i] || "")), // claim C / D: their own questions (optional)
+            // C / D: their own questions (optional), 3 boxes, up to 5 ("+ Add a question").
+            ownQs: Array.from({ length: Math.min(MAX_QS, Math.max(3, (saved.ownQs || []).length)) }, (_, i) => String((saved.ownQs || [])[i] || "")),
             preparing: false,
             token: 0,                            // bumps on "No thanks", so a late reply is ignored
             cooldownUntil: 0,
@@ -154,20 +166,31 @@
             ];
             return `
                 <fieldset class="hab-field hab-own">
-                    <legend class="hab-label">${esc(tr("habQuestions", "Questions to explore"))} <span class="hab-opt">${esc(tr("hsOptional", "(optional)"))}</span></legend>
+                    <legend class="hab-label hab-legend">${esc(tr("habQuestions", "Questions to explore"))} <span class="hab-opt">${esc(tr("hsOptional", "(optional)"))}</span>${qOnly ? clearBtnHtml() : ""}</legend>
                     <ol class="hab-own-list">
-                        ${ph.map((p, i) => `
+                        ${S.ownQs.map((_, i) => `
                         <li class="hab-own-q">
                             <span class="hab-qn" aria-hidden="true">${i + 1}</span>
                             <textarea class="hab-input hab-own-text" rows="1" maxlength="${Q_MAX}" data-own="${i}"
-                                aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}" placeholder="${esc(p)}"></textarea>
+                                aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}" placeholder="${esc(ph[i] || "")}"></textarea>
                         </li>`).join("")}
                     </ol>
+                    ${S.ownQs.length < MAX_QS ? `<button type="button" class="hab-textbtn hab-add-q" id="habAddQ">${esc(tr("habAddQuestion", "+ Add a question"))}</button>` : ""}
                 </fieldset>`;
         }
 
+        // questionsOnly (edit-event): empty the questions, back to three empty boxes.
+        function clearBtnHtml() {
+            return `<button type="button" class="hab-clear" id="habClearQs" aria-label="${esc(tr("habClearQuestions", "Clear questions"))}">${esc(tr("habClear", "Clear"))}</button>`;
+        }
+
         function helpButtonHtml(disabled, describedBy) {
-            return `<button type="button" class="hab-btn" id="habPrepare"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${esc(S.preparing ? tr("habPreparing", "Preparing…") : tr("habHelp", "Help me prepare"))}</button>`;
+            return `<button type="button" class="hab-btn" id="habPrepare"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${S.preparing ? busyLabelHtml() : esc(tr("habHelp", "Help me prepare"))}</button>`;
+        }
+
+        // While the AI works (it can take up to 30 s): a spinner, and the button keeps its colour.
+        function busyLabelHtml() {
+            return `<span class="hab-spinner" aria-hidden="true"></span><span>${esc(tr("habPreparingGood", "Preparing a good conversation…"))}</span>`;
         }
 
         function render(focus) {
@@ -178,25 +201,26 @@
 
             if (S.mode === "A") {
                 const chips = S.topics.length ? `
-                    <p class="hab-chips-h" id="habTopicsH">${esc(tr("habSuggested", "Suggested topics this week"))}</p>
+                    <p class="hab-chips-h" id="habTopicsH">${esc(tr("habTopicsWeek", "Or start with a topic this week"))}</p>
                     <div class="hab-chips" role="group" aria-labelledby="habTopicsH">
                         ${S.topics.map((t, i) => `<button type="button" class="hab-chip" data-topic="${i}"></button>`).join("")}
                     </div>` : "";
+                // The heading is the textarea's label.
                 html = `
-                    <h2 class="hab-h" id="habHeading" tabindex="-1">${esc(tr("habCurious", "What are you curious about?"))}</h2>
-                    <p class="hab-sub" id="habIdeaHint">${esc(tr("habCuriousText", "Tell us about your idea and what you'd like to learn. We'll help you prepare a good conversation!"))}</p>
-                    <label class="hab-sr" for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label>
-                    <textarea class="hab-textarea" id="habIdea" rows="4" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
-                        placeholder="${esc(tr("habIdeaPlaceholder", "Food. I'm curious what food reminds people of home, and I want to learn about food in their cultures…"))}"></textarea>
+                    <h2 class="hab-h" id="habHeading" tabindex="-1"><label for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label></h2>
+                    <p class="hab-sub" id="habIdeaHint">${esc(tr("habShareIdea", "Share your idea and we'll help you prepare a good conversation."))}</p>
+                    <textarea class="hab-textarea hab-idea" id="habIdea" rows="3" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
+                        placeholder="${esc(tr("habIdeaPh", "I'm curious what food reminds people of home…"))}"></textarea>
                     ${chips}
-                    ${helpButtonHtml(true)}
-                    <p class="hab-msg" id="habMsg" aria-live="polite"></p>
-                    <button type="button" class="hab-link" id="habNoThanks">${esc(tr("habNoThanks", "No thanks, I'll prepare my own"))}</button>`;
+                    <div class="hab-actions">
+                        ${helpButtonHtml(true)}
+                        <button type="button" class="hab-textbtn hab-own-btn" id="habNoThanks">${esc(tr("habOwnBtn", "I'll prepare my own"))}</button>
+                    </div>
+                    <p class="hab-msg" id="habMsg" aria-live="polite"></p>`;
             } else if (S.mode === "B") {
                 html = `
-                    ${titleFieldHtml(true)}
-                    ${descFieldHtml()}
-                    <h2 class="hab-h hab-h--mid" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>
+                    ${qOnly ? "" : titleFieldHtml(true) + descFieldHtml()}
+                    <div class="hab-h-row"><h2 class="hab-h${qOnly ? "" : " hab-h--mid"}" id="habHeading" tabindex="-1">${esc(tr("habQuestions", "Questions to explore"))}</h2>${qOnly ? clearBtnHtml() : ""}</div>
                     <p class="hab-sub">${esc(tr("habQuestionsText", "These are some questions we'll explore. Feel free to go with the flow too!"))}</p>
                     <ol class="hab-qs">
                         ${S.qs.map((q, i) => `
@@ -205,11 +229,26 @@
                             <textarea class="hab-qtext" rows="1" maxlength="${Q_MAX}" data-q="${i}" aria-label="${esc(tr("habQuestionN", "Question {n}", { n: i + 1 }))}"></textarea>
                             ${q.spare && q.spare !== q.text ? `<button type="button" class="hab-swap" data-swap="${i}" aria-label="${esc(tr("habSwapN", "Swap question {n}", { n: i + 1 }))}">${SWAP}</button>` : ""}
                         </li>`).join("")}
-                    </ol>`;
+                    </ol>
+                    <div class="hab-reset-row">
+                        <button type="button" class="hab-textbtn" id="habReset">${esc(tr("habStartOver", "Start over"))}</button>
+                    </div>`;
+            } else if (S.mode === "C" && qOnly) {
+                // A session with its title / description: Help me prepare uses them, no idea step.
+                html = `
+                    ${ownQuestionsHtml()}
+                    <div class="hab-qprep" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
+                        <p class="hab-qprep-note">${esc(tr("habFromTitleDesc", "Get questions from your title and description."))}</p>
+                        ${helpButtonHtml(false)}
+                        <p class="hab-msg" id="habMsg" aria-live="polite"></p>
+                    </div>`;
             } else if (S.mode === "C") {
                 html = `
                     ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
-                    <button type="button" class="hab-link" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>`;
+                    <div class="hab-own-row" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
+                        <span>${esc(tr("habPreparingOwn", "You're preparing your own."))}</span>
+                        <button type="button" class="hab-textbtn" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>
+                    </div>`;
             } else if (S.mode === "D") {
                 html = `
                     ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
@@ -231,7 +270,7 @@
             const topic = el.querySelector("#topic");
             if (topic) topic.value = S.title;
             const desc = el.querySelector("#desc");
-            if (desc) { desc.value = S.desc; }
+            if (desc) { desc.value = S.desc; requestAnimationFrame(() => autoGrow(desc)); }
             el.querySelectorAll("[data-own]").forEach(ta => { ta.value = S.ownQs[+ta.dataset.own]; requestAnimationFrame(() => autoGrow(ta)); });
             el.querySelectorAll("[data-q]").forEach(ta => { ta.value = shown(S.qs[+ta.dataset.q]); requestAnimationFrame(() => autoGrow(ta)); });
             refreshButton();
@@ -246,14 +285,21 @@
 
         function refreshButton() {
             const btn = el.querySelector("#habPrepare");
-            if (!btn || S.mode !== "A") return;
-            btn.disabled = S.preparing || S.limitHit || cooling() || S.idea.trim().length < IDEA_MIN;
+            const direct = qOnly && S.mode === "C";
+            if (!btn || !(S.mode === "A" || direct)) return;
+            btn.disabled = S.preparing || S.limitHit || cooling() || (!direct && S.idea.trim().length < IDEA_MIN);
             btn.setAttribute("aria-busy", String(S.preparing));
-            btn.textContent = S.preparing ? tr("habPreparing", "Preparing…") : tr("habHelp", "Help me prepare");
+            btn.classList.toggle("hab-btn--busy", S.preparing);
+            if (S.preparing) { if (!btn.querySelector(".hab-spinner")) btn.innerHTML = busyLabelHtml(); }
+            else btn.textContent = tr("habHelp", "Help me prepare");
             const msg = el.querySelector("#habMsg");
             if (msg) {
-                msg.textContent = S.preparing ? tr("habPreparing", "Preparing…") : S.error;
+                // Said once for screen readers; after 8 s, a line that it's still working.
+                msg.textContent = S.preparing
+                    ? (S.slow ? tr("habStillPreparing", "Still preparing. This can take up to 30 seconds.") : tr("habPreparingGood", "Preparing a good conversation…"))
+                    : S.error;
                 msg.classList.toggle("hab-msg--error", !S.preparing && !!S.error);
+                msg.classList.toggle("hab-msg--quiet", S.preparing && !S.slow);
             }
         }
 
@@ -276,7 +322,41 @@
                 S.error = "";
                 go("C", "topic");
             });
-            el.querySelector("#habBack")?.addEventListener("click", () => go("A", "habIdea"));
+            el.querySelector("#habBack")?.addEventListener("click", () => {
+                // questionsOnly: start the idea from the session (e.g. its title), editable.
+                if (qOnly && !S.idea.trim() && typeof opts.ideaSeed === "function") {
+                    try { S.idea = String(opts.ideaSeed() || "").slice(0, IDEA_MAX); } catch (e) { }
+                }
+                go("A", "habIdea");
+            });
+            el.querySelector("#habClearQs")?.addEventListener("click", e => {
+                e.preventDefault();
+                S.token++; // a reply still on its way is ignored
+                S.qs = []; S.ownQs = ["", "", ""];
+                go("C");
+                el.querySelector('[data-own="0"]')?.focus();
+                changed();
+            });
+            el.querySelector("#habAddQ")?.addEventListener("click", () => {
+                if (S.ownQs.length >= MAX_QS) return;
+                S.ownQs.push("");
+                const n = S.ownQs.length - 1;
+                render();
+                el.querySelector(`[data-own="${n}"]`)?.focus();
+                changed();
+            });
+            // Don't like it: back to "What are you curious about?" with everything cleared.
+            el.querySelector("#habReset")?.addEventListener("click", () => {
+                if (!window.confirm(tr("habStartOverConfirm", "Start over? This clears the title, description and questions."))) return;
+                S.token++; // a reply still on its way is ignored
+                S.idea = ""; S.qs = []; S.ownQs = ["", "", ""];
+                if (!qOnly) { S.title = ""; S.desc = ""; } // questionsOnly: the page's own title / description stay
+                S.error = ""; S.titleError = ""; S.descError = "";
+                // questionsOnly: back to the question boxes, where Help me prepare is.
+                if (qOnly) { go("C"); el.querySelector('[data-own="0"]')?.focus(); }
+                else go("A", "habIdea");
+                changed();
+            });
 
             const topic = el.querySelector("#topic");
             topic?.addEventListener("input", () => {
@@ -287,6 +367,7 @@
             const desc = el.querySelector("#desc");
             desc?.addEventListener("input", () => {
                 S.desc = desc.value;
+                autoGrow(desc);
                 if (S.descError && desc.value.trim()) setDescError("");
                 changed();
             });
@@ -337,23 +418,36 @@
 
         /* ---------- the one AI call ---------- */
 
+        // questionsOnly: the session's title + description, as the idea.
+        function seedIdea() {
+            if (typeof opts.ideaSeed !== "function") return "";
+            try { return String(opts.ideaSeed() || "").trim().slice(0, IDEA_MAX); } catch (e) { return ""; }
+        }
+
         async function prepare() {
             if (S.preparing) return; // set before the request: fast taps send one
-            if (S.mode !== "A" || S.limitHit || cooling()) return;
-            const idea = S.idea.trim();
+            const direct = qOnly && S.mode === "C";
+            if ((S.mode !== "A" && !direct) || S.limitHit || cooling()) return;
+            const idea = direct ? seedIdea() : S.idea.trim();
+            if (direct && idea.length < IDEA_MIN) { go("A", "habIdea"); return; } // no title / description yet
             if (idea.length < IDEA_MIN) return;
             S.preparing = true;
+            S.slow = false;
             S.error = "";
+            clearTimeout(S.slowTimer);
+            S.slowTimer = setTimeout(() => { if (S.preparing) { S.slow = true; refreshButton(); } }, SLOW_MS);
             refreshButton();
             const token = S.token;
             if (window.Analytics?.track) try { Analytics.track("host_ai_prepare", { page }); } catch (e) { }
             try {
-                const d = await getDraft(idea, opts.category);
-                S.preparing = false;
+                let language;
+                try { language = typeof opts.language === "function" ? opts.language() : opts.language; } catch (e) { }
+                const d = await getDraft(idea, opts.category, language);
+                S.preparing = false; S.slow = false; clearTimeout(S.slowTimer);
                 if (token !== S.token) { refreshButton(); return; } // they chose "No thanks" meanwhile
                 applyDraft(d);
             } catch (e) {
-                S.preparing = false;
+                S.preparing = false; S.slow = false; clearTimeout(S.slowTimer);
                 if (token !== S.token) { refreshButton(); return; }
                 const code = e.code;
                 if (code === "AI_REGION") return go("D");
@@ -373,8 +467,10 @@
             }));
             // A title the host typed stays; the description always becomes the AI's.
             const desc = clip(d.description, descMax);
-            if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
-            if (desc) S.desc = desc;
+            if (!qOnly) { // questionsOnly: only the questions are used
+                if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
+                if (desc) S.desc = desc;
+            }
             go("B", "heading");
         }
 
@@ -382,7 +478,9 @@
 
         const api = {
             questions() {
-                if (S.mode === "C" || S.mode === "D") { // their own questions (claim and add-event)
+                // Their own questions (C / D). questionsOnly: also on the idea step, so the saved
+                // ones aren't dropped if they look at AI help and save without using it.
+                if (S.mode === "C" || S.mode === "D" || (qOnly && S.mode === "A")) {
                     const own = S.ownQs.map(q => q.trim()).filter(Boolean).map(q => q.slice(0, Q_MAX));
                     return own.length ? own : undefined;
                 }
@@ -440,7 +538,7 @@
             // Hong Kong / China / Macau (the server's AI_BLOCKED_COUNTRIES): straight to
             // "prepare on my own", no AI button. Everywhere else starts with the AI (A).
             if (r.aiStatus === "region") return "C";
-            if (r.aiStatus === "on") return saved.mode === "C" ? "C" : "A";
+            if (r.aiStatus === "on") return saved.mode === "C" || qOnly ? "C" : "A";
             return "C"; // AI off: they prepare on their own, in the box
         }).catch(err => {
             console.error(err);
@@ -453,6 +551,8 @@
             if (next === S.mode) { // still C: just show or hide the link, keep their caret
                 const back = el.querySelector("#habBack");
                 if (back) back.hidden = !S.aiOn;
+                const row = el.querySelector("#habOwnRow");
+                if (row) row.hidden = !S.aiOn;
                 return;
             }
             S.mode = next;
@@ -463,5 +563,16 @@
         return api;
     }
 
-    window.HostAiBox = { mount };
+    // The AI's session language as its English name ("Thai"): the first non-English
+    // language; only English → "English"; none → undefined (the language of the idea).
+    function sessionLanguage(codes, options) {
+        const list = [...new Set((codes || []).filter(Boolean))];
+        if (!list.length) return undefined;
+        const code = list.find(c => c !== "en") || "en";
+        const fromOptions = (options?.languages || []).find(l => l.value === code)?.label;
+        const NAMES = { en: "English", th: "Thai", zh: "Chinese", yue: "Cantonese", ja: "Japanese", es: "Spanish", fr: "French", ru: "Russian", it: "Italian", de: "German", ko: "Korean" };
+        return NAMES[code] || fromOptions || code;
+    }
+
+    window.HostAiBox = { mount, sessionLanguage };
 })();

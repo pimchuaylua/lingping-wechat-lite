@@ -14,8 +14,8 @@
         }
     </script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612231"></script>
-    <script src="js/utils.js?v=202612228"></script>
+    <script src="js/translations.js?v=202612243"></script>
+    <script src="js/utils.js?v=202612235"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/booking.js?v=202612226"></script>
     <script src="js/event-card.js?v=202612045"></script>
@@ -36,9 +36,9 @@
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612054">
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612229">
-    <script src="js/host-ai-box.js?v=202612234"></script>
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612243">
+    <script src="js/host-ai-box.js?v=202612243"></script>
 </head>
 
 <body class="hs-page">
@@ -70,7 +70,7 @@
             const root = document.getElementById("claimRoot");
             const DRAFT_KEY = "lp_hostClaimDraft";
             const DESC_MIN_WORDS = 20; // when they write it themselves
-            const TOPIC_MIN = 3, TOPIC_MAX = 80, DESC_MAX = 300; // saved as fullDescription (max 500 on the server)
+            const TOPIC_MIN = 3, TOPIC_MAX = 200, DESC_MAX = 700; // saved as fullDescription (max 700 on the server)
             let options = null;
             let session = null; // raw GET /reading-sessions/:id
             const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -174,9 +174,14 @@
                 if (!draft.desc && !H.isPlaceholderDescription(H.realDescription(s))) draft.desc = H.realDescription(s).slice(0, DESC_MAX);
                 root.innerHTML = `
                     <form class="hc-form" id="claimForm" novalidate>
+                        <!-- Desktop: two columns (main | photo, venue, co-hosts, submit). Phones: one column, as before. -->
+                        <div class="hc-main">
                         ${summaryHtml(s)}
 
                         <section id="aiBox" aria-label="${esc(tr("habCurious", "What are you curious about?"))}"></section>
+                        </div>
+
+                        <div class="hc-side">
 
                         ${venueToBeAnnounced(s) ? `
                         <div class="hc-field hc-venue">
@@ -210,10 +215,13 @@
                         <button type="submit" class="btn-primary hc-submit" id="submitBtn">${esc(tr("hsHostThisSession"))}</button>
                         <p class="hc-note">${esc(tr("hsGoesLive"))}</p>
                         <p class="hc-error hc-save-error" id="saveError" role="alert" hidden></p>
+                        </div>
                     </form>`;
 
                 aiBox = HostAiBox.mount(document.getElementById("aiBox"), {
                     page: "claim",
+                    // The slot's language: not English → that language + English.
+                    language: () => HostAiBox.sessionLanguage((s.languages || []).map(l => l.language), options),
                     title: draft.topic || "",
                     desc: draft.desc || "",
                     saved: draft.ai,

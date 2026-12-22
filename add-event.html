@@ -13,8 +13,8 @@
         }
     </script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612231"></script>
-    <script src="js/utils.js?v=202612228"></script>
+    <script src="js/translations.js?v=202612243"></script>
+    <script src="js/utils.js?v=202612235"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
@@ -28,9 +28,40 @@
     <script src="js/open-to-all.js?v=202612111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612229">
-    <script src="js/host-ai-box.js?v=202612234"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612243">
+    <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
+    <script src="js/language-flags.js?v=202612236"></script>
+    <script src="js/host-ai-box.js?v=202612243"></script>
     <style>
+        /* Top of the form: "Which language?" + "What are you curious about?" as two cards,
+           in one 720px column with the rest of the form. */
+        body { background: #F5F5F5; }
+        #formContainer { max-width: 720px; padding-left: 16px; padding-right: 16px; }
+        #formContainer > h1 { font-size: 24px; font-weight: 800; margin: 0 0 6px; color: #1F2328; }
+        #formContainer > .blurb { font-size: 15px; color: #5F6368; margin: 0 0 16px; }
+        .ae-card { background: #fff; border: 1px solid #E6E6E6; border-radius: 16px; padding: 18px; margin: 0 0 14px; }
+        .ae-card-h { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: #1F2328; }
+        .ae-card-sub { margin: 4px 0 14px; font-size: 14px; line-height: 1.45; color: #5F6368; }
+        .ae-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .ae-chip {
+            display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 9px;
+            border-radius: 22px; background: #FFFFFF; border: 1.5px solid #DCDCDC; color: #1F2328;
+            font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; cursor: pointer;
+        }
+        .ae-chip[aria-pressed="true"] { background: #FFF4DB; border-color: #E2A54A; color: #3A2200; }
+        .ae-chip--level { border-radius: 12px; padding: 0 14px; font-size: 14px; }
+        .ae-chip:focus-visible, .ae-more:focus-visible { outline: 2px solid #8A4B00; outline-offset: 2px; }
+        .ae-more {
+            min-height: 44px; padding: 0 8px; background: none; border: 0; cursor: pointer;
+            font: inherit; font-size: 15px; font-weight: 700; color: #8A4B00;
+        }
+        .ae-levels { margin-top: 16px; padding-top: 14px; border-top: 1px solid #EEEEEE; }
+        .ae-levels-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+        .ae-levels-t { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #1F2328; }
+        .ae-levels-head { align-items: center; }
+        .ae-levels-all { font-size: 14px; color: #5F6368; }
+        .ae-levels-all[hidden] { display: none; }
+
         .dup-note { margin: 4px 0 18px; padding: 12px 14px; border-radius: 12px; background: #EEF3FF; color: #23366F; font-size: 14px; line-height: 1.45; }
         .dup-date .sub { border-color: #2F5BEA; box-shadow: 0 0 0 3px rgba(47, 91, 234, .12); }
 
@@ -475,6 +506,13 @@
 
         // "What are you curious about?" (js/host-ai-box.js): only for Talk and Language sessions.
         let aiBox = null;
+        // The draft is written in the first language picked under Languages & Levels
+        // (its English name, e.g. "Spanish"); none picked: the language of the idea.
+        // Two languages when it isn't English: the first non-English one picked + English.
+        // Only English → "English"; Any language → left out (the language of the idea).
+        function aiLanguage() {
+            return HostAiBox.sessionLanguage(langBlocks.map(b => b.language), eventOptions);
+        }
         // A duplicated session brings its questions along (state B, already filled in).
         function mountAiBox() {
             if (!window.HostAiBox) return;
@@ -484,6 +522,7 @@
             if (dupQs.length) {
                 aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                     page: 'add',
+                    language: aiLanguage,
                     category: (dupSource.categories || [])[0] || 'discussion',
                     descMax: AI_BOX_DESC_MAX,
                     saved: {
@@ -503,6 +542,7 @@
             aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                 page: 'add',
                 category,
+                language: aiLanguage,
                 descMax: AI_BOX_DESC_MAX,
                 title: titleEl.value,
                 desc: descEl.value
@@ -512,7 +552,7 @@
 
         // The box has its own Title / Description (like host-claim), so the form's are hidden:
         // nothing shows twice. createSession() copies the box's values into them.
-        const AI_BOX_DESC_MAX = 2000;
+        const AI_BOX_DESC_MAX = 700; // the server's fullDescription limit
         function hideOwnTitleAndDesc() {
             ['title_en', 'fullDescription_en'].forEach(id => {
                 const section = document.getElementById(id)?.closest('.section');
@@ -652,9 +692,7 @@
             if (lang && (eventOptions.languages || []).some(l => l.value === lang)) {
                 const known = (eventOptions.proficiencyLevels || []).map(l => l.value);
                 const levels = (q.get('levels') || '').split(',').filter(v => known.includes(v));
-                if (!langBlocks.length) langBlocks.push({ id: langBlockCounter++, language: '', levels: [] });
-                langBlocks[0].language = lang;
-                langBlocks[0].levels = levels;
+                langBlocks = [{ id: langBlockCounter++, language: lang, levels }];
                 renderLangBlocks();
             }
         }
@@ -694,10 +732,6 @@
                 </label>`;
             }).join('');
 
-            if (!langBlocks.length) {
-                langBlocks.push({ id: langBlockCounter++, language: '', levels: [] });
-            }
-
             container.innerHTML = `
                 <div class="lp-backbar">
                     <button type="button" class="lp-back" aria-label="${tr('back', 'Back')}" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
@@ -705,6 +739,12 @@
                 </div>
                 <h1>${tr("hostSessionTitle", "Host a Session")}</h1>
                 <p class="blurb">${tr("hostSessionBlurb", "Have something you want to do, talk about, or explore? Bring it to Lingping and invite others to join!")}</p>
+
+                <section class="ae-card" aria-labelledby="aeLangH">
+                    <h2 class="ae-card-h" id="aeLangH">${tr("aeWhichLanguage", "Which language?")}</h2>
+                    <p class="ae-card-sub">${tr("aePickOneOrMore", "Pick one or more.")}</p>
+                    <div id="langBlocks"></div>
+                </section>
 
                 <section id="aiBox" hidden aria-label="${escHtml(tr("habCurious", "What are you curious about?"))}"></section>
 
@@ -786,13 +826,6 @@
                 <div class="section">
                     <div class="label">${tr("aeCategories", "Categories")}</div>
                     <div class="cat-grid">${categoriesHtml}</div>
-                </div>
-
-                <div class="section">
-                    <div class="label">${tr("aeLanguagesLevels", "Languages & Levels")}</div>
-                    <div class="hint">${tr("aeLanguagesHint", "Choose a language, then select one or more levels for it. Leave empty if open to any language.")}</div>
-                    <div id="langBlocks"></div>
-                    <div class="add-lang-btn" onclick="addLangBlock()">${tr("aeAddLanguage", "+ Add another language")}</div>
                 </div>
 
                 <div class="section">
@@ -914,85 +947,91 @@
             document.getElementById('costRangeWrap').style.display = isRange ? 'block' : 'none';
         }
 
-        function renderLangBlocks() {
-            const container = document.getElementById('langBlocks');
-            if (!container) return;
+        /* ---------- "Which language?" ----------
+           langBlocks = the picked languages, in the order picked: [{ id, language, levels }].
+           None picked = "Any language" (no `languages` sent, same as before).
+           A language with no level picked = all levels (every level is sent). */
+        const FIRST_LANGS = ['en', 'th', 'zh'];
+        let moreLangsOpen = false;
 
-            const selectedLangs = langBlocks.map(b => b.language).filter(Boolean);
+        function renderLangBlocks(focusFirstMore) {
+            const box = document.getElementById('langBlocks');
+            if (!box) return;
+            const all = eventOptions.languages || [];
+            const first = FIRST_LANGS.map(v => all.find(l => l.value === v)).filter(Boolean);
+            const rest = all.filter(l => !FIRST_LANGS.includes(l.value));
+            // A language already picked from the rest (pre-filled form, Duplicate): show the rest.
+            if (langBlocks.some(b => rest.some(l => l.value === b.language))) moreLangsOpen = true;
+            const picked = v => langBlocks.some(b => b.language === v);
+            const langLabel = l => translatedLangLabel(l.value, l.label);
+            const chip = l => `<button type="button" class="ae-chip" data-lang="${escHtmlAttr(l.value)}" aria-pressed="${picked(l.value)}">${LanguageFlags.html(l.value)}<span>${escHtmlAttr(langLabel(l))}</span></button>`;
 
-            container.innerHTML = langBlocks.map(block => {
-                const optionsHtml = [...(eventOptions.languages || [])]
-                    .filter(lang => lang.value === block.language || !selectedLangs.includes(lang.value))
-                    .map(lang => ({ ...lang, label: translatedLangLabel(lang.value, lang.label) }))
-                    .sort((a, b) => a.label.localeCompare(b.label))
-                    .map(lang => `
-                        <option value="${lang.value}" ${lang.value === block.language ? 'selected' : ''}>
-                            ${lang.label}
-                        </option>
-                    `).join('');
-
-                const levelsHtml = block.language ? `
-                    <div class="check-grid lang-levels">
-                        ${(eventOptions.proficiencyLevels || []).map(l => `
-                            <label class="check-row">
-                                <input
-                                    type="checkbox"
-                                    class="lang-level-check"
-                                    onchange="onLevelToggle(${block.id}, '${l.value}', this.checked)"
-                                    ${block.levels.includes(l.value) ? 'checked' : ''}
-                                >
-                                ${translatedLevelLabel(l.value, l.label)}
-                            </label>
-                        `).join('')}
-                    </div>
-                ` : '';
-
+            const levels = eventOptions.proficiencyLevels || [];
+            const groups = langBlocks.map(b => {
+                const meta = all.find(l => l.value === b.language);
+                const name = tr('aeLevelFor', '{lang} level', { lang: meta ? langLabel(meta) : b.language });
                 return `
-                    <div class="lang-block">
-                        <div class="lang-block-row">
-                            <select class="sub lang-select" onchange="onLangSelect(${block.id}, this)">
-                                <option value="">${tr("aeSelectLanguage", "Select a language…")}</option>
-                                ${optionsHtml}
-                            </select>
-                            ${langBlocks.length > 1 ? `
-                                <button type="button" class="remove-lang-btn" onclick="removeLangBlock(${block.id})" aria-label="${tr("aeRemoveLanguage", "Remove language")}">✕</button>
-                            ` : ''}
+                    <div class="ae-levels" role="group" aria-label="${escHtmlAttr(name)}">
+                        <div class="ae-levels-head">
+                            <span class="ae-levels-t">${LanguageFlags.html(b.language)}<span>${escHtmlAttr(name)}</span></span>
+                            <span class="ae-levels-all"${b.levels.length ? ' hidden' : ''}>${escHtmlAttr(tr('allLevels', 'All levels'))}</span>
                         </div>
-                        ${levelsHtml}
-                    </div>
-                `;
+                        <div class="ae-chips">
+                            ${levels.map(l => `<button type="button" class="ae-chip ae-chip--level" data-level="${escHtmlAttr(l.value)}" data-for="${escHtmlAttr(b.language)}" aria-pressed="${b.levels.includes(l.value)}">${escHtmlAttr(translatedLevelLabel(l.value, l.label))}</button>`).join('')}
+                        </div>
+                    </div>`;
             }).join('');
+
+            box.innerHTML = `
+                <div class="ae-chips">
+                    <button type="button" class="ae-chip" data-any aria-pressed="${!langBlocks.length}">${LanguageFlags.globe()}<span>${escHtmlAttr(tr('aeAnyLanguage', 'Any language'))}</span></button>
+                    ${first.map(chip).join('')}
+                    ${moreLangsOpen ? rest.map(chip).join('') : (rest.length ? `<button type="button" class="ae-more" data-more>${escHtmlAttr(tr('aeMoreLangs', '+ More'))}</button>` : '')}
+                </div>
+                ${groups}`;
+            if (focusFirstMore && rest.length) box.querySelector(`[data-lang="${CSS.escape(rest[0].value)}"]`)?.focus();
         }
 
-        function addLangBlock() {
-            langBlocks.push({ id: langBlockCounter++, language: '', levels: [] });
-            renderLangBlocks();
+        function escHtmlAttr(v) {
+            return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
         }
 
-        function removeLangBlock(id) {
-            langBlocks = langBlocks.filter(b => b.id !== id);
-            if (!langBlocks.length) {
-                langBlocks.push({ id: langBlockCounter++, language: '', levels: [] });
+        // One listener for every chip; the box is re-rendered after each tap and focus stays on the chip.
+        document.addEventListener('click', e => {
+            const box = document.getElementById('langBlocks');
+            const btn = e.target.closest('#langBlocks button');
+            if (!box || !btn) return;
+            let refocus = null;
+            if (btn.hasAttribute('data-any')) {
+                langBlocks = [];
+                refocus = '[data-any]';
+            } else if (btn.hasAttribute('data-more')) {
+                moreLangsOpen = true;
+                renderLangBlocks(true);
+                return;
+            } else if (btn.dataset.lang) {
+                const v = btn.dataset.lang;
+                langBlocks = langBlocks.some(b => b.language === v)
+                    ? langBlocks.filter(b => b.language !== v)
+                    : [...langBlocks, { id: langBlockCounter++, language: v, levels: [] }];
+                refocus = `[data-lang="${CSS.escape(v)}"]`;
+            } else if (btn.dataset.level) {
+                const b = langBlocks.find(x => x.language === btn.dataset.for);
+                if (!b) return;
+                const v = btn.dataset.level;
+                b.levels = b.levels.includes(v) ? b.levels.filter(x => x !== v) : [...b.levels, v];
+                refocus = `[data-level="${CSS.escape(v)}"][data-for="${CSS.escape(b.language)}"]`;
             }
             renderLangBlocks();
-        }
+            if (refocus) box.querySelector(refocus)?.focus();
+        });
 
-        function onLangSelect(id, selectEl) {
-            const block = langBlocks.find(b => b.id === id);
-            block.language = selectEl.value;
-            block.levels = [];
-            renderLangBlocks();
-        }
-
-        function onLevelToggle(id, levelValue, checked) {
-            const block = langBlocks.find(b => b.id === id);
-            if (!block) return;
-
-            if (checked) {
-                if (!block.levels.includes(levelValue)) block.levels.push(levelValue);
-            } else {
-                block.levels = block.levels.filter(l => l !== levelValue);
-            }
+        // What the form sends: no level picked = every level of that language.
+        function languagesPayload() {
+            const allLevels = (eventOptions.proficiencyLevels || []).map(l => l.value);
+            return langBlocks
+                .filter(b => b.language)
+                .flatMap(b => (b.levels.length ? b.levels : allLevels).map(level => ({ language: b.language, proficiencyLevel: level })));
         }
 
         async function handlePhotoUpload(event) {
@@ -1123,9 +1162,7 @@
 
             const categories = Array.from(document.querySelectorAll('.cat-check:checked')).map(el => el.value);
 
-            const languages = langBlocks
-                .filter(b => b.language && b.levels.length)
-                .flatMap(b => b.levels.map(level => ({ language: b.language, proficiencyLevel: level })));
+            const languages = languagesPayload();
 
             // Online sessions get their meeting link from the backend; send no meeting fields.
 

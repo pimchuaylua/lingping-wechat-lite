@@ -209,6 +209,14 @@ window.Utils = {
             || /^to be announced\b/i.test(t);
     },
 
+    // A title the office put on an open slot ("Topic to be announced", "Topic TBD (English…)"), or none.
+    isPlaceholderTitle(title) {
+        const t = String(title ?? "").trim();
+        return !t
+            || /^topic\s*[:\-]?\s*(tbd|tba|to be (announced|decided|confirmed))\b/i.test(t)
+            || /\bTBD\b/.test(t);
+    },
+
     _tr(key, fallback) {
         if (typeof window.t !== "function") return fallback;
         const v = window.t(key);

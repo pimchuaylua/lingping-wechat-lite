@@ -162,6 +162,9 @@ a.ev-host-name:hover { text-decoration: underline; }
 .ev-qs-locked-t { font-size: 15px; font-weight: 700; line-height: 1.35; color: #3A2205; }
 .ev-qs-locked-s { font-size: 14px; line-height: 1.45; color: #6B4A12; }
 .ev-qs-hostnote { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: #5F5F5F; }
+.ev-qt-main, .ev-qt-more { display: block; }
+.ev-qt-more { margin-top: 3px; font-size: 13px; font-weight: 400; line-height: 1.45; color: #6B4A12; }
+.ev-qt { overflow-wrap: anywhere; }
 .ev-qt { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.45; color: #3A2205; padding-top: 2px; }
 
 /* ---------- 7. people ---------- */
