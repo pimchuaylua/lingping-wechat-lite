@@ -128,10 +128,12 @@
             const [flag, ...name] = current.label.split(' ');
             btn.className = 'lp-lang-slot-btn';
             btn.innerHTML = '';
+            const nameOnly = slot.dataset.label === 'name'; // the host forms: "English"
             const f = document.createElement('span');
             f.setAttribute('aria-hidden', 'true');
             f.textContent = flag;
-            btn.append(f, document.createTextNode(` ${current.code.toUpperCase()}`));
+            if (nameOnly) btn.textContent = name.join(' ');
+            else btn.append(f, document.createTextNode(` ${current.code.toUpperCase()}`));
             btn.setAttribute('aria-label', `${name.join(' ')}: ${t('evChangeLanguage') !== 'evChangeLanguage' ? t('evChangeLanguage') : 'change language'}`);
             btn.onclick = () => {
                 const idx = LANG_OPTIONS.findIndex(o => o.code === currentLang);

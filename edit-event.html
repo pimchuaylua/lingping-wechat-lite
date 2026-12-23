@@ -6,14 +6,14 @@
     <title data-i18n="eeEditSession">Edit Session</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
-    <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612251"></script>
+    <script src="js/translate.js?v=202612260"></script>
+    <script src="js/translations.js?v=202612310"></script>
     <script src="js/utils.js?v=202612235"></script>
     <!-- Topic still "to be announced": title + description in the help box, like host-claim -->
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612249">
-    <script src="js/host-ai-box.js?v=202612251"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612300">
+    <script src="js/host-ai-box.js?v=202612310"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
-    <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
+    <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <script src="js/render-langague-level.js?v=202612112"></script>
     <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
@@ -24,6 +24,11 @@
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
     <script src="js/open-to-all.js?v=202612111"></script>
     <style>
+        /* Same page as add-event: grey behind white cards, one 720px column */
+        body { background: #F5F5F5; }
+        #formContainer { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+        #formContainer { padding-top: 14px; }
+
         /* "Clear" next to Title / Description, and "Clear, start a new topic" */
         .ee-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
         .ee-clear {
@@ -201,10 +206,19 @@
             background: #f0a03d;
         }
     </style>
+    <link rel="stylesheet" href="assets/nunito.css?v=202612270">
 </head>
 
-<body>
+<body class="lp-nunito">
 
+    <!-- Outside the form, which is filled in later: js/translate.js needs #lpLangSlot at load. -->
+    <div class="lp-topbar">
+        <div class="lp-backbar">
+            <button type="button" class="lp-back" aria-label="Back" data-i18n-aria-label="back" onclick="goBackFresh()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <h1 class="lp-backbar-title" data-i18n="barEditSession">Edit session</h1>
+            <span id="lpLangSlot" data-label="name"></span>
+        </div>
+    </div>
     <div class="container" id="formContainer" data-i18n="loading">Loading...</div>
 
     <div class="book-bar">
@@ -307,12 +321,9 @@
                     ...(meeting.platform && !platforms.some(p => p.value === meeting.platform) ? [{ value: meeting.platform, label: meeting.platform }] : [])
                 ].map(p => `<option value="${escAttr(p.value)}"${p.value === meeting.platform ? ' selected' : ''}>${escAttr(p.label)}</option>`).join('');
 
+                // The page's own "Loading…" translation must not land on top of the form.
+                container.removeAttribute('data-i18n');
                 container.innerHTML = `
-                    <div class="lp-backbar">
-                        <button type="button" class="lp-back" aria-label="${escAttr(T('back', 'Back'))}" onclick="goBackFresh()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-                        <h1 class="lp-backbar-title">${typeof TRANSLATIONS !== "undefined" ? t("barEditSession") : "Edit session"}</h1>
-                    </div>
-                    <h1>${T('eeEditSession', 'Edit Session')}</h1>
                     ${useQuestionsBox ? `<button type="button" class="ee-newtopic" id="eeNewTopic" onclick="startNewTopic()">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
                         <span>${T('eeNewTopic', 'Clear, start a new topic')}</span></button>` : ''}
@@ -325,19 +336,19 @@
                         class="sub"
                         id="title_en"
                         value="${isTopicTBD ? '' : (s.title || '')}"
-                        placeholder="${isTopicTBD ? escAttr(T('eeTitlePlaceholder', '🏡 Your Hometown')) : ''}"
+                        placeholder="${isTopicTBD ? escAttr(T('eeTitlePlaceholder', '🍜 Food From Home')) : ''}"
                     >
                 </div>
 
                     <div class="section"${useAiBox ? ' hidden' : ''}>
                         <div class="ee-label-row"><div class="label">${T('eeDescription', 'Description')}</div>${useQuestionsBox ? `<button type="button" class="ee-clear" onclick="clearField('fullDescription_en')" aria-label="${escAttr(T('eeClearDesc', 'Clear description'))}">${T('habClear', 'Clear')}</button>` : ''}</div>
-                        <div class="hint">${T('eeDescHintAi', "Share with us a general idea of what you want to discuss, we'll prepare you a set of questions!")}</div>
+                        <div class="hint">${T('habShareIdea', 'Example: food you grew up eating, dishes only your hometown has, ones foreigners overrate')}</div>
                         <textarea
                         style="min-height: 150px;"
                             class="sub"
                             id="fullDescription_en"
                             oninput="updateWordCount(this)"
-                            placeholder="${escAttr(T('eeDescPlaceholderFood', "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, and how the food you grew up with has shaped your food preferences."))}"
+                            placeholder="${escAttr(T('habIdeaPh', "I'm curious about…"))}"
                         >${isDescriptionTBD ? '' : desc}</textarea>
                         <div class="char-count" id="fullDescription_en_count"></div>
                     </div>
@@ -565,10 +576,16 @@
                 descMax: 700,
                 title: '',
                 desc,
+                onChange: syncSaveLook,
                 ...(qs.length ? {
                     saved: { mode: 'B', copied: true, title: '', desc, qs: qs.map(text => ({ text, spare: '', side: 'text', edits: { text: null, spare: null } })) }
                 } : {})
             });
+        }
+
+        // Outlined while they're still on the idea, solid once they have questions or do their own.
+        function syncSaveLook() {
+            document.getElementById('saveBtn').classList.toggle('is-quiet', !!aiBox?.needsChoice());
         }
 
         // Questions for a session that has its topic: their own (the saved ones), or Help me prepare,
@@ -691,6 +708,8 @@
             }
 
             const descriptionEl = document.getElementById('fullDescription_en');
+            // Still on the idea: offer the guiding questions first. Nothing is saved.
+            if (aiBox && await aiBox.checkBeforeHost(document.getElementById('saveBtn')) !== 'go') return;
             if (aiBox && !questionsOnlyBox) {
                 // Title / Description are in the box: check them there, then copy them into the form.
                 const boxTitle = aiBox.title().trim();
@@ -701,7 +720,7 @@
                     : (aiBox.mode() === 'A' ? T('habAddTitle', 'Add a session title') : T('eeTitleEmpty', 'Title cannot be empty.'));
                 const descMsg = Utils.isPlaceholderDescription(boxDesc) ? T('hsErrDesc', 'Add a short description')
                     : manual && boxWords < MIN_WORDS ? T('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: boxWords })
-                    : '';
+                    : aiBox.descTooLong();
                 const titleBad = titleMsg ? aiBox.requireTitle(titleMsg) : (aiBox.setTitleError(''), null);
                 const descBad = descMsg ? aiBox.requireDesc(descMsg) : (aiBox.setDescError(''), null);
                 const firstBad = titleBad || descBad;

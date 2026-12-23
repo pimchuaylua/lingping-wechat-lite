@@ -13,8 +13,8 @@
             location.replace(`login.html?returnUrl=${encodeURIComponent(location.href)}`);
         }
     </script>
-    <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612251"></script>
+    <script src="js/translate.js?v=202612260"></script>
+    <script src="js/translations.js?v=202612310"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/booking.js?v=202612226"></script>
@@ -33,24 +33,36 @@
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
     <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
-    <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
+    <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612249">
-    <script src="js/host-ai-box.js?v=202612251"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612300">
+    <script src="js/host-ai-box.js?v=202612310"></script>
+    <link rel="stylesheet" href="assets/nunito.css?v=202612270">
+    <style>
+        /* Same page as add-event / edit-event: white top bar, grey page, white cards, one 720px column. */
+        body.hc-page { background: #F5F5F5; }
+        .hc-page .hs-wrap, .hc-page .hs-wrap:has(> #claimRoot > .hc-form) { max-width: 720px; padding-bottom: 0; }
+        .hc-page .hc-form { display: block; min-height: 0; padding: 14px 16px calc(32px + env(safe-area-inset-bottom)); background: none; }
+        .hc-page .hc-main, .hc-page .hc-side { display: block; position: static; max-height: none; overflow: visible; padding: 0; border: 0; background: none; }
+        .hc-page .hc-summary { margin-bottom: 12px; }
+        .hc-page .hc-main .hab { margin-bottom: 14px; }
+        .hc-page .hc-spacer { display: none; }
+        .hc-summary-lv { font-size: 14px; font-weight: 500; color: #5F6368; }
+        .hc-page .hc-submit { border-radius: 12px; }
+    </style>
 </head>
 
-<body class="hs-page">
-    <main class="hs-wrap">
-        <div class="hs-band" id="headerBand">
-            <div class="lp-backbar">
-                <div class="lp-backbar-left">
-                    <button type="button" class="lp-back" id="backBtn" aria-label="Back" data-i18n-aria-label="hsBack"></button>
-                    <h1 class="lp-backbar-title" id="barTitle" data-i18n="hsHostThisSession">Host this session</h1>
-                </div>
-            </div>
+<body class="hs-page hc-page lp-nunito">
+    <div class="lp-topbar" id="headerBand">
+        <div class="lp-backbar">
+            <button type="button" class="lp-back" id="backBtn" aria-label="Back" data-i18n-aria-label="hsBack"></button>
+            <h1 class="lp-backbar-title" id="barTitle" data-i18n="hsHostThisSession">Host this session</h1>
+            <span id="lpLangSlot" data-label="name"></span>
         </div>
+    </div>
+    <main class="hs-wrap">
         <div id="claimRoot" aria-live="polite">
             <p class="hs-status" data-i18n="hsLoading">Loading…</p>
         </div>
@@ -69,8 +81,7 @@
             const sessionId = new URLSearchParams(location.search).get("sessionId");
             const root = document.getElementById("claimRoot");
             const DRAFT_KEY = "lp_hostClaimDraft";
-            const DESC_MIN_WORDS = 20; // when they write it themselves
-            const TOPIC_MIN = 3, TOPIC_MAX = 200, DESC_MAX = 700; // saved as fullDescription (max 700 on the server)
+            const TOPIC_MIN = 3, TOPIC_MAX = 200, DESC_MAX = 700, SHORT_DESC_MAX = 200; // saved as fullDescription (max 700 on the server)
             let options = null;
             let session = null; // raw GET /reading-sessions/:id
             const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -136,7 +147,13 @@
                 const start = new Date(s.startTime);
                 const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
                 const tz = H.zoneFor(s); // device time online, the city's time in person
-                return `${H.timeText(start, tz)} – ${H.timeText(end, tz)} (${Utils.sessionZoneName(s)})`;
+                // "3:30 – 4:30 PM (Bangkok time)": AM / PM once, no GMT offset.
+                let from = H.timeText(start, tz);
+                const to = H.timeText(end, tz);
+                const half = v => (v.match(/\s?[AP]M$/i) || [""])[0];
+                if (half(from) && half(from) === half(to)) from = from.slice(0, -half(from).length);
+                const zone = String(Utils.sessionZoneName(s)).replace(/\s*[,，]\s*GMT.*$/, "");
+                return `${from} – ${to} (${zone})`;
             }
 
             function summaryHtml(s) {
@@ -152,8 +169,9 @@
                             <span class="hc-tile-month">${esc(p.month)}</span>
                         </span>
                         <div>
-                            <p class="hc-summary-title">${esc(ll.lang)} ${H.levelTagHtml(ll.levels, options)}</p>
-                            <p class="hc-summary-sub">${esc(p.long)} · ${esc(whenText(s))}${place ? ` · ${esc(place)}` : ""}</p>
+                            <p class="hc-summary-title">${esc(ll.lang)}${ll.level ? ` <span class="hc-summary-lv">· ${esc(ll.level)}</span>` : ""}</p>
+                            <p class="hc-summary-sub"><span class="hab-sr">${esc(p.long)}, </span>${esc(whenText(s))}</p>
+                            ${place ? `<p class="hc-summary-sub">${esc(place)}</p>` : ""}
                         </div>
                     </div>`;
             }
@@ -174,7 +192,6 @@
                 if (!draft.desc && !H.isPlaceholderDescription(H.realDescription(s))) draft.desc = H.realDescription(s).slice(0, DESC_MAX);
                 root.innerHTML = `
                     <form class="hc-form" id="claimForm" novalidate>
-                        <!-- Desktop: two columns (main | photo, venue, co-hosts, submit). Phones: one column, as before. -->
                         <div class="hc-main">
                         ${summaryHtml(s)}
 
@@ -226,8 +243,9 @@
                     title: draft.topic || "",
                     desc: draft.desc || "",
                     saved: draft.ai,
-                    onChange: saveDraft
+                    onChange: () => { saveDraft(); syncHostButton(); }
                 });
+                syncHostButton();
                 document.getElementById("loc")?.addEventListener("input", saveDraft);
                 document.getElementById("locUrl")?.addEventListener("input", e => {
                     saveDraft();
@@ -272,6 +290,11 @@
                 el.textContent = message;
                 el.hidden = !message;
                 if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+            }
+
+            // Outlined while they're still on the idea, solid once they have questions or do their own.
+            function syncHostButton() {
+                document.getElementById("submitBtn")?.classList.toggle("is-quiet", !!aiBox?.needsChoice());
             }
 
             function setBusy(busy) {
@@ -359,8 +382,12 @@
             async function onSubmit(e) {
                 e.preventDefault();
                 document.getElementById("saveError").hidden = true;
+                // Still on the idea: offer the 5 questions first. Nothing is saved.
+                if (await aiBox.checkBeforeHost(document.getElementById("submitBtn")) !== "go") return;
                 const topic = aiBox.title().trim();
-                const desc = aiBox.desc().trim();
+                // Optional. Empty or placeholder text ("TBD") isn't sent.
+                const typedDesc = aiBox.desc().trim();
+                const desc = H.isPlaceholderDescription(typedDesc) ? "" : typedDesc;
                 const questions = aiBox.questions(); // only once the AI filled them in
                 const agreed = document.getElementById("agree").checked;
                 const locEl = document.getElementById("loc");
@@ -369,12 +396,7 @@
 
                 const topicMsg = !topic ? tr("hsErrTopic")
                     : topic.length < TOPIC_MIN ? tr("hsErrTopicShort", { min: TOPIC_MIN }) : "";
-                // Written on their own (not by the AI): at least 20 words, the same rule as add-event.
-                const descWords = desc.split(/\s+/).filter(Boolean).length;
-                const manual = aiBox.mode() === "C" || aiBox.mode() === "D";
-                const descMsg = H.isPlaceholderDescription(desc) ? tr("hsErrDesc", "Add a short description")
-                    : manual && descWords < DESC_MIN_WORDS ? tr("eeDescMinWords", { min: DESC_MIN_WORDS, n: descWords })
-                    : "";
+                const descMsg = aiBox.descTooLong();
                 const urlMsg = locationUrl && !isWebUrl(locationUrl) ? tr("hsErrUrl") : "";
                 // Still on "What are you curious about?" with no title: show the title field.
                 const topicEl = topicMsg
@@ -420,7 +442,9 @@
                     // The title members see comes from translations.<locale>.title, and
                     // PATCH rejects unknown top-level fields, so title goes in translations.
                     const text = { title: topic };
-                    text.fullDescription = desc; // required above, never the placeholder
+                    // fullDescription is what the event page shows; shortDescription only takes 200 characters.
+                    if (desc) text.fullDescription = desc;
+                    if (desc && desc.length <= SHORT_DESC_MAX) text.shortDescription = desc;
                     // Venue: only for in-person sessions still "To be announced" (left blank → unchanged).
                     const setVenue = venueToBeAnnounced(fresh) && locEl;
                     if (setVenue && location) text.location = location;
@@ -535,6 +559,7 @@
 
                 const inviteFriends = window.Flags && Flags.isOn("invite_friends");
                 document.getElementById("headerBand").hidden = true;
+                document.body.classList.remove("hc-page");
                 document.title = tr("hsDoneTitle");
                 root.innerHTML = `
                     <div class="hd-wrap">
