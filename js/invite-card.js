@@ -10,7 +10,7 @@
  *
  * API (caller = ?userId=, locale en_US | zh_CN; TODO: JWT):
  *   GET  /reading-sessions/:id/invite-suggestions      → { members: InviteMember[] } (≤ 5)
- *   GET  /reading-sessions/:id/invite-search?q=        → { members: InviteMember[] } (≤ 5)
+ *   GET  /reading-sessions/:id/invite-search?q=        → { members: InviteMember[] } (≤ 10)
  *   POST /reading-sessions/:id/invites { inviteeId, source } → 201 (or 200 if already invited) { inviteId }
  *   InviteMember = { userId, name, photoUrl, note, state: invitable | invited | joined | self }
  *   Errors (result.error): SESSION_FULL, SESSION_STARTED, ALREADY_JOINED, INVITE_LIMIT, NOT_HOST
