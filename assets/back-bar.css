@@ -45,3 +45,20 @@
     line-height: 1.3;
     color: #3A3A3A;
 }
+
+/* Language button in the bar (js/translate.js puts it in #lpLangSlot) */
+.lp-backbar #lpLangSlot { margin-left: auto; flex-shrink: 0; }
+.lp-backbar .lp-lang-slot-btn {
+    min-width: 44px; height: 44px; padding: 0 12px; border: 1px solid #DCDCDC; border-radius: 22px;
+    background: #fff; color: #1F2328; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.lp-backbar .lp-lang-slot-btn:hover { background: #FFF8EC; }
+.lp-backbar .lp-lang-slot-btn:focus-visible { outline: 2px solid #9A5D0C; outline-offset: 2px; }
+
+/* Full-width white bar with a line under it (host-claim, add-event, edit-event):
+     <div class="lp-topbar"><div class="lp-backbar">…</div></div>   the page's column is 720px */
+.lp-topbar { background: #fff; border-bottom: 1px solid #E6E6E6; }
+.lp-topbar .lp-backbar {
+    box-sizing: border-box; max-width: 720px; min-height: 60px; margin: 0 auto; padding: 0 16px 0 6px;
+}
+.lp-topbar .lp-backbar-title { font-size: 18px; font-weight: 700; color: #1F2328; }

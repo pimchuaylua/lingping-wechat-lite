@@ -25,6 +25,10 @@
  *
  * The page hides its own Title / Description while the box is there: they live in the box
  * (B, C, D), so nothing shows twice.
+ *   box.needsChoice()                still on the idea, AI on: the page's Host button is outlined
+ *   box.checkBeforeHost(button)      → Promise "go" | "stop". Call it before the page's own checks: on the
+ *                                    idea step it asks once if they want 5 questions (never saves anything)
+ *   box.descTooLong()                message when the description is over the limit, or ""
  *   box.snapshot()                   claim: what to keep while they move between dates
  *
  * States: A idea · B questions · C their own (also the start in HK / China / Macau) · D unused.
@@ -35,7 +39,7 @@
 (function () {
     // Two-language drafts: title "thai (english)", description in two paragraphs,
     // questions up to three lines (session language, pronunciation, English). Same limits as the server.
-    const IDEA_MIN = 2, IDEA_MAX = 1000, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
+    const IDEA_MIN = 2, IDEA_MAX = 500, SEED_MAX = 1000, TITLE_MAX = 200, DESC_MAX = 700, Q_MAX = 700;
     const COOLDOWN_MS = 5000;
     const SLOW_MS = 8000; // then "Still preparing…"
     const TIMEOUT_MS = 30000;
@@ -106,23 +110,101 @@
         el.style.height = `${el.scrollHeight}px`;
     }
 
-    // The idea box: tall enough for the whole placeholder, and grows with longer text.
+    // The idea box: 4 rows, grows with the text up to 7, then scrolls inside.
+    const IDEA_ROWS = 4, IDEA_ROWS_MAX = 7;
     function fitIdea(ta) {
         if (!ta || !ta.offsetWidth) return;
-        if (ta._phW !== ta.offsetWidth) { // measure the placeholder once per width
-            const v = ta.value;
-            ta.value = ta.placeholder;
-            ta.style.height = "auto";
-            ta._phH = ta.scrollHeight;
-            ta.value = v;
-            ta._phW = ta.offsetWidth;
-        }
-        ta.style.height = "auto";
+        const cs = getComputedStyle(ta);
+        const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+        const row = parseFloat(cs.lineHeight) || 23;
         const border = ta.offsetHeight - ta.clientHeight; // height includes the border
-        ta.style.height = `${Math.max(ta._phH, ta.scrollHeight) + border}px`;
+        ta.style.height = "0px";
+        const text = ta.scrollHeight;
+        const max = Math.ceil(row * IDEA_ROWS_MAX + pad);
+        ta.style.height = `${Math.min(max, Math.max(Math.ceil(row * IDEA_ROWS + pad), text)) + border}px`;
+        ta.style.overflowY = text > max ? "auto" : "hidden";
     }
 
-    window.addEventListener("resize", () => document.querySelectorAll("#habIdea").forEach(fitIdea));
+    // Description: in "their own" step it looks and grows like the idea box.
+    const growDesc = ta => (ta.classList.contains("hab-idea") ? fitIdea(ta) : autoGrow(ta));
+
+    // Phone keyboard: keep the idea box and its button above it, when both fit.
+    function revealIdea(ta, btn) {
+        const vv = window.visualViewport;
+        if (!vv || !btn || document.activeElement !== ta) return;
+        const bar = document.querySelector(".book-bar")?.getBoundingClientRect();
+        let bottom = vv.offsetTop + vv.height;
+        if (bar && bar.height && bar.top > vv.offsetTop && bar.top < bottom) bottom = bar.top;
+        const top = ta.getBoundingClientRect().top - vv.offsetTop - 8;
+        const over = btn.getBoundingClientRect().bottom + 12 - bottom;
+        if (over > 0 && over <= top) window.scrollBy({ top: over, behavior: "smooth" });
+    }
+
+    /* ---------- the popup before hosting ---------- */
+
+    const ASK_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>`;
+    let askOpen = false;
+
+    // → "get" | "skip" | null (Esc or the backdrop: focus goes back to `trigger`).
+    function askForQuestions(trigger) {
+        if (askOpen) return Promise.resolve(null);
+        askOpen = true;
+        return new Promise(resolve => {
+            const wrap = document.createElement("div");
+            wrap.className = "hab-ask-wrap";
+            wrap.innerHTML = `
+                <div class="hab-ask" role="dialog" aria-modal="true" aria-labelledby="habAskTitle" aria-describedby="habAskText">
+                    <span class="hab-ask-icon">${ASK_ICON}</span>
+                    <h2 class="hab-ask-title" id="habAskTitle">${esc(tr("habAskTitle", "Make your conversation more engaging"))}</h2>
+                    <p class="hab-ask-text" id="habAskText">${esc(tr("habAskText", "Guiding questions help everyone join in, share experiences, and explore the topic more deeply."))}</p>
+                    <button type="button" class="hab-btn hab-ask-get" data-ask="get">${esc(tr("habAskGet", "Prepare guiding questions"))}</button>
+                    <button type="button" class="hab-textbtn hab-ask-skip" data-ask="skip">${esc(tr("habAskSkip", "Continue without questions"))}</button>
+                </div>`;
+            const buttons = [...wrap.querySelectorAll("button")];
+            const close = answer => {
+                document.removeEventListener("keydown", onKey, true);
+                document.documentElement.classList.remove("hab-noscroll");
+                wrap.remove();
+                askOpen = false;
+                trigger?.focus?.({ preventScroll: true });
+                resolve(answer);
+            };
+            const onKey = e => {
+                if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(null); return; }
+                if (e.key !== "Tab") return;
+                // Two buttons: Tab only ever moves between them.
+                e.preventDefault();
+                const at = buttons.indexOf(document.activeElement);
+                buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+            };
+            wrap.addEventListener("click", e => {
+                const b = e.target.closest("[data-ask]");
+                if (b) close(b.dataset.ask);
+                else if (e.target === wrap) close(null);
+            });
+            document.addEventListener("keydown", onKey, true);
+            document.documentElement.classList.add("hab-noscroll");
+            document.body.appendChild(wrap);
+            buttons[0].focus();
+        });
+    }
+
+    /* A tapped topic starts a sentence for them: "Hometowns. I'm curious about ". */
+    const curiousAbout = () => tr("habCuriousAbout", "I'm curious about ").trim();
+    function topicStart(topic) {
+        const t = topic.trim();
+        const gap = /[.!?…。！？]$/.test(t) ? " " : tr("habTopicGap", ". ");
+        return `${t}${gap}${tr("habCuriousAbout", "I'm curious about ")}`;
+    }
+    // Without an "I'm curious about" they never finished.
+    function finished(idea) {
+        const text = String(idea || "").trim();
+        const bare = text.replace(/[\s.…。]+$/, "");
+        const end = curiousAbout();
+        return bare.toLowerCase().endsWith(end.toLowerCase()) ? bare.slice(0, -end.length).trim() : text;
+    }
+
+    window.addEventListener("resize", () => document.querySelectorAll(".hab-idea").forEach(fitIdea));
 
     function mount(el, opts = {}) {
         const page = opts.page === "add" ? "add" : "claim";
@@ -131,6 +213,11 @@
         const MAX_QS = 5;
         const saved = opts.saved || {};
         const S = {
+            skip: !!saved.skip,                  // "Continue without questions": never asked again
+            failed: false,                       // a request failed in this visit: never asked either
+            ideaError: "",
+            topicText: "",                       // the sentence start from the last topic they tapped
+            descOwn: !!saved.descOwn,            // the host wrote in Description: the AI never replaces it
             mode: null,                          // A | B | C | D | null (no box)
             aiOn: false,                         // C shows "Help me prepare" only when the AI is on
             topics: [],
@@ -161,30 +248,44 @@
                     <label class="hab-label" for="topic">${esc(tr("habSessionTitle", "Session title"))}</label>
                     <input class="hab-input" id="topic" name="topic" type="text" maxlength="${TITLE_MAX}" autocomplete="off"
                         ${required ? "required" : ""} aria-describedby="topicError"
-                        placeholder="${esc(tr("habTitlePlaceholder", "Street food stories"))}">
+                        placeholder="${esc(tr("habTitlePlaceholder", "Food From Home"))}">
                     <p class="hc-error hab-error" id="topicError"${S.titleError ? "" : " hidden"}>${esc(S.titleError)}</p>
                 </div>`;
         }
 
-        // claim: the session's description (B, and C / D when they prepare on their own).
-        function descFieldHtml() {
+        const exampleText = () => tr("habShareIdea", "Example: food you grew up eating, dishes only your hometown has, ones foreigners overrate");
+
+        // The session's description (B, and C / D when they prepare on their own). Optional on claim.
+        function descFieldHtml(withExample) {
+            const optional = page === "claim";
             return `
                 <div class="hab-field">
-                    <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}</label>
-                    <p class="hab-sub hab-desc-hint" id="habDescHint"${S.aiOn ? "" : " hidden"}>${esc(tr("eeDescHintAi", "Share with us a general idea of what you want to discuss, we'll prepare you a set of questions!"))}</p>
-                    <textarea class="hab-textarea" id="desc" name="desc" rows="4" maxlength="${descMax}" required
-                        aria-describedby="habDescHint descError" aria-invalid="${S.descError ? "true" : "false"}"
-                        placeholder="${esc(tr("eeDescPlaceholderFood", "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, and how the food you grew up with has shaped your food preferences."))}"></textarea>
+                    <label class="hab-label" for="desc">${esc(tr("habDescription", "Description"))}${optional ? ` <span class="hab-opt">${esc(tr("hsOptional", "(optional)"))}</span>` : ""}</label>
+                    ${withExample ? `<p class="hab-sub hab-sub--idea" id="descHint">${esc(exampleText())}</p>` : ""}
+                    <textarea class="hab-textarea${withExample ? " hab-idea" : ""}" id="desc" name="desc" rows="4" maxlength="${descMax}"${optional ? "" : " required"}
+                        aria-describedby="${withExample ? "descHint " : ""}descCount descError" aria-invalid="${S.descError ? "true" : "false"}"
+                        placeholder="${esc(tr("habIdeaPh", "I'm curious about…"))}"></textarea>
+                    <p class="hab-count" id="descCount" hidden></p>
                     <p class="hc-error hab-error" id="descError"${S.descError ? "" : " hidden"}>${esc(S.descError)}</p>
                 </div>`;
+        }
+
+        // Shown near the limit. An idea can be longer than a description: it's kept whole, and counted.
+        function refreshDescCount() {
+            const p = el.querySelector("#descCount");
+            if (!p) return;
+            const n = S.desc.trim().length;
+            p.hidden = n < descMax * 0.9;
+            p.textContent = `${n} / ${descMax}`;
+            p.classList.toggle("hab-count--over", n > descMax);
         }
 
         // C / D (claim and add-event): up to 3 questions of their own, optional. Placeholders show the idea.
         function ownQuestionsHtml() {
             const ph = [
-                tr("habOwnQ1", "What's your hometown like?"),
-                tr("habOwnQ2", "How has it shaped who you are?"),
-                tr("habOwnQ3", "Where do you live now? How is it different from your hometown?")
+                tr("habOwnQ1", "What food did you grow up eating?"),
+                tr("habOwnQ2", "Which dish can you only find in your hometown?"),
+                tr("habOwnQ3", "Which dish from home do foreigners overrate?")
             ];
             return `
                 <fieldset class="hab-field hab-own">
@@ -206,13 +307,17 @@
             return `<button type="button" class="hab-clear" id="habClearQs" aria-label="${esc(tr("habClearQuestions", "Clear questions"))}">${esc(tr("habClear", "Clear"))}</button>`;
         }
 
+        // questionsOnly (edit-event) works from the title and description, not an idea.
+        const helpLabel = () => (qOnly && S.mode !== "A" ? tr("habAskGet", "Prepare guiding questions") : tr("habGuide", "Turn my ideas into guiding questions"));
+        const busyText = () => tr("habPreparingQs", "Preparing your questions…");
+
         function helpButtonHtml(disabled, describedBy) {
-            return `<button type="button" class="hab-btn" id="habPrepare"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${S.preparing ? busyLabelHtml() : esc(tr("habHelp", "Help me prepare"))}</button>`;
+            return `<button type="button" class="hab-btn" id="habPrepare"${disabled ? " disabled" : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""}>${S.preparing ? busyLabelHtml() : esc(helpLabel())}</button>`;
         }
 
         // While the AI works (it can take up to 30 s): a spinner, and the button keeps its colour.
         function busyLabelHtml() {
-            return `<span class="hab-spinner" aria-hidden="true"></span><span>${esc(tr("habPreparingGood", "Preparing a good conversation…"))}</span>`;
+            return `<span class="hab-spinner" aria-hidden="true"></span><span>${esc(busyText())}</span>`;
         }
 
         function render(focus) {
@@ -223,22 +328,22 @@
 
             if (S.mode === "A") {
                 const chips = S.topics.length ? `
-                    <p class="hab-chips-h" id="habTopicsH">${esc(tr("habTopicsWeek", "Or start with a topic this week"))}</p>
+                    <p class="hab-chips-h" id="habTopicsH">${esc(tr("habTopicsWeek", "Or tap a topic"))}</p>
                     <div class="hab-chips" role="group" aria-labelledby="habTopicsH">
                         ${S.topics.map((t, i) => `<button type="button" class="hab-chip" data-topic="${i}"></button>`).join("")}
                     </div>` : "";
                 // The heading is the textarea's label.
                 html = `
                     <h2 class="hab-h" id="habHeading" tabindex="-1"><label for="habIdea">${esc(tr("habCurious", "What are you curious about?"))}</label></h2>
-                    <p class="hab-sub" id="habIdeaHint">${esc(tr("habShareIdea", "Share what you're curious about, even if it's just a rough idea. We'll help you turn it into a great conversation."))}</p>
-                    <textarea class="hab-textarea hab-idea" id="habIdea" rows="6" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint"
-                        placeholder="${esc(tr("habIdeaPh", "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, which foods from your country are overrated by foreigners, and how the food you grew up with has shaped your food preferences."))}"></textarea>
+                    <p class="hab-sub hab-sub--idea" id="habIdeaHint">${esc(exampleText())}</p>
+                    <textarea class="hab-textarea hab-idea" id="habIdea" rows="${IDEA_ROWS}" maxlength="${IDEA_MAX}" aria-describedby="habIdeaHint habIdeaError"
+                        placeholder="${esc(tr("habIdeaPh", "I'm curious about…"))}"></textarea>
+                    <p class="hab-idea-error" id="habIdeaError" role="alert"></p>
+                    ${helpButtonHtml(false)}
+                    <p class="hab-msg" id="habMsg" aria-live="polite"></p>
+                    <p class="hab-msg hab-msg--error" id="habErr" role="alert"></p>
                     ${chips}
-                    <div class="hab-actions">
-                        ${helpButtonHtml(true)}
-                        <button type="button" class="hab-textbtn hab-own-btn" id="habNoThanks">${esc(tr("habOwnBtn", "I'll prepare my own"))}</button>
-                    </div>
-                    <p class="hab-msg" id="habMsg" aria-live="polite"></p>`;
+                    <button type="button" class="hab-textbtn hab-own-btn" id="habNoThanks">${esc(tr("habOwnBtn", "I'll prepare my own"))}</button>`;
             } else if (S.mode === "B") {
                 html = `
                     ${qOnly ? "" : titleFieldHtml(true) + descFieldHtml()}
@@ -263,18 +368,21 @@
                         <p class="hab-qprep-note">${esc(tr("habFromTitleDesc", "We'll use your title and description to suggest a new title, description and questions."))}</p>
                         ${helpButtonHtml(false)}
                         <p class="hab-msg" id="habMsg" aria-live="polite"></p>
+                        <p class="hab-msg hab-msg--error" id="habErr" role="alert"></p>
                     </div>`;
             } else if (S.mode === "C") {
                 html = `
-                    ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
+                    ${titleFieldHtml(true) + descFieldHtml(true)}
                     <div class="hab-own-row" id="habOwnRow"${S.aiOn ? "" : " hidden"}>
-                        <span>${esc(tr("habPreparingOwn", "You're preparing your own."))}</span>
-                        <button type="button" class="hab-textbtn" id="habBack"${S.aiOn ? "" : " hidden"}>${esc(tr("habHelp", "Help me prepare"))}</button>
-                    </div>`;
+                        ${helpButtonHtml(false)}
+                        <p class="hab-msg" id="habMsg" aria-live="polite"></p>
+                        <p class="hab-msg hab-msg--error" id="habErr" role="alert"></p>
+                    </div>
+                    ${ownQuestionsHtml()}`;
             } else if (S.mode === "D") {
                 html = `
-                    ${titleFieldHtml(true) + descFieldHtml() + ownQuestionsHtml()}
-                    <button type="button" class="hab-btn" disabled aria-describedby="habRegion">${esc(tr("habHelp", "Help me prepare"))}</button>
+                    ${titleFieldHtml(true) + descFieldHtml(true) + ownQuestionsHtml()}
+                    <button type="button" class="hab-btn" disabled aria-describedby="habRegion">${esc(helpLabel())}</button>
                     <p class="hab-region" id="habRegion">${INFO}<span>${esc(tr("habRegion", "This feature is not available in your country or region. You can still prepare your own questions."))}</span></p>`;
             }
             el.innerHTML = html;
@@ -292,7 +400,7 @@
             const topic = el.querySelector("#topic");
             if (topic) topic.value = S.title;
             const desc = el.querySelector("#desc");
-            if (desc) { desc.value = S.desc; requestAnimationFrame(() => autoGrow(desc)); }
+            if (desc) { desc.value = S.desc; requestAnimationFrame(() => growDesc(desc)); refreshDescCount(); }
             el.querySelectorAll("[data-own]").forEach(ta => { ta.value = S.ownQs[+ta.dataset.own]; requestAnimationFrame(() => autoGrow(ta)); });
             el.querySelectorAll("[data-q]").forEach(ta => { ta.value = shown(S.qs[+ta.dataset.q]); requestAnimationFrame(() => autoGrow(ta)); });
             refreshButton();
@@ -307,51 +415,80 @@
 
         function refreshButton() {
             const btn = el.querySelector("#habPrepare");
-            const direct = qOnly && S.mode === "C";
-            if (!btn || !(S.mode === "A" || direct)) return;
-            btn.disabled = S.preparing || S.limitHit || cooling() || (!direct && S.idea.trim().length < IDEA_MIN);
+            if (!btn || !(S.mode === "A" || S.mode === "C")) return;
+            btn.disabled = S.preparing || S.limitHit || cooling(); // never grey just because the box is empty
             btn.setAttribute("aria-busy", String(S.preparing));
             btn.classList.toggle("hab-btn--busy", S.preparing);
             if (S.preparing) { if (!btn.querySelector(".hab-spinner")) btn.innerHTML = busyLabelHtml(); }
-            else btn.textContent = tr("habHelp", "Help me prepare");
+            else btn.textContent = helpLabel();
             const msg = el.querySelector("#habMsg");
             if (msg) {
                 // Said once for screen readers; after 8 s, a line that it's still working.
                 msg.textContent = S.preparing
-                    ? (S.slow ? tr("habStillPreparing", "Still preparing. This can take up to 30 seconds.") : tr("habPreparingGood", "Preparing a good conversation…"))
-                    : S.error;
-                msg.classList.toggle("hab-msg--error", !S.preparing && !!S.error);
+                    ? (S.slow ? tr("habStillPreparing", "Still preparing. This can take up to 30 seconds.") : busyText())
+                    : "";
                 msg.classList.toggle("hab-msg--quiet", S.preparing && !S.slow);
             }
+            const err = el.querySelector("#habErr");
+            const text = S.preparing ? "" : S.error;
+            if (err && err.textContent !== text) err.textContent = text;
+        }
+
+        function setIdeaError(message) {
+            S.ideaError = message;
+            const p = el.querySelector("#habIdeaError");
+            if (p && p.textContent !== message) p.textContent = message;
+            el.querySelector("#habIdea")?.setAttribute("aria-invalid", message ? "true" : "false");
+        }
+
+        // The box is empty: say so under it, and put the cursor there.
+        function askForIdea() {
+            const idea = el.querySelector("#habIdea");
+            setIdeaError(tr("habNeedIdea", "Write a few words first, or tap a topic."));
+            idea?.focus({ preventScroll: true });
+            el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        // To "their own". What they typed as an idea becomes the description, unless they wrote one.
+        function toOwn(focus) {
+            S.token++; // a reply still on its way is ignored
+            S.error = ""; S.ideaError = "";
+            if (finished(S.idea) && !(S.descOwn && S.desc.trim())) { S.desc = finished(S.idea); S.descOwn = false; }
+            go("C", focus);
         }
 
         function wire() {
             const idea = el.querySelector("#habIdea");
-            idea?.addEventListener("input", () => { S.idea = idea.value; fitIdea(idea); refreshButton(); changed(); });
+            idea?.addEventListener("input", () => { S.idea = idea.value; if (S.ideaError) setIdeaError(""); fitIdea(idea); refreshButton(); changed(); });
+            if (idea && window.matchMedia("(pointer: coarse)").matches) {
+                // The keyboard slides in after focus and resizes the visible area.
+                const reveal = () => revealIdea(idea, el.querySelector("#habPrepare"));
+                const vv = window.visualViewport;
+                idea.addEventListener("focus", () => { vv?.addEventListener("resize", reveal); setTimeout(reveal, 350); });
+                idea.addEventListener("blur", () => vv?.removeEventListener("resize", reveal));
+            }
             idea?.addEventListener("keydown", e => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); prepare(); }
             });
             el.querySelectorAll("[data-topic]").forEach(b => b.addEventListener("click", () => {
-                S.idea = S.topics[+b.dataset.topic];
+                // What they typed stays. Another topic they tapped but didn't add to is replaced.
+                let typed = S.idea;
+                if (S.topicText && typed.endsWith(S.topicText)) typed = typed.slice(0, -S.topicText.length);
+                typed = typed.trim();
+                const start = topicStart(S.topics[+b.dataset.topic]);
+                const next = typed ? `${typed}\n${start}` : start;
+                if (next.length <= IDEA_MAX) { S.idea = next; S.topicText = start; }
                 idea.value = S.idea;
+                setIdeaError("");
                 fitIdea(idea);
                 idea.focus();
+                idea.setSelectionRange(idea.value.length, idea.value.length);
+                idea.scrollTop = idea.scrollHeight;
                 refreshButton();
                 changed();
             }));
-            el.querySelector("#habPrepare")?.addEventListener("click", prepare);
-            el.querySelector("#habNoThanks")?.addEventListener("click", () => {
-                S.token++; // a reply still on its way is ignored
-                S.error = "";
-                go("C", "topic");
-            });
-            el.querySelector("#habBack")?.addEventListener("click", () => {
-                // questionsOnly: start the idea from the session (e.g. its title), editable.
-                if (qOnly && !S.idea.trim() && typeof opts.ideaSeed === "function") {
-                    try { S.idea = String(opts.ideaSeed() || "").slice(0, IDEA_MAX); } catch (e) { }
-                }
-                go("A", "habIdea");
-            });
+            el.querySelector("#habPrepare")?.addEventListener("click", () => prepare());
+            el.querySelector("#habNoThanks")?.addEventListener("click", () => toOwn("topic"));
             el.querySelector("#habClearQs")?.addEventListener("click", e => {
                 e.preventDefault();
                 S.token++; // a reply still on its way is ignored
@@ -373,7 +510,7 @@
                 if (!window.confirm(tr("habStartOverConfirm", "Start over? This clears the title, description and questions."))) return;
                 S.token++; // a reply still on its way is ignored
                 S.idea = ""; S.qs = []; S.ownQs = ["", "", ""];
-                if (!qOnly) { S.title = ""; S.desc = ""; } // questionsOnly: the page's own title / description stay
+                if (!qOnly) { S.title = ""; S.desc = ""; S.descOwn = false; } // questionsOnly: the page's own title / description stay
                 S.error = ""; S.titleError = ""; S.descError = "";
                 // questionsOnly: back to the question boxes, where Help me prepare is.
                 if (qOnly) { go("C"); el.querySelector('[data-own="0"]')?.focus(); }
@@ -390,8 +527,10 @@
             const desc = el.querySelector("#desc");
             desc?.addEventListener("input", () => {
                 S.desc = desc.value;
-                autoGrow(desc);
-                if (S.descError && desc.value.trim()) setDescError("");
+                S.descOwn = true;
+                growDesc(desc);
+                refreshDescCount();
+                if (S.descError && desc.value.trim() && !api.descTooLong()) setDescError("");
                 changed();
             });
 
@@ -444,16 +583,24 @@
         // questionsOnly: the session's title + description, as the idea.
         function seedIdea() {
             if (typeof opts.ideaSeed !== "function") return "";
-            try { return String(opts.ideaSeed() || "").trim().slice(0, IDEA_MAX); } catch (e) { return ""; }
+            try { return String(opts.ideaSeed() || "").trim().slice(0, SEED_MAX); } catch (e) { return ""; }
         }
 
-        async function prepare() {
+        const ownText = max => [S.title, finished(S.desc)].map(v => v.trim()).filter(Boolean).join("\n").slice(0, max);
+
+        // `from`: an idea to use instead of the box's (add-event: their own title and description).
+        async function prepare(from) {
             if (S.preparing) return; // set before the request: fast taps send one
-            const direct = qOnly && S.mode === "C";
+            // C: straight from the title + description they wrote (questionsOnly: the page's own).
+            const direct = S.mode === "C";
             if ((S.mode !== "A" && !direct) || S.limitHit || cooling()) return;
-            const idea = direct ? seedIdea() : S.idea.trim();
-            if (direct && idea.length < IDEA_MIN) { go("A", "habIdea"); return; } // no title / description yet
-            if (idea.length < IDEA_MIN) return;
+            const idea = direct ? (qOnly ? seedIdea() : ownText(SEED_MAX)) : from || finished(S.idea);
+            if (direct && idea.length < IDEA_MIN) { // nothing written yet: the idea step, with its topics
+                go("A", "habIdea");
+                if (!qOnly) askForIdea();
+                return;
+            }
+            if (idea.length < IDEA_MIN) return askForIdea();
             S.preparing = true;
             S.slow = false;
             S.error = "";
@@ -477,6 +624,7 @@
                 const code = e.code;
                 if (code === "AI_REGION") return go("D");
                 if (code === "AI_LIMIT") S.limitHit = true;
+                S.failed = true;
                 S.error = (ERR[code] || ERR.AI_UNAVAILABLE)();
                 // The backend refuses another try within 5 s.
                 S.cooldownUntil = Date.now() + COOLDOWN_MS;
@@ -490,11 +638,11 @@
             S.qs = d.questions.slice(0, 5).map(q => ({
                 text: clip(q?.text, Q_MAX), spare: clip(q?.spare || q?.text, Q_MAX), side: "text", edits: { text: null, spare: null }
             }));
-            // A title the host typed stays; the description always becomes the AI's.
+            // A title or description the host wrote stays.
             const desc = clip(d.description, descMax);
             if (!qOnly) {
                 if (!S.title.trim()) S.title = clip(d.title, TITLE_MAX);
-                if (desc) S.desc = desc;
+                if (desc && !(S.descOwn && S.desc.trim())) S.desc = desc;
             } else if (typeof opts.onDraft === "function") {
                 // questionsOnly: the page's own Title / Description take the AI's too.
                 try { opts.onDraft(clip(d.title, TITLE_MAX), desc); } catch (e) { console.error(e); }
@@ -517,15 +665,45 @@
                 return list.length ? list : undefined;
             },
             title() { return S.title; },
-            // What's in the box's Description (B, C, D). In A there's no field yet.
-            desc() { return S.mode === "B" || S.mode === "C" || S.mode === "D" ? S.desc : (opts.desc || ""); },
+            // What's in the box's Description. In A there's no field, but one they wrote before is kept.
+            desc() { return S.desc; },
+            descTooLong() {
+                const n = S.desc.trim().length;
+                return n > descMax ? tr("habDescTooLong", "Keep the description to {max} characters ({n} now).", { max: descMax, n }) : "";
+            },
+            needsChoice() { return S.mode === "A" && S.aiOn && !qOnly && !S.skip; },
+            async checkBeforeHost(button) {
+                if (S.preparing && !qOnly) {
+                    el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    return "stop";
+                }
+                if (S.mode !== "A" || !S.aiOn || qOnly) return "go";
+                // They can always finish without the AI.
+                if (S.skip || S.failed || S.limitHit) return "go";
+                let from;
+                if (finished(S.idea).length < IDEA_MIN) {
+                    if (page === "claim") { askForIdea(); return "stop"; }
+                    if (!S.title.trim()) return "go"; // the page's own "add a title"
+                    from = ownText(IDEA_MAX);
+                }
+                const answer = await askForQuestions(button);
+                if (answer === "get") {
+                    el.querySelector("#habHeading")?.focus({ preventScroll: true });
+                    el.scrollIntoView({ behavior: "smooth", block: "start" });
+                    prepare(from); // never hosts by itself
+                } else if (answer === "skip") {
+                    S.skip = true;
+                    toOwn("topic");
+                    if (page === "add") return "go"; // carries on with what they typed
+                }
+                return "stop";
+            },
             mode() { return S.mode; },
             // claim: state A with no title → state C with "Add a session title".
             requireTitle(message) {
                 if (S.mode === "A") {
-                    S.token++;
                     S.titleError = message;
-                    go("C", "topic");
+                    toOwn("topic");
                     return el.querySelector("#topic");
                 }
                 setTitleError(message);
@@ -535,9 +713,8 @@
             // claim: no description → state C (from A) with the error under Description.
             requireDesc(message) {
                 if (S.mode === "A") {
-                    S.token++;
                     S.descError = message;
-                    go("C", "desc");
+                    toOwn("desc");
                     return el.querySelector("#desc");
                 }
                 setDescError(message);
@@ -545,7 +722,7 @@
             },
             setDescError,
             snapshot() {
-                return { mode: S.mode, idea: S.idea, title: S.title, desc: S.desc, qs: S.mode === "B" ? S.qs : [], ownQs: S.ownQs };
+                return { mode: S.mode, idea: S.idea, title: S.title, desc: S.desc, qs: S.mode === "B" ? S.qs : [], ownQs: S.ownQs, skip: S.skip, descOwn: S.descOwn };
             }
         };
 
@@ -577,12 +754,8 @@
             const typing = S.mode === "C" && (S.title.trim() || S.desc.trim()) && el.contains(document.activeElement);
             if (typing) next = "C";
             if (next === S.mode) { // still C: just show or hide the link, keep their caret
-                const back = el.querySelector("#habBack");
-                if (back) back.hidden = !S.aiOn;
                 const row = el.querySelector("#habOwnRow");
                 if (row) row.hidden = !S.aiOn;
-                const hint = el.querySelector("#habDescHint");
-                if (hint) hint.hidden = !S.aiOn;
                 return;
             }
             S.mode = next;

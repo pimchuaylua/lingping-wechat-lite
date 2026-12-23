@@ -2,6 +2,7 @@
 
 .hab[hidden] { display: none; }
 .hab {
+    scroll-margin-top: 12px;
     background: #FFFFFF;
     border: 1px solid #E6E6E6;
     border-radius: 16px;
@@ -37,12 +38,18 @@
 
 /* the idea: 16px text so iPhones don't zoom in */
 .hab-textarea.hab-idea {
-    resize: none; min-height: 0; overflow: hidden; border: 1px solid #D6D6D6; border-radius: 12px;
+    resize: none; min-height: 0; overflow-x: hidden; border: 1px solid #D6D6D6; border-radius: 12px;
     padding: 12px 14px; font-size: 16px; line-height: 1.45;
 }
 .hab-chips-h { margin: 14px 0 8px; font-size: 14px; font-weight: 600; color: #5F6368; }
-.hab-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* one row, scrolls sideways to the card's edge; the padding keeps focus outlines visible */
+.hab-chips {
+    display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 -18px; padding: 4px 18px;
+    overflow-x: auto; scroll-padding: 0 18px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.hab-chips::-webkit-scrollbar { display: none; }
 .hab-chip {
+    flex: 0 0 auto; white-space: nowrap;
     min-height: 44px; padding: 0 14px; border-radius: 22px;
     background: #FFF4E2; border: 0; color: #7A4A0B;
     font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer;
@@ -55,18 +62,20 @@
     border: 0; border-radius: 12px; background: #F7A84A; color: #fff;
     font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
 }
-/* Help me prepare + I'll prepare my own: side by side on desktop, stacked on phones */
-.hab-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 20px; }
-.hab-actions .hab-btn { flex: 1 1 240px; width: auto; height: 48px; margin: 0; }
+.hab-idea ~ .hab-btn { min-height: 50px; margin-top: 12px; }
+/* the long label may wrap to two lines, never cut off */
+.hab-btn { padding: 8px 14px; line-height: 1.3; white-space: normal; }
+.hab-sub--idea { margin-bottom: 12px; }
+.hab-idea-error { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: #B42525; }
+.hab-idea-error:empty { display: none; }
+.hab-idea[aria-invalid="true"] { border-color: #B42525; }
 .hab-textbtn {
     min-height: 44px; padding: 0 8px; background: none; border: 0; cursor: pointer;
     font: inherit; font-size: 15px; font-weight: 700; color: #8A4B00; text-decoration: none;
 }
 .hab-textbtn[hidden] { display: none; }
 .hab-textbtn:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; border-radius: 8px; }
-.hab-own-btn { flex: 1 1 200px; height: 44px; }
-.hab-own-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #EEEEEE; font-size: 15px; color: #5F6368; }
-.hab-own-row[hidden] { display: none; }
+.hab-own-btn { display: block; margin: 10px auto 0; }
 .hab-btn:disabled { background: #EBE5DA; color: #6B655C; cursor: not-allowed; }
 .hab-btn:focus-visible { outline: 2px solid #8A4510; outline-offset: 2px; }
 
@@ -133,7 +142,6 @@
     display: inline-flex; align-items: center; justify-content: center; gap: 10px;
     background: #F7A84A; color: #fff; cursor: progress;
 }
-.hab-actions .hab-btn.hab-btn--busy { display: inline-flex; }
 .hab-spinner {
     flex: none; width: 18px; height: 18px; border-radius: 50%;
     border: 2.5px solid rgba(255, 255, 255, .45); border-top-color: #fff;
@@ -164,6 +172,39 @@
 .hab-qprep-note { margin: 0; font-size: 14px; line-height: 1.45; color: #5F6368; }
 .hab-qprep .hab-btn { margin-top: 10px; }
 
-/* "Share with us a general idea…" under Description (only when the AI is on) */
-.hab-desc-hint { margin: -2px 0 8px; }
-.hab-desc-hint[hidden] { display: none; }
+.hab-count { margin: 4px 0 0; font-size: 13px; text-align: right; color: #5F6368; }
+.hab-count[hidden] { display: none; }
+.hab-count--over { color: #B42525; font-weight: 700; }
+
+/* The page's Host / Create button until they've chosen: outlined, still works */
+.btn-primary.hc-submit.is-quiet, .book-bar .book-btn.is-quiet { background: #fff; border: 1.5px solid #F7A84A; color: #8A4B00; }
+.is-quiet .hc-spinner { border-color: rgba(138, 75, 0, .25); border-top-color: #8A4B00; }
+
+/* The popup before hosting: bottom sheet on phones, centred on desktop */
+.hab-noscroll, .hab-noscroll body { overflow: hidden; }
+.hab-ask-wrap {
+    position: fixed; inset: 0; z-index: 10000; background: rgba(31, 35, 40, .45);
+    display: flex; align-items: flex-end; justify-content: center;
+}
+.hab-ask {
+    box-sizing: border-box; width: 100%; max-height: 100%; overflow-y: auto;
+    padding: 24px 20px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0; background: #fff; text-align: center;
+}
+.hab-ask-icon {
+    display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px;
+    border-radius: 50%; background: #FFF4E2; color: #8A4B00;
+}
+.hab-ask-title { text-wrap: balance; margin: 14px 0 8px; font-size: 21px; font-weight: 800; line-height: 1.25; color: #1F2328; }
+.hab-ask-text { margin: 0 0 20px; font-size: 15px; line-height: 1.5; color: #5F6368; }
+.hab-ask .hab-ask-get { min-height: 52px; margin: 0; }
+.hab-ask .hab-ask-skip { display: block; width: 100%; min-height: 48px; margin-top: 4px; }
+@media (min-width: 768px) {
+    .hab-ask-wrap { align-items: center; }
+    .hab-ask { width: 440px; border-radius: 20px; padding-bottom: 16px; }
+}
+
+/* "I'll prepare my own": the example under Description and the same orange button as the idea step */
+.hab-label + .hab-sub--idea { margin: -2px 0 10px; }
+.hab-own-row { margin: 0 0 18px; }
+.hab-own-row .hab-btn { margin-top: 0; min-height: 50px; }

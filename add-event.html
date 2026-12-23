@@ -12,11 +12,11 @@
             location.replace(`login.html?returnUrl=${encodeURIComponent(location.href)}`);
         }
     </script>
-    <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612251"></script>
+    <script src="js/translate.js?v=202612260"></script>
+    <script src="js/translations.js?v=202612310"></script>
     <script src="js/utils.js?v=202612235"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
-    <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
+    <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
     <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
     <script src="js/render-langague-level.js?v=202612112"></script>
     <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
@@ -28,17 +28,17 @@
     <script src="js/open-to-all.js?v=202612111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612249">
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612300">
     <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
     <script src="js/language-flags.js?v=202612236"></script>
-    <script src="js/host-ai-box.js?v=202612251"></script>
+    <script src="js/host-ai-box.js?v=202612310"></script>
     <style>
         /* Top of the form: "Which language?" + "What are you curious about?" as two cards,
            in one 720px column with the rest of the form. */
         body { background: #F5F5F5; }
-        #formContainer { max-width: 720px; padding-left: 16px; padding-right: 16px; }
-        #formContainer > h1 { font-size: 24px; font-weight: 800; margin: 0 0 6px; color: #1F2328; }
-        #formContainer > .blurb { font-size: 15px; color: #5F6368; margin: 0 0 16px; }
+        #formContainer { box-sizing: border-box; width: 100%; max-width: 720px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+        #formContainer { padding-top: 14px; }
+        #formContainer > .blurb { font-size: 14px; color: #5F6368; margin: 0 0 14px; }
         .ae-card { background: #fff; border: 1px solid #E6E6E6; border-radius: 16px; padding: 18px; margin: 0 0 14px; }
         .ae-card-h { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: #1F2328; }
         .ae-card-sub { margin: 4px 0 14px; font-size: 14px; line-height: 1.45; color: #5F6368; }
@@ -405,10 +405,19 @@
             color: var(--theme);
         }
     </style>
+    <link rel="stylesheet" href="assets/nunito.css?v=202612270">
 </head>
 
-<body>
+<body class="lp-nunito">
 
+    <!-- Outside the form, which is filled in later: js/translate.js needs #lpLangSlot at load. -->
+    <div class="lp-topbar">
+        <div class="lp-backbar">
+            <button type="button" class="lp-back" aria-label="Back" data-i18n-aria-label="back" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
+            <h1 class="lp-backbar-title" data-i18n="navAddEvent">Host an event</h1>
+            <span id="lpLangSlot" data-label="name"></span>
+        </div>
+    </div>
     <div class="container" id="formContainer" data-i18n="loading">Loading...</div>
 
     <div class="book-bar">
@@ -448,11 +457,6 @@
 
         if (!userId) {
             container.innerHTML = `
-                <div class="lp-backbar">
-                    <button type="button" class="lp-back" aria-label="${tr('back', 'Back')}" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-                    <h1 class="lp-backbar-title">${tr("navAddEvent", "Host an event")}</h1>
-                </div>
-                <h1>${tr("hostSessionTitle", "Host a Session")}</h1>
                 <p>${tr("aeLoginToCreate", "Please log in to create an event.")}</p>
             `;
         } else {
@@ -556,9 +560,16 @@
                 levels: aiLevels,
                 descMax: AI_BOX_DESC_MAX,
                 title: titleEl.value,
-                desc: descEl.value
+                desc: descEl.value,
+                onChange: syncCreateButton
             });
+            syncCreateButton();
             hideOwnTitleAndDesc();
+        }
+
+        // Outlined while they're still on the idea, solid once they have questions or do their own.
+        function syncCreateButton() {
+            document.getElementById('saveBtn').classList.toggle('is-quiet', !!aiBox?.needsChoice());
         }
 
         // The box has its own Title / Description (like host-claim), so the form's are hidden:
@@ -710,7 +721,7 @@
 
         function renderForm() {
             // Same example as host-claim's "prepare on my own" (js/host-ai-box.js).
-            const placeholderDesc = tr("habDescPlaceholder", "Let's share the places we call home, the memories and experiences that shaped who we are, and how the places we've lived have changed our perspectives. Explore different corners of the world through each other's stories!");
+            const placeholderDesc = tr("eeDescPlaceholderFood", "I'm curious about the foods from your hometown, what you grew up eating, which dishes you can only find in your hometown and nowhere else that does them better, and how the food you grew up with has shaped your food preferences.");
 
             // Cities come from GET /levels already sorted (Thailand, Hong Kong, China);
             // emojis stay here. A new city shows up with a 📍 until it gets one.
@@ -743,12 +754,9 @@
                 </label>`;
             }).join('');
 
+            // The page's own "Loading…" translation must not land on top of the form.
+            container.removeAttribute('data-i18n');
             container.innerHTML = `
-                <div class="lp-backbar">
-                    <button type="button" class="lp-back" aria-label="${tr('back', 'Back')}" onclick="history.back()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
-                    <h1 class="lp-backbar-title">${tr("navAddEvent", "Host an event")}</h1>
-                </div>
-                <h1>${tr("hostSessionTitle", "Host a Session")}</h1>
                 <p class="blurb">${tr("hostSessionBlurb", "Have something you want to do, talk about, or explore? Bring it to Lingping and invite others to join!")}</p>
 
                 <section class="ae-card" aria-labelledby="aeLangH">
@@ -764,7 +772,7 @@
                     <input
                         class="sub"
                         id="title_en"
-                        placeholder="${escHtml(tr("habTitlePlaceholder", "My Hometown"))}"
+                        placeholder="${escHtml(tr("habTitlePlaceholder", "Food From Home"))}"
                     >
                 </div>
 
@@ -1115,6 +1123,8 @@
         async function createSession() {
             if (materialsEditor?.isBusy()) return;
             const descriptionEl = document.getElementById('fullDescription_en');
+            // Still on the idea: offer the 5 questions first. Nothing is saved.
+            if (aiBox && await aiBox.checkBeforeHost(document.getElementById('saveBtn')) !== 'go') return;
             if (aiBox) {
                 // Title / Description are in the box: check them there, then copy them into the form.
                 const boxTitle = aiBox.title().trim();
@@ -1124,7 +1134,7 @@
                 const titleMsg = boxTitle ? '' : (aiBox.mode() === 'A' ? tr('habAddTitle', 'Add a session title') : tr('eeTitleEmpty', 'Title cannot be empty.'));
                 const descMsg = Utils.isPlaceholderDescription(boxDesc) ? tr('hsErrDesc', 'Add a short description')
                     : manual && boxWords < MIN_WORDS ? tr('eeDescMinWords', 'Description needs at least {min} words (currently {n}).', { min: MIN_WORDS, n: boxWords })
-                    : '';
+                    : aiBox.descTooLong();
                 const titleBad = titleMsg ? aiBox.requireTitle(titleMsg) : (aiBox.setTitleError(''), null);
                 const descBad = descMsg ? aiBox.requireDesc(descMsg) : (aiBox.setDescError(''), null);
                 const firstBad = titleBad || descBad;
