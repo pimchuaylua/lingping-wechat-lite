@@ -22,6 +22,7 @@ const TRANSLATIONS = {
     navProfile: { en: "Profile", zh: "个人资料", th: "โปรไฟล์" },
     navLogin: { en: "Log In", zh: "登录", th: "เข้าสู่ระบบ" },
     navMyPlan: { en: "My Plan", zh: "我的套餐", th: "บัญชีของฉัน" },
+    navWrapped: { en: "My 2026 Wrapped ✨", zh: "我的 2026 年度回顾 ✨", th: "สรุปปี 2026 ของฉัน ✨" },
     sectionEvents: { en: "Events", zh: "活动", th: "กิจกรรม" },
     navAttending: { en: "Joining", zh: "参加中", th: "กำลังเข้าร่วม" },
     navHosting: { en: "Hosting", zh: "我主持的", th: "ที่ฉันเป็นโฮสต์" },

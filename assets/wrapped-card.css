@@ -1,0 +1,95 @@
+/* The 2026 Wrapped card (js/wrapped-card.js): 1080×1920, always drawn at full size. */
+
+.wc, .wc * { box-sizing: border-box; }
+.wc {
+    position: relative; width: 1080px; height: 1920px; overflow: hidden;
+    background: #FBF1E2; color: #3A2A1E; text-align: left; line-height: normal; letter-spacing: normal;
+    font-family: Nunito, Mali, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+.wc-frame { position: absolute; inset: 34px; border: 4px solid #ED8542; border-radius: 38px; }
+.wc-sparkles { position: absolute; left: 0; top: 0; }
+.wc-in { position: absolute; inset: 62px 80px 66px; display: flex; flex-direction: column; justify-content: space-between; }
+
+.wc-hd { text-align: center; }
+.wc-logo { display: inline; height: 104px; width: auto; max-width: none; }
+.wc-club { margin-top: 2px; font-weight: 800; font-size: 32px; color: #ED8542; }
+.wc-title { margin-top: 8px; font-weight: 900; font-size: 88px; line-height: 1; white-space: nowrap; }
+.wc-title span { color: #ED8542; }
+.wc-for {
+    display: flex; justify-content: center; white-space: pre;
+    font-family: "Reenie Beanie", Mali, "Noto Sans SC", "PingFang SC", cursive; font-size: 62px; line-height: 1.1;
+    color: #D2453A; -webkit-text-stroke: 1.2px #D2453A;
+}
+/* The padding keeps tall Thai marks and handwriting tails from being cut off. */
+.wc-for-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 14px 3px; margin: -14px -3px; }
+.wc-for-rest { flex: none; }
+/* Thai and Chinese names look much bigger than the handwriting, and would touch the title. */
+.wc-for-name--big { font-size: 46px; line-height: 68px; -webkit-text-stroke: 0; }
+.wc--zh .wc-for-name--big { font-size: inherit; }
+/* Thai stacks marks above the letters: a little smaller and lower. */
+.wc .wc-for-name--thai { font-size: 40px; padding-top: 30px; margin-top: -30px; }
+.wc-for--thai { margin-top: 12px; }
+.wc-name.wc-name--thai { font-size: 33px; }
+
+/* The shadow under each box is a shape: inside a picture, Safari draws box-shadow
+   above the box instead of below. */
+.wc-grid, .wc-top { isolation: isolate; }
+.wc-card, .wc-row { position: relative; }
+.wc-card::before, .wc-row::before {
+    content: ""; position: absolute; z-index: -1; left: 0; top: 6px; width: 100%; height: 100%;
+    border-radius: 28px; background: rgba(237, 133, 66, .18);
+}
+.wc-row::before { top: 5px; border-radius: 26px; background: rgba(237, 133, 66, .14); }
+
+.wc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.wc-card { min-width: 0; padding: 22px 30px; background: #fff; border-radius: 28px; }
+.wc-big { font-weight: 900; font-size: 80px; line-height: 1; color: #ED8542; }
+.wc-mid { font-weight: 900; font-size: 52px; line-height: 80px; color: #ED8542; white-space: nowrap; }
+.wc-lab { margin-top: 10px; font-weight: 700; font-size: 27px; color: #5A4636; white-space: nowrap; }
+.wc-wide { grid-column: 1 / span 2; display: flex; align-items: baseline; gap: 22px; }
+.wc-wide .wc-lab { font-size: 32px; }
+.wc-full { grid-column: 1 / span 2; }
+.wc-lab2 { margin: 0 6px 8px; font-weight: 800; font-size: 27px; color: #5A4636; }
+.wc-globe { display: flex; align-items: center; gap: 12px; }
+.wc-flag { border-radius: 6px; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .12); }
+.wc-cities { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 6px 2px; }
+.wc-city {
+    display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px 5px 8px; border-radius: 999px;
+    background: #FBF1E2; color: #3A2A1E; font-weight: 600; font-size: 27px; letter-spacing: .2px; white-space: nowrap;
+}
+.wc-langs { display: flex; justify-content: space-around; margin-top: 12px; }
+.wc-lang { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.wc-langn { margin-top: 10px; font-weight: 900; font-size: 56px; line-height: 1; }
+.wc-langl { margin-top: 4px; font-weight: 700; font-size: 23px; color: #5A4636; text-align: center; white-space: nowrap; }
+
+.wc-h { margin-bottom: 12px; font-weight: 900; font-size: 36px; }
+.wc-row {
+    display: flex; align-items: center; margin-bottom: 10px; padding: 7px 28px 7px 20px;
+    background: #fff; border-radius: 26px;
+}
+.wc-rank {
+    flex: none; width: 50px; height: 50px; border-radius: 50%; color: #fff; font-weight: 900; font-size: 30px;
+    display: flex; align-items: center; justify-content: center;
+}
+/* 51px is the height of a Latin name, so Chinese and Thai names don't make the row
+   taller. The padding keeps Thai tone marks from being cut off. */
+.wc-name {
+    flex: 1; min-width: 0; margin: -14px 18px -14px 22px; padding: 14px 0; font-weight: 800; font-size: 38px; line-height: 51px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wc-count { font-size: 28px; font-weight: 700; color: #8A7564; white-space: nowrap; }
+.wc-count b { margin-right: 6px; font-weight: 900; font-size: 38px; color: #ED8542; }
+
+.wc-ft { text-align: center; }
+.wc-thanks { font-weight: 900; font-size: 38px; }
+.wc-see { margin-top: 6px; font-weight: 700; font-size: 29px; color: #ED8542; }
+.wc-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+/* Chinese: Noto Sans SC is taller than Nunito, so its lines get Nunito's height (1.364). */
+.wc--zh { line-height: 1.364; }
+.wc--zh .wc-card:not(.wc-wide) .wc-lab { font-size: 24px; }
+.wc--zh .wc-for {
+    font-family: Nunito, Mali, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 700; font-size: 44px; line-height: 68px; letter-spacing: 4px; -webkit-text-stroke: 0;
+}

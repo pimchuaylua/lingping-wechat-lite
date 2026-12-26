@@ -145,4 +145,6 @@ function updateAuthNav() {
         if (userId) profileLink.href = `view-profile.html?userId=${encodeURIComponent(userId)}`;
     }
     if (loginLink) loginLink.style.display = userId ? "none" : "";
+    const wrappedLink = document.getElementById("navWrapped");
+    if (wrappedLink) wrappedLink.style.display = userId ? "" : "none";
 }
