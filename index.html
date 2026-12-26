@@ -13,9 +13,9 @@
 
     <!-- Config & Booking -->
     <script src="config.js"></script>
-    <script src="js/dropdown.js?v=202611111"></script>
+    <script src="js/dropdown.js?v=202612261"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612320"></script>
+    <script src="js/translations.js?v=202612330"></script>
     <script src="js/auth.js?v=20260312"></script>
     <script src="js/booking.js?v=202612226"></script>
     <script src="js/utils.js?v=202612235"></script>
@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="assets/home-compact.css?v=202612053">
     <link rel="stylesheet" href="assets/full-host-strip.css?v=202612152">
     <link rel="stylesheet" href="assets/reflect-card.css?v=202612156">
+    <link rel="stylesheet" href="assets/wrapped-banner.css?v=202612262">
     <script src="js/specials.js?v=202612036"></script>
 
     <meta property="og:title" content="Lingping Club" />
@@ -257,6 +258,9 @@
                 </div>
             </div>
         </div>
+
+        <!-- 2026 Wrapped (js/wrapped-banner.js). Hidden without a Wrapped, when dismissed and after 15 Jan 2027. -->
+        <section class="wb" id="wrappedBanner" aria-labelledby="wbTitle" hidden></section>
 
         <!-- "How was {session}?" after a session (js/reflect-card.js). Hidden when nothing is pending. -->
         <section class="rc" id="reflectCard" aria-labelledby="rcTitle" hidden></section>
@@ -543,6 +547,8 @@
     <script src="js/home-strip.js?v=202612053"></script>
     <script src="js/analytics.js?v=202612151"></script>
     <script src="js/full-host-strip.js?v=202612152"></script>
+    <script src="js/wrapped.js?v=202612261"></script>
+    <script src="js/wrapped-banner.js?v=202612262"></script>
     <script src="js/reflect-card.js?v=202612156"></script>
     <script src="js/feed-share.js?v=20261012"></script>
     <script src="js/feed-interactions.js?v=202612057"></script>
@@ -924,6 +930,7 @@
 
         async function init() {
             renderUserWelcome();
+            WrappedBanner.load();
             ReflectCard.load();
 
             const range = defaultDateRange();
