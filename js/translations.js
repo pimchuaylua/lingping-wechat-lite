@@ -750,6 +750,14 @@ const TRANSLATIONS = {
     // Host invite message (plain text, shared from You're hosting / the event page)
     hsInviteHello: { en: "Hi! I'll be hosting {title}. I'd love to personally invite you to join!", zh: "你好！我将主持「{title}」，诚挚邀请你来参加！", th: "สวัสดี! เราจะเป็นโฮสต์ {title} อยากชวนคุณมาร่วมด้วยกันนะ!" },
     hsInviteRsvp: { en: "Details & RSVP here: {url}", zh: "详情及报名：{url}", th: "ดูรายละเอียดและลงทะเบียนที่นี่: {url}" },
+    // Same message from someone who isn't the host, and who's coming (names from the bookings)
+    hsInviteHelloGuest: { en: "{host} is hosting {title}. I'd love to invite you to join!", zh: "{host} 将主持「{title}」，诚挚邀请你来参加！", th: "{host} จะเป็นโฮสต์ {title} อยากชวนคุณมาร่วมด้วยกันนะ!" },
+    hsInviteHelloGuests: { en: "{host} are hosting {title}. I'd love to invite you to join!", zh: "{host} 将主持「{title}」，诚挚邀请你来参加！", th: "{host} จะเป็นโฮสต์ {title} อยากชวนคุณมาร่วมด้วยกันนะ!" },
+    hsInviteHelloNoHost: { en: "I'd love to invite you to join {title}!", zh: "诚挚邀请你来参加「{title}」！", th: "อยากชวนคุณมาร่วม {title} ด้วยกันนะ!" },
+    hsInviteSession: { en: "a Lingping Club session", zh: "Lingping Club 活动", th: "เซสชันของ Lingping Club" },
+    hsInviteGoing: { en: "{names} will be there!", zh: "{names} 也会来！", th: "{names} จะไปด้วยนะ!" },
+    hsInviteOneMore: { en: "1 other", zh: "另外 1 人", th: "อีก 1 คน" },
+    hsInviteMore: { en: "{n} others", zh: "另外 {n} 人", th: "อีก {n} คน" },
     // ---- Co-host picker (js/cohost-picker.js: add-event, edit-event, Host this session) ----
     chHost: { en: "Host", zh: "主持人", th: "โฮสต์" },
     chYou: { en: "you", zh: "你", th: "คุณ" },

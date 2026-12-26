@@ -177,8 +177,14 @@ const ACTION_ICONS = {
     check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
     clock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>',
     lock: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>',
+    pencil: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"></path><path d="M14 6l4 4"></path></svg>',
     mic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="22"></line></svg>'
 };
+
+// The host's own session → edit-event.html (it comes back to this page).
+function editSessionUrl(id) {
+    return `edit-event.html?readingSessionId=${encodeURIComponent(id)}`;
+}
 
 // Single source of truth for the card's action button. First match wins.
 // Returns { label, variant, disabled, subtext, icon, onTap }.
@@ -243,12 +249,16 @@ function renderSessionActionHtml(session, viewer) {
     const why = a.whyLink
         ? ` <a class="session-action-why" href="${a.whyLink}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${cardText("why", "Why?")}</a>`
         : "";
+    const edit = a.variant === "chip-host"
+        ? `<a class="book-btn session-action-btn sa-edit" href="${editSessionUrl(session.id)}" onclick="event.stopPropagation()">${ACTION_ICONS.pencil}<span>${cardText("edit", "Edit")}</span></a>`
+        : "";
     const sub = a.subtext ? `<div class="session-action-sub">${a.subtext}${why}</div>` : "";
 
     return `
         <div class="session-action">
             <button type="button" class="book-btn session-action-btn sa-${a.variant}" ${a.disabled ? "disabled" : ""}
                 onclick='event.stopPropagation(); handleCardAction("${session.id}")'>${icon}<span>${a.label}</span></button>
+            ${edit}
             ${sub}
         </div>`;
 }

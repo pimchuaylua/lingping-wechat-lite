@@ -244,9 +244,10 @@
 
     async function shareMessage(s, options) {
         // "Where are your friends?" first (js/share-zone.js): the time is written in their zone.
+        const going = window.HostSlots ? HostSlots.attendeesOf(s._id) : []; // loads while they pick
         const zone = window.ShareZone ? await ShareZone.pick(s) : undefined;
         if (zone === null) return; // closed the picker
-        const message = window.HostSlots ? HostSlots.buildInviteMessage(s, options, zone) : shareUrl(s);
+        const message = window.HostSlots ? HostSlots.buildInviteMessage(s, options, zone, { attendees: await going }) : shareUrl(s);
         if (typeof navigator.share === "function") {
             try {
                 await navigator.share({ text: message });

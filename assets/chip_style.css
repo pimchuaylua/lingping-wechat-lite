@@ -181,6 +181,17 @@
     color: #5b4bb7;
 }
 
+/* Host's own session: Edit under "You're hosting" */
+.book-btn.sa-edit {
+    background: #fff;
+    color: #8A4B00;
+    border: 1.5px solid #F7A84A;
+    padding: 6.5px 14.5px;
+    text-decoration: none;
+}
+.session-action .sa-chip-host + .sa-edit { align-self: stretch; justify-content: center; margin-top: 4px; }
+.book-btn.sa-edit:focus-visible { outline: 2px solid #8A4B00; outline-offset: 2px; }
+
 .book-btn.sa-disabled,
 .book-btn.sa-disabled:disabled {
     background: #ececec;

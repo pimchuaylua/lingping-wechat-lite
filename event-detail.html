@@ -15,7 +15,7 @@
 
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612310"></script>
+    <script src="js/translations.js?v=202612320"></script>
     <script src="js/hosts.js?v=9"></script>
     <script src="js/booking.js?v=202612226"></script>
     <script src="js/materials.js?v=202611101"></script>
@@ -25,19 +25,19 @@
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
-    <script src="js/event-card.js?v=202612045"></script>
+    <script src="js/event-card.js?v=202612261"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
-    <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
+    <link rel="stylesheet" href="assets/chip_style.css?v=202612261">
     <link rel="stylesheet" href="assets/policy-modal.css?v=20260525">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <script src="js/specials.js?v=202612036"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <script src="js/host-slots.js?v=202612228"></script>
+    <script src="js/host-slots.js?v=202612320"></script>
     <script src="js/share-zone.js?v=202612225"></script>
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
-    <link rel="stylesheet" href="assets/event-page.css?v=202612237">
-    <script src="js/event-page.js?v=202612237"></script>
+    <link rel="stylesheet" href="assets/event-page.css?v=202612261">
+    <script src="js/event-page.js?v=202612320"></script>
 </head>
 
 <body class="ev-page">
@@ -296,11 +296,12 @@
             return `${window.location.origin}${window.location.pathname}?sessionId=${s.id}`;
         }
 
-        // The host's own session: Share and Copy link use the personal invite
-        // message from the You're hosting screen (HostSlots.buildInviteMessage).
-        function hostInviteMessage(zone) {
-            const hosting = s && (s.myStatus === "hosting" || isHostOfSession(s));
-            return hosting && window.HostSlots ? HostSlots.buildInviteMessage(s, s.options, zone) : null;
+        const amHosting = () => !!s && (s.myStatus === "hosting" || isHostOfSession(s));
+
+        // The invite text for Share (and the host's Copy link): HostSlots.buildInviteMessage,
+        // worded for the host or for a friend of the host, with who's coming.
+        function inviteMessage(zone) {
+            return HostSlots.buildInviteMessage(s, s.options, zone, { hosting: amHosting(), attendees: evAttendees });
         }
 
         async function copyText(text) {
@@ -323,9 +324,8 @@
         async function copyLink() {
             if (!s) return;
 
-            const invite = hostInviteMessage();
-            if (invite) {
-                await copyText(invite);
+            if (amHosting()) {
+                await copyText(inviteMessage());
                 showToast(HostSlots.tr("hsInviteCopied"));
                 return;
             }
@@ -339,144 +339,26 @@
             }
         }
 
-        // "YYYY-MM-DD" (already the event's local date) → "Saturday, December 5".
-        function formatShareDate(dateStr) {
-            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || "");
-            const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12)) : new Date(dateStr);
-            if (isNaN(d)) return dateStr;
-
-            return d.toLocaleDateString("en-US", {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                timeZone: m ? "UTC" : undefined
-            });
-        }
-
-        const SHARE_LANG_FLAGS = { en: '🇬🇧', th: '🇹🇭', zh: '🇨🇳', yue: '🇭🇰', ja: '🇯🇵', es: '🇪🇸', fr: '🇫🇷', ru: '🇷🇺', it: '🇮🇹', de: '🇩🇪' };
-
-        function formatLanguageLevelLines() {
-            if (!s.languages?.length) return ["🌐 Level: All languages welcome"];
-
-            const byLanguage = new Map();
-            s.languages.forEach(({ language, proficiencyLevel }) => {
-                const levelLabel = findMeta(s.options.proficiencyLevels, proficiencyLevel)?.label || proficiencyLevel;
-                if (!byLanguage.has(language)) byLanguage.set(language, []);
-                byLanguage.get(language).push(levelLabel);
-            });
-
-            return Array.from(byLanguage.entries()).map(([language, levels]) => {
-                const langLabel = findMeta(s.options.languages, language)?.label || language;
-                const flag = SHARE_LANG_FLAGS[language] || '🗣️';
-                return `${flag} Level: ${langLabel} (${levels.join(" / ")})`;
-            });
-        }
-
-        function truncateWords(text, wordCount) {
-            if (!text) return "";
-            const words = text.trim().split(/\s+/);
-            if (words.length <= wordCount) return text.trim();
-            return words.slice(0, wordCount).join(" ") + "…";
-        }
-
-        function formatShareTimeRange(timeStr) {
-            const parts = (timeStr || "").split("–").map(p => p.trim());
-            if (parts.length !== 2) return timeStr;
-
-            const [start, end] = parts;
-            const startMatch = start.match(/^(.*?)\s*(AM|PM)?$/i);
-            const endMatch = end.match(/^(.*?)\s*(AM|PM)?$/i);
-
-            const startTime = startMatch?.[1] || start;
-            const startPeriod = (startMatch?.[2] || "").toUpperCase();
-            const endTime = endMatch?.[1] || end;
-            const endPeriod = (endMatch?.[2] || "").toUpperCase();
-
-            if (startPeriod && startPeriod === endPeriod) {
-                return `${startTime}–${endTime} ${endPeriod}`;
-            }
-
-            return timeStr;
-        }
-
-        // zone: { tz, place } from ShareZone.pick (the friends' country), or none.
-        function buildShareText(zone) {
-            const isOnline = s?.levelName?.toLowerCase().includes("online");
-            const inZone = zone?.tz && window.ShareZone ? ShareZone.when(s, zone, "en-US") : null;
-
-            const lines = [
-                "🌏 Join Lingping Club! Meet people from different backgrounds, explore the world through stories, and discover new perspectives.",
-                "",
-                `💬 Topic: ${s.title}`,
-                ...formatLanguageLevelLines(),
-                `📅 ${inZone ? inZone.date : formatShareDate(s.date)}`,
-                inZone ? `🕗 ${inZone.time} (${inZone.zoneName})` : `🕗 ${formatShareTimeRange(s.time)} (${Utils.sessionZoneName(s)})`,
-            ];
-
-            if (isOnline) {
-                if (!inZone) lines.push(`🌐 Time zone: ${Utils.getUserTimeZone()}`);
-
-                // Never put the meeting number in shared text — only booked
-                // members get it (via the /meeting endpoint on this page).
-                if (s.online?.platform) {
-                    lines.push(`💻 Platform: ${platformLabelFor(s.online.platform)}`);
-                }
-                lines.push("💻 Book to see the meeting details ✨");
-            } else {
-                lines.push(`📍 Location: ${s.location || "TBA"}`);
-            }
-
-            // Two-language descriptions: only the first paragraph (the session language).
-            const descExcerpt = truncateWords(String(s.fullDescription || s.description || "").split(/\n\s*\n/)[0], 30);
-            if (descExcerpt) {
-                lines.push("");
-                lines.push("📖 About the session");
-                lines.push(`${descExcerpt} (see more in link)`);
-            }
-
-            lines.push("");
-            lines.push("🔗 RSVP required:");
-            lines.push(getShareUrl());
-            lines.push("");
-            lines.push("💬 How it works:");
-            lines.push("We’ll have relaxed conversations, just like friends chatting in the language of the session. We’re not a class — just come relaxed, curious, and ready to share!");
-
-            return lines.join("\n");
-        }
-
         async function shareSession() {
             if (!s) return;
 
             // "Where are your friends?" first (js/share-zone.js): the time is written in their zone.
             const zone = window.ShareZone ? await ShareZone.pick(s) : undefined;
             if (zone === null) return; // closed the picker
-            const invite = hostInviteMessage(zone);
-            const text = invite || buildShareText(zone);
+            const text = inviteMessage(zone);
 
             if (navigator.share) {
                 try {
                     await navigator.share({ text });
                     return;
                 } catch (err) {
-                    // Closed the share sheet: nothing to do. Other errors fall
-                    // through to copying (host invite), as on the You're hosting screen.
-                    if (!invite || err?.name === "AbortError") return;
+                    if (err?.name === "AbortError") return; // closed the share sheet
+                    // Other errors: copy it instead.
                 }
             }
 
-            if (invite) {
-                await copyText(invite);
-                showToast(HostSlots.tr("hsInviteCopied"));
-                return;
-            }
-
-            try {
-                await navigator.clipboard.writeText(text);
-                showToast(t("copied"));
-            } catch (err) {
-                console.error(err);
-                alert(text);
-            }
+            await copyText(text);
+            showToast(HostSlots.tr("hsInviteCopied"));
         }
 
         function showToast(message) {
