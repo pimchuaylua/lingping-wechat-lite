@@ -651,7 +651,7 @@ function evDateLine() {
 // { status (HTML, our own text only), button (HTML) } for one state.
 function evActionParts(action, myStatus) {
     const esc = evEsc;
-    const line = (top, sub) => `<p class="ev-st-top">${esc(top)}</p>${sub ? `<p class="ev-st-sub">${sub}</p>` : ""}`;
+    const line = (top, sub) => `${top ? `<p class="ev-st-top">${esc(top)}</p>` : ""}${sub ? `<p class="ev-st-sub">${sub}</p>` : ""}`;
     const isChip = action.variant.startsWith("chip-");
     const btnHtml = `<button type="button" class="book-btn ev-action-btn sa-${action.variant}${isChip ? " sa-static" : ""}" ${action.disabled ? "disabled" : ""}
         onclick="event.stopPropagation(); handleBookClick(s.id, s.levelName, s)">${action.icon ? ACTION_ICONS[action.icon] : ""}<span>${esc(action.label)}</span></button>`;
@@ -677,9 +677,10 @@ function evActionParts(action, myStatus) {
         };
     }
     if (myStatus === "hosting") {
+        // "You're hosting" beside it, and the button edits the session.
         return {
-            status: line(evDateLine(), `${esc(cardText("hostHelpQuestion", "Need help with hosting?"))} <a href="join-us.html">${esc(cardText("hostHelpLink", "Just let us know!"))}</a>`),
-            button: btnHtml
+            status: `<p class="ev-st-top ev-hosting">${ACTION_ICONS.mic}<span>${esc(action.label)}</span></p>` + line("", `${esc(cardText("hostHelpQuestion", "Need help with hosting?"))} <a href="join-us.html">${esc(cardText("hostHelpLink", "Just let us know!"))}</a>`),
+            button: `<a class="book-btn ev-action-btn ev-edit-btn" href="${editSessionUrl(s.id)}">${ACTION_ICONS.pencil}<span>${esc(evTx("hlEditSession", "Edit session"))}</span></a>`
         };
     }
     if (myStatus === "waitlisted" && action.variant !== "primary") {
@@ -802,6 +803,8 @@ function renderPeople(attendees) {
     grid.hidden = !grid.children.length;
 }
 
+let evAttendees = []; // also named in the Share message (event-detail.html)
+
 // js/booking.js calls this after booking to refresh the people and seats.
 async function loadAttendees() {
     if (!s) return;
@@ -812,7 +815,8 @@ async function loadAttendees() {
         });
         const json = await res.json();
         if (!s || s.id !== idAtRequest) return;
-        renderPeople(json.status && Array.isArray(json.data) ? json.data : []);
+        evAttendees = json.status && Array.isArray(json.data) ? json.data : [];
+        renderPeople(evAttendees);
     } catch (err) {
         console.error(err);
         renderPeople([]);

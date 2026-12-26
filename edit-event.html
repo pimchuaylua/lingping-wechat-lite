@@ -7,14 +7,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612310"></script>
+    <script src="js/translations.js?v=202612320"></script>
     <script src="js/utils.js?v=202612235"></script>
     <!-- Topic still "to be announced": title + description in the help box, like host-claim -->
     <link rel="stylesheet" href="assets/host-ai-box.css?v=202612300">
     <script src="js/host-ai-box.js?v=202612310"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
-    <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
+    <link rel="stylesheet" href="assets/chip_style.css?v=202612261">
     <script src="js/render-langague-level.js?v=202612112"></script>
     <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
     <script src="js/member-row.js?v=202612090"></script>
@@ -251,6 +251,7 @@
         }
 
         let showOnline = false;
+        let viewerIsAdmin = false;
         let showLocation = true;
 
         function escAttr(v) {
@@ -282,6 +283,7 @@
                     }
                 });
                 const isAdmin = await adminCheck;
+                viewerIsAdmin = !!isAdmin;
 
                 const json = await res.json();
                 const s = json.data;
@@ -783,17 +785,22 @@
                     return;
                 }
                 clearValidationError(meetingUrlEl);
-                if (!meetingNumberEl.value.trim()) {
+                // Only admins can set the number, so a host isn't held up by a missing one.
+                const meetingNumber = meetingNumberEl.value.trim();
+                if (!meetingNumber && viewerIsAdmin) {
                     showValidationError(meetingNumberEl, T('eeMeetingNumberRequired', 'Please add the meeting number.'));
                     meetingNumberEl.focus();
                     return;
                 }
                 clearValidationError(meetingNumberEl);
-                online = {
-                    platform: val('platform'),
-                    meetingNumber: meetingNumberEl.value.trim(),
-                    ...(meetingUrl ? { meetingUrl } : {})
-                };
+                // No number: leave the meeting out, the server keeps what it has.
+                if (meetingNumber) {
+                    online = {
+                        platform: val('platform'),
+                        meetingNumber,
+                        ...(meetingUrl ? { meetingUrl } : {})
+                    };
+                }
             }
 
             const body = {

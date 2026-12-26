@@ -605,10 +605,43 @@
         return new URL(`event-detail.html?sessionId=${encodeURIComponent(sessionId)}&utm_source=host_invite`, location.href).href;
     }
 
+    // A name that's fine to send to friends: some members' names are their phone number or email.
+    function publicName(person) {
+        const name = String(person?.profile?.displayName || person?.displayName || person?.name || "").trim();
+        const hidden = !name || name === "Unknown" || name.includes("@") || /^[+\d][\d\s().-]{5,}$/.test(name);
+        return hidden ? "" : name;
+    }
+
+    // "Melly, Pim and Ann"
+    function nameList(names) {
+        if (locale() === "th-TH" && names.length > 1) return `${names.slice(0, -1).join(", ")} และ ${names[names.length - 1]}`;
+        const lang = locale() === "en-US" ? "en-GB" : locale(); // en-GB: no comma before "and"
+        try { return new Intl.ListFormat(lang, { type: "conjunction" }).format(names); } catch (e) { return names.join(", "); }
+    }
+
+    // "Melly, Pim and Ann will be there!" Up to 5 names, then "and 3 others". "" when no one can be named.
+    const NAMES_MAX = 5;
+    function goingText(attendees) {
+        const list = attendees || [];
+        const names = list.map(publicName).filter(Boolean).slice(0, NAMES_MAX);
+        if (!names.length) return "";
+        const more = list.length - names.length;
+        return tr("hsInviteGoing", { names: nameList(more ? [...names, trCount("hsInviteOneMore", "hsInviteMore", more)] : names) });
+    }
+
+    // Who's booked, for the message. Never holds up sharing: [] on any error or after 3 s.
+    async function attendeesOf(sessionId) {
+        const { BASE_URL, API_KEY } = window.CONFIG;
+        const load = fetch(`${BASE_URL}/reading-sessions/${encodeURIComponent(sessionId)}/attendees`, { headers: { "X-API-KEY": API_KEY } })
+            .then(res => res.json()).then(json => (Array.isArray(json?.data) ? json.data : [])).catch(() => []);
+        return Promise.race([load, new Promise(done => setTimeout(done, 3000, []))]);
+    }
+
     // Plain-text invite (no markdown), in the site language. Never includes the meeting link, room
     // number or password: those are only for booked members.
     // zone: { tz, place } from ShareZone.pick (the friends' country); else the session's zone.
-    function buildInviteMessage(s, options, zone) {
+    // who: { hosting: false } when the person sharing isn't the host; attendees: GET /:id/attendees rows.
+    function buildInviteMessage(s, options, zone, { hosting = true, attendees = [] } = {}) {
         const tz = zone?.tz || zoneFor(s) || "Asia/Bangkok"; // online: the host's device time; in person: the city's
         const start = new Date(s.startTimeISO || s.startTime);
         const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
@@ -628,13 +661,23 @@
                     : `📍 ${location}`;
         }
 
+        const noTopic = !s.title || Utils.isPlaceholderTitle(s.title);
+        const title = noTopic ? tr("hsInviteSession") : stripTitleSuffix(s.title);
+        const hosts = hosting ? [] : (s.hosts || []).map(publicName).filter(Boolean);
+        const hello = hosting ? tr("hsInviteHello", { title })
+            : !hosts.length ? tr("hsInviteHelloNoHost", { title })
+            : tr(hosts.length > 1 ? "hsInviteHelloGuests" : "hsInviteHelloGuest", { host: nameList(hosts), title });
+        const going = goingText(attendees);
+
         return [
-            tr("hsInviteHello", { title: stripTitleSuffix(s.title) }),
+            hello,
             "",
+            ...(noTopic ? [] : [`💬 ${String(s.title).trim()}`]),
             `🗓 ${date} · ${timeRangeText(start, end, tz)} (${zone?.tz && window.Utils ? Utils.getTimeZoneName(tz, zone.place) : window.Utils && Utils.sessionZoneName ? Utils.sessionZoneName(s) : tzLabel(tz, start)})`,
             placeLine,
             "",
-            tr("hsInviteRsvp", { url: inviteUrl(s._id || s.id) })
+            tr("hsInviteRsvp", { url: inviteUrl(s._id || s.id) }),
+            ...(going ? ["", going] : [])
         ].join("\n");
     }
 
@@ -778,7 +821,7 @@
         isPlaceholderDescription: text => (window.Utils && Utils.isPlaceholderDescription
             ? Utils.isPlaceholderDescription(text) : !String(text ?? "").trim()),
         pickHostSuggestion, loadHostSuggestion, bookedHostSectionHtml,
-        buildInviteMessage, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
+        buildInviteMessage, attendeesOf, stripTitleSuffix, sessionTimeZone, tr, trCount, locale, cityLabel,
         COPY, REASONS, LINKS,
         isOpenSlot, startOf, langLevel, levelTagHtml,
         zoneFor, zonedParts, dayKeyIn, zoneShort, zoneLabel, placeText, platformLabel, scheduleKey, flagHtml, flagCircleHtml,

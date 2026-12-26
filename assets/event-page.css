@@ -245,7 +245,10 @@ body.ev-page .ev-action-btn {
 body.ev-page .ev-action-btn.sa-primary { background: var(--ev-orange); color: #fff; }
 body.ev-page .ev-action-btn.sa-outline { padding: 0 20px; }
 body.ev-page .ev-action-btn.sa-static { cursor: default; }
-body.ev-page .ev-cal-btn { background: #fff; color: #8A4B00; border: 1.5px solid var(--ev-orange); }
+body.ev-page :is(.ev-cal-btn, .ev-edit-btn) { background: #fff; color: #8A4B00; border: 1.5px solid var(--ev-orange); }
+
+body.ev-page .ev-hosting { display: inline-flex; align-items: center; gap: 6px; color: #5B4BB7; }
+.ev-ca-status .ev-hosting.ev-st-top { color: #5B4BB7; }
 
 /* ---------- loading shapes ---------- */
 .ev-skel > div { background: #ECE6DC; border-radius: 20px; animation: evPulse 1.4s ease-in-out infinite; }

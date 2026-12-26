@@ -14,11 +14,11 @@
         }
     </script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612310"></script>
+    <script src="js/translations.js?v=202612320"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/booking.js?v=202612226"></script>
-    <script src="js/event-card.js?v=202612045"></script>
+    <script src="js/event-card.js?v=202612261"></script>
     <script src="js/member-row.js?v=202612090"></script>
     <script src="js/cohost-picker.js?v=202612090"></script>
     <script src="js/host-content.js?v=202612011"></script>
@@ -26,10 +26,10 @@
     <script src="js/analytics.js?v=202612090"></script>
     <script src="js/invite-card.js?v=202612090"></script>
     <link rel="stylesheet" href="assets/invite-card.css?v=202612091">
-    <script src="js/host-slots.js?v=202612228"></script>
+    <script src="js/host-slots.js?v=202612320"></script>
     <script src="js/share-zone.js?v=202612225"></script>
     <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
-    <link rel="stylesheet" href="assets/chip_style.css?v=202611061">
+    <link rel="stylesheet" href="assets/chip_style.css?v=202612261">
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
     <link rel="stylesheet" href="assets/open-to-all.css?v=202611102">
     <link rel="stylesheet" href="assets/cohost_style.css?v=202611093">
@@ -601,9 +601,10 @@
                 };
                 // Share: first "Where are your friends?" (js/share-zone.js), so the time is in their zone.
                 const shareMore = async () => {
+                    const going = H.attendeesOf(s._id); // loads while they pick
                     const zone = window.ShareZone ? await ShareZone.pick(s) : undefined;
                     if (zone === null) return; // closed the picker
-                    shareInvite(H.buildInviteMessage(s, options, zone));
+                    shareInvite(H.buildInviteMessage(s, options, zone, { attendees: await going }));
                 };
                 if (inviteFriends) {
                     // "Invite people you like": invite members by email, then Copy link / Share (js/invite-card.js).
