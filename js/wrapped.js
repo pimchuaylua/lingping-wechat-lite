@@ -89,7 +89,7 @@
             city: name => ({ Bangkok: "曼谷", Online: "线上", "Chiang Mai": "清迈", Phuket: "普吉", "Hong Kong": "香港", Guangzhou: "广州", Chengdu: "成都" }[name] || name),
             languagesTitle: "各语言的对话时长",
             hoursIn: (n, lang) => `小时 · ${{ en: "英语", th: "泰语", zh: "中文", yue: "粤语", es: "西班牙语", ja: "日语", fr: "法语", ru: "俄语", it: "意大利语", de: "德语", ko: "韩语" }[lang.code] || lang.name}`,
-            topTitle: "和你一起聊得最多的朋友",
+            topTitle: "与你共度许多愉快对话时光的朋友们",
             times: () => "次对话",
             thanks: "感谢每一次对话 🧡",
             seeYou: "2027 年见 · lingpingclub.com",
