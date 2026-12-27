@@ -9,7 +9,7 @@
  *   Flags.isOn("invite_friends")
  *
  * Flags in use:
- *   invite_friends  "Invite people you like" card on the You're hosting! screen (on by default)
+ *   invite_friends  "Invite people you like" card on the You're hosting! screen and event-detail (on by default)
  *   invite_mock     answer the invite endpoints with fake data (off)
  */
 (function () {
