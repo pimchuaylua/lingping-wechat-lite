@@ -24,6 +24,7 @@ const TRANSLATIONS = {
     navMyPlan: { en: "My Plan", zh: "我的套餐", th: "บัญชีของฉัน" },
     navWrapped: { en: "My 2026 Wrapped ✨", zh: "我的 2026 年度回顾 ✨", th: "สรุปปี 2026 ของฉัน ✨" },
     sectionEvents: { en: "Events", zh: "活动", th: "กิจกรรม" },
+    navMyEvents: { en: "My Events", zh: "我的活动", th: "กิจกรรมของฉัน" },
     navAttending: { en: "Joining", zh: "参加中", th: "กำลังเข้าร่วม" },
     navHosting: { en: "Hosting", zh: "我主持的", th: "ที่ฉันเป็นโฮสต์" },
     navPast: { en: "Past", zh: "往期活动", th: "กิจกรรมที่ผ่านมา" },
@@ -418,13 +419,13 @@ const TRANSLATIONS = {
 
     // ---- my-bookings.html ----
     upcomingSessions: { en: "Upcoming Sessions", zh: "近期活动", th: "กิจกรรมที่กำลังจะมาถึง" },
-    eventsHosting: { en: "Sessions I'm Hosting", zh: "我主持的活动", th: "กิจกรรมที่ฉันเป็นโฮสต์" },
-    eventsAttending: { en: "Events I'm Joining", zh: "我参加的活动", th: "กิจกรรมที่ฉันเข้าร่วม" },
     helloUser: { en: "Hello", zh: "你好", th: "สวัสดี" },
     logout: { en: "Logout", zh: "退出登录", th: "ออกจากระบบ" },
     logIn: { en: "Log in", zh: "登录", th: "เข้าสู่ระบบ" },
     pleaseLogInBookings: { en: "Please log in to see your bookings.", zh: "请登录以查看您的预订。", th: "กรุณาเข้าสู่ระบบเพื่อดูการจองของคุณ" },
     noUpcomingBookings: { en: "You have no upcoming bookings.", zh: "您暂无即将进行的预订。", th: "คุณไม่มีการจองที่กำลังจะมาถึง" },
+    noUpcomingEvents: { en: "You have no upcoming events.", zh: "您暂无即将进行的活动。", th: "คุณไม่มีกิจกรรมที่กำลังจะมาถึง" },
+    myEventsFailed: { en: "Some of your events couldn't be loaded. Refresh the page to try again.", zh: "部分活动加载失败，请刷新页面重试。", th: "โหลดกิจกรรมบางส่วนไม่สำเร็จ กรุณารีเฟรชหน้าเพื่อลองอีกครั้ง" },
     noUpcomingHosted: { en: "You have no upcoming hosted events.", zh: "您暂无即将主持的活动。", th: "คุณไม่มีกิจกรรมที่กำลังจะเป็นผู้นำ" },
     hosting: { en: "Hosting", zh: "我主持的", th: "ที่ฉันเป็นโฮสต์" },
     joining: { en: "Joining", zh: "已参加", th: "เข้าร่วมแล้ว" },
@@ -893,8 +894,7 @@ const TRANSLATIONS = {
     ivErrNotHost: { en: "Only a host of this session can invite members.", zh: "只有这场活动的主持人可以邀请会员。", th: "เฉพาะโฮสต์ของเซสชันนี้เท่านั้นที่เชิญสมาชิกได้" },
     ivErrSend: { en: "Couldn't send the invite. Try again.", zh: "邀请发送失败，请重试。", th: "ส่งคำเชิญไม่สำเร็จ ลองอีกครั้ง" },
 
-    // Sessions I'm Hosting (js/hosting-list.js)
-    hlUpcoming: { en: "Upcoming", zh: "即将开始", th: "กำลังจะมาถึง" },
+    // My Events (js/hosting-list.js)
     hlHostSession: { en: "Host a session", zh: "主持一场活动", th: "เป็นโฮสต์เซสชัน" },
     hlHappeningNow: { en: "Happening now", zh: "正在进行", th: "กำลังดำเนินอยู่" },
     hlStartsIn: { en: "Starts in {n} min", zh: "{n} 分钟后开始", th: "เริ่มในอีก {n} นาที" },
@@ -910,6 +910,7 @@ const TRANSLATIONS = {
     hlEditSession: { en: "Edit session", zh: "编辑活动", th: "แก้ไขเซสชัน" },
     hlNoBookings: { en: "No one's booked yet.", zh: "还没有人预订。", th: "ยังไม่มีใครจอง" },
     hlNoBookingsHint: { en: "Invite people you've met to get it going.", zh: "邀请你认识的人来一起热闹起来吧。", th: "ชวนคนที่คุณเคยเจอมาร่วมกันเลย" },
+    hlFindSession: { en: "Find a session", zh: "找活动", th: "หาเซสชัน" },
     hlFindSlot: { en: "Find a session to host", zh: "找一场活动来主持", th: "หาเซสชันที่จะเป็นโฮสต์" },
 
     // ---- Profile: Posts section (js/profile-posts.js) ----
@@ -1202,7 +1203,7 @@ const TRANSLATIONS = {
     ishSpots: { en: "{n} spots left!", zh: "还剩 {n} 个名额！", th: "เหลืออีก {n} ที่!" },
     ishFull: { en: "Full — join the waitlist", zh: "已满 · 可候补", th: "เต็มแล้ว · ลงชื่อรอได้" },
     ishBeFirst: { en: "Be the first to join!", zh: "来做第一个报名的人吧！", th: "มาเป็นคนแรกที่เข้าร่วมกัน!" },
-    ishJoin: { en: "RSVP & Join us", zh: "立即报名", th: "ลงทะเบียนเข้าร่วม" },
+    ishJoin: { en: "RSVP required", zh: "需提前报名", th: "ลงทะเบียนเข้าร่วม" },
     // add-event.html: "Which language?" card
     aeWhichLanguage: { en: "Which language?", zh: "用什么语言？", th: "ใช้ภาษาอะไร?" },
     aePickOneOrMore: { en: "Pick one or more.", zh: "可以选一个或多个。", th: "เลือกได้หนึ่งภาษาหรือมากกว่า" },
