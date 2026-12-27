@@ -1202,7 +1202,7 @@ const TRANSLATIONS = {
     ishSpots: { en: "{n} spots left!", zh: "还剩 {n} 个名额！", th: "เหลืออีก {n} ที่!" },
     ishFull: { en: "Full — join the waitlist", zh: "已满 · 可候补", th: "เต็มแล้ว · ลงชื่อรอได้" },
     ishBeFirst: { en: "Be the first to join!", zh: "来做第一个报名的人吧！", th: "มาเป็นคนแรกที่เข้าร่วมกัน!" },
-    ishJoin: { en: "RSVP & Join us", zh: "立即报名", th: "ลงทะเบียนเข้าร่วม" },
+    ishJoin: { en: "RSVP required", zh: "需提前报名", th: "ลงทะเบียนเข้าร่วม" },
     // add-event.html: "Which language?" card
     aeWhichLanguage: { en: "Which language?", zh: "用什么语言？", th: "ใช้ภาษาอะไร?" },
     aePickOneOrMore: { en: "Pick one or more.", zh: "可以选一个或多个。", th: "เลือกได้หนึ่งภาษาหรือมากกว่า" },

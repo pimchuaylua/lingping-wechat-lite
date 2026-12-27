@@ -52,7 +52,8 @@
     function eventZone(s) {
         const tz = Utils.sessionTimeZone(s) || "Asia/Bangkok";
         const place = tz.split("/").pop().replace(/_/g, " ");
-        return ZONES.find(z => z.tz === tz) || { id: tz, tz, en: place, zh: place, th: place, zhTime: place };
+        // English names the city, like the rest of the page: "Bangkok time".
+        return { ...(ZONES.find(z => z.tz === tz) || { id: tz, tz, zh: place, th: place, zhTime: place }), en: cityOf(s) || place };
     }
 
     function defaultZone(s) {
@@ -108,6 +109,8 @@
     }
 
     const isOnline = s => !!s.online || s.type === "online";
+    // "Bangkok": the city the site groups the session under.
+    const cityOf = s => String(s.city || s.levelName || (typeof s.level === "string" ? s.level : "") || "").trim();
 
     function whereText(s, translation, lang) {
         if (isOnline(s)) {
@@ -117,7 +120,7 @@
         const clean = v => { const text = String(v || "").trim(); return /^(tba|tbd|to be (announced|decided|confirmed))\.?$/i.test(text) ? "" : text; };
         const place = clean(translation?.location) || clean(s.location);
         if (!place) return tx("ishWhereTba", lang);
-        const city = String(s.city || s.levelName || (typeof s.level === "string" ? s.level : "") || "").trim();
+        const city = cityOf(s);
         const cityKey = `city${city.replace(/ /g, "")}`;
         const cityText = Object.prototype.hasOwnProperty.call(TRANSLATIONS, cityKey) ? tx(cityKey, lang) : city;
         const named = [city, cityText].some(c => c && place.toLowerCase().includes(c.toLowerCase()));
@@ -432,7 +435,7 @@
                 const strip = HostSlots.stripTitleSuffix;
                 const png = await InvitePicture.toPng({
                     lang, title: none ? tx("ishNoTitle", lang) : strip(title), subtitle: strip(other),
-                    when: whenText(s, zone, lang), where: whereText(s, more.translations[lang], lang), online: isOnline(s),
+                    when: whenText(s, zone, lang), where: whereText(s, more.translations[lang], lang), online: isOnline(s), city: cityOf(s),
                     photoUrl: s.photoUrl, categories: s.categories, languages: s.languages,
                     hosts: (s.hosts || []).map(personOf), going: more.going, seatsLeft: more.seatsLeft
                 });

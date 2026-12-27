@@ -99,49 +99,51 @@ body.ev-page .ish-overlay .ish-tab:focus-visible { outline-offset: -3px; }
 }
 @media (prefers-reduced-motion: reduce) { .ish-overlay, .ish-sheet, .ish-preview--busy { animation: none; transition: none; } }
 
-/* ---------------- the picture: 1080×1350, always drawn at full size ---------------- */
+/* ---------------- the picture: 1080×1350, always drawn at full size ----------------
+   The --ip-… colours come from the session's city (CITY_COLORS in js/invite-picture.js). */
 
 .ip, .ip * { box-sizing: border-box; }
 .ip {
-    position: relative; width: 1080px; height: 1350px; overflow: hidden; background: #FBF1E2; color: #3A2A1E;
+    position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--ip-background); color: #3A2A1E;
     text-align: left; line-height: normal; letter-spacing: normal;
     font-family: Nunito, "Noto Sans Thai", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
     -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
 }
 .ip-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-.ip-frame { position: absolute; inset: 30px; border: 4px solid #ED8542; border-radius: 40px; }
+.ip-frame { position: absolute; inset: 30px; border: 4px solid var(--ip-frame); border-radius: 40px; }
 .ip-sparkles { position: absolute; left: 0; top: 0; }
-.ip-in { position: absolute; inset: 66px 76px; display: flex; flex-direction: column; gap: 26px; }
+.ip-in { position: absolute; inset: 66px 80px 76px; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
 .ip-in > * { flex: none; }
 
-.ip-head { display: flex; align-items: center; justify-content: space-between; }
-.ip-brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 30px; color: #C0661F; }
+.ip-head { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 30px; color: var(--ip-brand); white-space: nowrap; }
+.ip-dot { margin: 0 4px; font-weight: 700; color: #8A6E58; }
+.ip-tagline { font-family: "Reenie Beanie", cursive; font-weight: 400; font-size: 42px; line-height: .8; color: var(--ip-handwriting); -webkit-text-stroke: .8px currentColor; }
 .ip .ip-logo { display: block; height: 62px; width: auto; max-width: none; }
-.ip-invited { font-family: "Reenie Beanie", cursive; font-size: 74px; line-height: .8; color: #D2453A; transform: rotate(-3deg); }
+.ip-invited { width: fit-content; margin: 0 0 12px 2px; font-family: "Reenie Beanie", cursive; font-size: 70px; line-height: .8; color: var(--ip-handwriting); white-space: nowrap; transform: rotate(-2deg); transform-origin: left center; }
 .ip--zh .ip-invited, .ip--th .ip-invited { font-family: Nunito, "Noto Sans Thai", "Noto Sans SC", "PingFang SC", sans-serif; font-weight: 900; font-size: 46px; line-height: 1.2; }
+.ip--th .ip-invited { font-size: 54px; }
 
 /* The shadows are shapes: inside a picture, Safari draws box-shadow above the box
    instead of below. */
 .ip-photo, .ip-card, .ip-bar { position: relative; isolation: isolate; }
-.ip-photo::before, .ip-card::before, .ip-bar::before { content: ""; position: absolute; z-index: -1; left: 0; top: 6px; width: 100%; height: 100%; border-radius: inherit; background: #F9E2CA; }
-.ip-photo { height: 430px; border-radius: 30px; }
-.ip-photo--short { height: 370px; }
+.ip-photo::before, .ip-card::before, .ip-bar::before { content: ""; position: absolute; z-index: -1; left: 0; top: 6px; width: 100%; height: 100%; border-radius: inherit; background: var(--ip-soft); }
+.ip-photo { height: 380px; border-radius: 30px; }
+.ip-photo--short { height: 320px; }
 .ip-photo::before { top: 8px; }
-.ip-photo-in { position: absolute; inset: 0; border-radius: 30px; overflow: hidden; background: #E07A2E; }
+.ip-photo-in { position: absolute; inset: 0; border-radius: 30px; overflow: hidden; background: var(--ip-main); }
 .ip .ip-photo-img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .ip-pills { position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
 .ip-pill { display: inline-flex; align-items: center; gap: 10px; padding: 9px 20px; border-radius: 999px; background: #fff; font-weight: 800; font-size: 26px; white-space: nowrap; }
 .ip .ip-flag { display: block; width: 30px; height: 20px; max-width: none; }
 
-.ip-title { font-weight: 900; font-size: 66px; line-height: 1.05; letter-spacing: -.5px; overflow-wrap: anywhere; }
+.ip-title { font-weight: 900; font-size: 58px; line-height: 1.08; letter-spacing: -.3px; overflow-wrap: anywhere; }
 .ip-subtitle { margin-top: 8px; font-weight: 800; font-size: 34px; line-height: 1.4; color: #8A6E58; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .ip-rows { display: flex; flex-direction: column; gap: 14px; }
 .ip-row { display: flex; align-items: center; gap: 18px; font-weight: 700; font-size: 32px; }
 .ip-row-text { flex: 1; min-width: 0; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ip-tile { flex: none; width: 56px; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
-.ip-tile--when { background: #FDE3CF; }
-.ip-tile--where { background: #DCE9F6; }
+.ip-tile { background: var(--ip-light); flex: none; width: 56px; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+.ip-tile--online { background: #DCE9F6; }
 
 .ip-cards { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; }
 .ip-cards--one { grid-template-columns: minmax(0, 1fr); }
@@ -155,7 +157,7 @@ body.ev-page .ish-overlay .ish-tab:focus-visible { outline-offset: -3px; }
 .ip-host-names { margin-top: 8px; max-height: 58px; overflow: hidden; font-weight: 900; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
 .ip-face { flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 900; font-size: 38px; border: 6px solid #fff; }
 .ip .ip-face-img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.ip-face--host { width: 96px; height: 96px; border-color: #FDE3CF; }
+.ip-face--host { width: 96px; height: 96px; border-color: var(--ip-light); }
 .ip-going-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ip-spots { padding: 6px 18px; border-radius: 999px; background: #D2453A; color: #fff; font-weight: 900; font-size: 24px; white-space: nowrap; }
 .ip-faces { display: flex; margin-top: 10px; }
@@ -165,10 +167,10 @@ body.ev-page .ish-overlay .ish-tab:focus-visible { outline-offset: -3px; }
 .ip-face--going:nth-child(4) { z-index: 3; } .ip-face--going:nth-child(5) { z-index: 2; } .ip-face--going:nth-child(6) { z-index: 1; }
 .ip-hosts .ip-face--going { width: 86px; height: 86px; }
 .ip-hosts .ip-face--going + .ip-face--going { margin-left: -24px; }
-.ip-face--more { background: #FDE3CF; color: #B8541A; font-size: 30px; }
+.ip-face--more { background: var(--ip-light); color: var(--ip-brand); font-size: 30px; }
 .ip-names { margin-top: 8px; font-weight: 700; font-size: 24px; line-height: 1.4; color: #5A4636; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ip-first { margin-top: 30px; font-weight: 900; font-size: 36px; color: #B8541A; }
+.ip-first { margin-top: 30px; font-weight: 900; font-size: 36px; color: var(--ip-brand); }
 
-.ip-bar { margin-top: auto; border-radius: 999px; }
-.ip-bar::before { background: #9E4E12; }
-.ip-bar-in { padding: 22px 36px; border-radius: 999px; background: #D9701E; color: #fff; font-weight: 900; font-size: 36px; text-align: center; white-space: nowrap; }
+.ip-bar { border-radius: 999px; }
+.ip-bar::before { background: var(--ip-shadow); }
+.ip-bar-in { padding: 22px 36px; border-radius: 999px; background: var(--ip-main); color: #fff; font-weight: 900; font-size: 36px; text-align: center; white-space: nowrap; }
