@@ -1,8 +1,9 @@
 /**
  * invite-card.js
- * "Invite people you like" on the You're hosting! screen (host-claim.html), behind
- * the invite_friends flag (js/flags.js). Hosts invite members they've met; each
- * tap emails an invite straight away. Copy link / Share stay at the bottom.
+ * "Invite people you like" on the You're hosting! screen (host-claim.html) and, for
+ * its hosts, on the session page (event-detail.html, js/event-page.js), behind the
+ * invite_friends flag (js/flags.js). Hosts invite members they've met; each tap
+ * emails an invite straight away. Copy link / Share stay at the bottom.
  *
  *   InviteCard.mount(el, { sessionId, sessionFull, onCopy, onShare, api })
  *     onCopy / onShare  the existing share actions (the card adds share_link_used)

@@ -66,7 +66,8 @@ body.ev-page :is(a, button):focus-visible { outline: 2px solid #8A4B00; outline-
     background: #fff; border: 1px solid var(--ev-line); border-radius: 20px; padding: 18px;
     overflow-wrap: anywhere;
 }
-.ev-when { order: 1; } .ev-host { order: 2; } .ev-mat { order: 3; } .ev-qs { order: 4; } .ev-people { order: 5; } .ev-fit { order: 6; }
+.ev-when { order: 1; } .ev-host { order: 2; } .ev-mat { order: 3; } .ev-qs { order: 4; } .ev-people { order: 5; } .ev-invite { order: 6; } .ev-fit { order: 7; }
+.ev-invite[hidden] { display: none; }
 
 .ev-h { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .ev-h-ic, .ev-ic {
@@ -274,6 +275,8 @@ body.ev-page .ev-hosting { display: inline-flex; align-items: center; gap: 6px; 
     .ev-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
     .ev-right { gap: 14px; }
     .ev-when { position: sticky; top: 16px; z-index: 2; }
+    /* Hosts have the invite card below: a pinned card would slide over it. */
+    .ev-right:has(.ev-invite:not([hidden])) .ev-when { position: static; }
 
     .ev-card-action { display: block; margin-top: 18px; }
     .ev-card-action[hidden] { display: none; }

@@ -259,6 +259,8 @@ function renderSession() {
                     <ul class="ev-people-grid" id="evPeopleGrid"></ul>
                 </section>
 
+                <div class="ev-invite" id="evInvite" hidden></div>
+
                 <section class="ev-card ev-fit" id="evFit" aria-labelledby="evFitTitle"></section>
             </div>
         </div>`;
@@ -287,6 +289,7 @@ function renderSession() {
     renderCost();
     renderMeetingRow();
     updateBookBar();
+    renderInvite(openSlot);
     renderPeople(null); // seats + "You?" right away; names once /attendees answers
 
     scrollToMaterialsOnce();
@@ -801,6 +804,39 @@ function renderPeople(attendees) {
         }
     }
     grid.hidden = !grid.children.length;
+}
+
+/* ---------------- invite friends (hosts) ---------------- */
+
+// "Invite people you like" (js/invite-card.js), for this session's hosts only: the
+// API refuses anyone else. The card is kept between renders, so the background
+// refresh doesn't clear a search or load the suggestions twice.
+let evInviteCard = null; // { id, el, card }
+
+function renderInvite(openSlot) {
+    const slot = document.getElementById("evInvite");
+    const start = evStart();
+    const show = !!window.InviteCard && !!window.Flags && Flags.isOn("invite_friends")
+        && isHostOfSession(s) && !openSlot && !s.canceledAt && !!start && start > new Date();
+    slot.hidden = !show;
+    if (!show) return;
+
+    if (evInviteCard?.id !== s.id) {
+        const el = document.createElement("section");
+        el.className = "ev-card";
+        el.setAttribute("aria-labelledby", "ivTitle");
+        slot.appendChild(el); // in the page before mounting
+        const card = InviteCard.mount(el, { sessionId: s.id, sessionFull: s.isFull === true, onCopy: copyLink, onShare: shareSession });
+        evInviteCard = { id: s.id, el, card };
+        return;
+    }
+    slot.appendChild(evInviteCard.el);
+    const { state, render } = evInviteCard.card;
+    if (state.full !== (s.isFull === true)) {
+        state.full = s.isFull === true;
+        state.fullNote = "";
+        render();
+    }
 }
 
 let evAttendees = []; // also named in the Share message (event-detail.html)
