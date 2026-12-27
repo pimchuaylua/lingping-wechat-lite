@@ -1,0 +1,99 @@
+/* practice-card.js: sessions with no host lead with the conversation and who is coming. */
+
+.card--practice, .pc-booked, .pc-toast {
+    font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ---------- card ---------- */
+.card.card--practice {
+    display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
+    padding: 18px 16px 16px; border: 1.5px dashed #E2B36A; border-radius: 18px; background: #fff; color: #2B2B2B;
+}
+.pc-top { display: flex; align-items: center; gap: 12px; }
+/* Phones: 2 or 3 photos go above the headline, so it keeps the full width. */
+@media (max-width: 767px) { .pc-top--many { flex-direction: column; align-items: flex-start; } }
+.pc-photos { display: flex; flex-shrink: 0; }
+.pc-photo { display: block; border-radius: 50%; text-decoration: none; }
+.pc-photo + .pc-photo { margin-left: -10px; }
+.pc-photo:focus-visible { outline: 2px solid #8A4B00; outline-offset: 1px; position: relative; z-index: 1; }
+.pc-face {
+    position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden;
+    width: 48px; height: 48px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%;
+    font-size: 19px; font-weight: 800; line-height: 1;
+}
+.pc-face--chat { flex-shrink: 0; border: 0; background: #FFE0B2; color: #7A4A0B; }
+.pc-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pc-words { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pc-headline { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 800; color: #3A2205; text-wrap: balance; overflow-wrap: anywhere; }
+.pc-line { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 400; color: #5F5F5F; }
+
+.pc-invite {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px;
+    border: 0; border-radius: 12px; background: #FFF1DB; color: #7A4A0B; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.pc-invite:hover { background: #FFE9C7; }
+.pc-invite:focus-visible { outline: 2px solid #8A4B00; outline-offset: 2px; }
+
+.pc-facts { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pc-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.pc-cost { font-size: 13px; color: #5F5F5F; }
+.pc-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 99px; background: #F3F1EE; font-size: 14px; line-height: 1.35; }
+.pc-pill strong { font-weight: 800; }
+.pc-pill .hs-flag { width: 20px; height: 14px; }
+.pc-level { color: #5F5F5F; }
+.pc-when { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.pc-place { font-size: 14px; line-height: 1.35; color: #5F5F5F; overflow-wrap: anywhere; }
+
+.pc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid #F3ECE0; }
+.pc-note { flex: 1 1 88px; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: #5F5F5F; }
+.pc-note span { display: block; }
+.pc-actions { display: flex; align-items: flex-start; gap: 8px; margin-left: auto; }
+.card--practice .hs-host-btn { min-height: 44px; padding: 0 15px; border-color: #F7A84A; color: #8A4B00; font-family: inherit; font-size: 15px; font-weight: 800; }
+.card--practice .session-action { margin: 0; align-self: flex-start; }
+.card--practice .book-btn.session-action-btn { min-height: 44px; padding: 0 14px; font-size: 15px; font-weight: 800; justify-content: center; }
+.card--practice .book-btn.sa-primary { padding: 0 24px; background: #F7A84A; font-size: 16px; }
+.card--practice .book-btn.sa-chip-booked { background: #E6F3E7; color: #2E6B36; }
+
+@media (min-width: 768px) {
+    .card.card--practice { gap: 20px; padding: 28px; border-radius: 20px; }
+    .pc-top { gap: 18px; }
+    .card--practice .pc-face { width: 68px; height: 68px; font-size: 27px; }
+    .pc-face--chat svg { width: 34px; height: 34px; }
+    .card--practice .pc-headline { font-size: 25px; }
+    .card--practice .pc-line { font-size: 16px; }
+    .pc-facts { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+    .pc-topic { flex-basis: 100%; font-size: 17px; }
+    .pc-pill { padding: 7px 15px; font-size: 15px; }
+    .pc-when { font-size: 16px; }
+    .pc-place { font-size: 15px; }
+    .pc-foot { gap: 12px; padding-top: 18px; }
+    .pc-note { font-size: 15px; }
+    .pc-note span { display: inline; }
+    .pc-actions { gap: 12px; }
+    .card--practice .hs-host-btn { min-height: 46px; padding: 0 22px; font-size: 16px; }
+    .card--practice .book-btn.session-action-btn { min-height: 46px; padding: 0 20px; font-size: 16px; }
+    .card--practice .book-btn.sa-primary { padding: 0 32px; font-size: 17px; }
+}
+
+/* ---------- event page: top of "People you'll meet" ---------- */
+.pc-heading { display: flex; flex-direction: column; gap: 3px; margin: 0 0 12px; }
+.pc-heading[hidden] { display: none; }
+
+/* ---------- "You're booked!" sheet ---------- */
+.pc-booked {
+    display: flex; flex-direction: column; align-items: center; margin-top: 16px; padding: 22px 18px;
+    border-radius: 18px; background: #FFF4E2; text-align: center;
+}
+.pc-booked .pc-photos { margin-bottom: 12px; }
+.pc-booked .pc-face { width: 64px; height: 64px; border: 3px solid #FFF4E2; font-size: 25px; }
+.pc-booked .pc-face + .pc-face { margin-left: -14px; }
+.pc-booked .pc-face--you { background: #C9D0F6; color: #343C82; font-size: 17px; }
+.pc-booked .pc-headline { margin-bottom: 4px; font-size: 20px; }
+.pc-booked .pc-line { font-size: 15px; line-height: 1.45; color: #6B4A12; }
+
+.pc-toast {
+    position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 10000; transform: translateX(-50%);
+    max-width: calc(100vw - 32px); box-sizing: border-box; padding: 11px 18px; border-radius: 99px;
+    background: #2B2B2B; color: #fff; font-size: 14px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.pc-toast.is-on { opacity: 1; }

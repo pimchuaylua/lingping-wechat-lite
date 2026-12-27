@@ -14,6 +14,9 @@ window.bookSession = async function ({ sessionId }) {
 
     let userId = localStorage.getItem("userId");
 
+    // Who they're joining (js/practice-card.js), read before booking changes the card.
+    const practiceBefore = window.PracticeCard ? PracticeCard.beforeBooking(sessionId) : null;
+
     try {
         // ✅ If no userId, ask user to log in
         if (!userId) {
@@ -81,7 +84,7 @@ window.bookSession = async function ({ sessionId }) {
             window.refreshSessionCards();
         }
 
-        showBookingSuccessModal(bookData, sessionId);
+        showBookingSuccessModal(bookData, sessionId, practiceBefore);
 
     } catch (err) {
         if (err.message.includes("No valid subscription found") || err.message.includes("Error occured")) {
@@ -578,6 +581,7 @@ function formatReadingSessionToDisplay(s, eventOptions) {
         city: s.city,
         type: s.type,
         languages: s.languages,
+        practice: s.practice, // no host: who's coming (null: nobody; missing: older API), js/practice-card.js
         categories: s.categories,
         options: eventOptions,
         online: s.online,
@@ -926,10 +930,10 @@ function loadComponent(url, containerId) {
 loadComponent("components/pre-booking-modal.html?v=202611101", "preBookingModalContainer");
 loadComponent("components/booking-success-modal.html", "bookingSuccessModalContainer");
 
-function showBookingSuccessModal(bookData, sessionId) {
+function showBookingSuccessModal(bookData, sessionId, practiceBefore) {
     // "You're booked!" sheet with specials to join (js/specials.js), where loaded.
     if (window.Specials && sessionId) {
-        Specials.openBookedSheet({ sessionId, bookData });
+        Specials.openBookedSheet({ sessionId, bookData, practiceBefore });
         return;
     }
 

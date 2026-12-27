@@ -15,9 +15,9 @@
     <script src="config.js"></script>
     <script src="js/dropdown.js?v=202612261"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612350"></script>
+    <script src="js/translations.js?v=202612375"></script>
     <script src="js/auth.js?v=20260312"></script>
-    <script src="js/booking.js?v=202612350"></script>
+    <script src="js/booking.js?v=202612371"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/quotes.js"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
@@ -33,11 +33,13 @@
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
+    <link rel="stylesheet" href="assets/nunito.css?v=202612270">
+    <link rel="stylesheet" href="assets/practice-card.css?v=202612371">
     <link rel="stylesheet" href="assets/home-compact.css?v=202612053">
     <link rel="stylesheet" href="assets/full-host-strip.css?v=202612152">
     <link rel="stylesheet" href="assets/reflect-card.css?v=202612156">
     <link rel="stylesheet" href="assets/wrapped-banner.css?v=202612262">
-    <script src="js/specials.js?v=202612036"></script>
+    <script src="js/specials.js?v=202612371"></script>
 
     <meta property="og:title" content="Lingping Club" />
     <meta property="og:description"
@@ -544,6 +546,7 @@
     <script src="js/host-content.js?v=202612011"></script>
     <script src="js/host-nudges.js?v=202612023"></script>
     <script src="js/host-slots.js?v=202612320"></script>
+    <script src="js/practice-card.js?v=202612375"></script>
     <script src="js/home-strip.js?v=202612053"></script>
     <script src="js/analytics.js?v=202612151"></script>
     <script src="js/full-host-strip.js?v=202612152"></script>
@@ -829,19 +832,22 @@
             // One that already has a topic shows the normal card with only the host spot open.
             const openSlot = HostSlots.isOpenSlot(s);
             const keepTopic = openSlot && HostSlots.hasRealTopic(s);
+            // No host: lead with the conversation and who's coming (js/practice-card.js).
+            const practiceCard = !!window.PracticeCard && !!getPracticeCard(s);
             card.className = openSlot ? "card card--open-slot" : s.isSpecial ? "card card--special" : "card";
             card.style.cursor = "pointer";
-            card.innerHTML = openSlot && !keepTopic
+            if (practiceCard) PracticeCard.renderCard(card, s, { isOnline, viewer: sessionViewer });
+            else card.innerHTML = openSlot && !keepTopic
                 ? HostSlots.openSlotCardHtml(s, { isOnline, viewer: sessionViewer })
                 : buildEventCard(s, { isOnline, viewer: sessionViewer });
             // Full session: invite them to host their own (js/full-host-strip.js).
             if (!openSlot && window.FullHostStrip) {
                 card.insertAdjacentHTML("beforeend", FullHostStrip.html(s, { isOnline, userId: localStorage.getItem("userId") }));
             }
-            if (keepTopic) HostSlots.decorateOpenSlotCard(card, s);
+            if (keepTopic && !practiceCard) HostSlots.decorateOpenSlotCard(card, s);
 
             card.onclick = (e) => {
-                if (e.target.closest(".book-btn, .hs-host-btn, .fhs-btn")) return;
+                if (e.target.closest(".book-btn, .hs-host-btn, .fhs-btn, .pc-photo, .pc-invite")) return;
 
                 localStorage.setItem("selectedSession", JSON.stringify(s));
                 // The "Before you come" strip opens the detail scrolled to it.
@@ -888,6 +894,7 @@
                         seatsLeft: s.numberOfSeatsLeft,
                         photoUrl: s.photoUrl,
                         languages: s.languages,
+                        practice: s.practice, // no host: who's coming (null: nobody; missing: older API)
                         categories: s.categories,
                         location: s.location,
                         maxParticipants: s.maxParticipants,
