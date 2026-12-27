@@ -414,14 +414,20 @@ function renderQuestions() {
         .map(q => String(q ?? "").trim())
         .filter(Boolean);
     if (!list.length) { card.remove(); return; }
+    // Older sessions have no style: no chip, and the open flow line.
+    const style = ["open", "guided"].includes(s.conversationStyle) ? s.conversationStyle : null;
+    const guided = style === "guided";
 
     card.innerHTML = `
-        <div class="ev-h"><span class="ev-h-ic ev-h-ic--white">${evIcon("chat")}</span><h2 class="ev-h-t" id="evQsTitle" data-fill="h"></h2></div>
+        <div class="ev-h"><span class="ev-h-ic ev-h-ic--white">${evIcon("chat")}</span><h2 class="ev-h-t" id="evQsTitle" data-fill="h"></h2>${style ? `<span class="ev-style" data-fill="style"></span>` : ""}</div>
         <p class="ev-qs-sub" data-fill="sub"></p>
         <ol class="ev-qs-list"></ol>`;
     evFill(card, {
         h: evTx("habQuestions", "Questions to explore"),
-        sub: evTx("evQuestionsText", "These are some guiding questions for us to explore, but don't be afraid to let the conversation flow naturally!")
+        ...(style ? { style: guided ? evTx("csGuided", "Guided") : evTx("csOpen", "Open flow") } : {}),
+        sub: guided
+            ? evTx("csGuidedText", "We'll go through these together, one by one. Everyone gets a chance to share!")
+            : evTx("evQuestionsText", "These are some guiding questions for us to explore, but don't be afraid to let the conversation flow naturally!")
     });
     const ol = card.querySelector("ol");
     list.forEach((q, i) => {
@@ -452,7 +458,9 @@ function renderQuestions() {
         row.querySelector(".ev-qs-locked-t").textContent = more === 1
             ? evTx("evOneMoreQuestion", "1 more question")
             : evTx("evMoreQuestions", "{n} more questions").replace("{n}", more);
-        row.querySelector(".ev-qs-locked-s").textContent = evTx("evMoreQuestionsNote", "Saved for the session. Let's see where the conversation goes!");
+        row.querySelector(".ev-qs-locked-s").textContent = guided
+            ? evTx("csGuidedMoreNote", "Saved for the session.")
+            : evTx("evMoreQuestionsNote", "Saved for the session. Let's see where the conversation goes!");
         card.appendChild(row);
     } else if (list.length > 3) {
         // Only hosts, co-hosts and admins get more than 3 back.

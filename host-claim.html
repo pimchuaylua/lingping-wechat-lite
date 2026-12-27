@@ -14,10 +14,10 @@
         }
     </script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612330"></script>
+    <script src="js/translations.js?v=202612350"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
-    <script src="js/booking.js?v=202612226"></script>
+    <script src="js/booking.js?v=202612350"></script>
     <script src="js/event-card.js?v=202612261"></script>
     <script src="js/member-row.js?v=202612090"></script>
     <script src="js/cohost-picker.js?v=202612090"></script>
@@ -37,8 +37,8 @@
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
     <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612300">
-    <script src="js/host-ai-box.js?v=202612310"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612350">
+    <script src="js/host-ai-box.js?v=202612350"></script>
     <link rel="stylesheet" href="assets/nunito.css?v=202612270">
     <style>
         /* Same page as add-event / edit-event: white top bar, grey page, white cards, one 720px column. */
@@ -382,7 +382,7 @@
             async function onSubmit(e) {
                 e.preventDefault();
                 document.getElementById("saveError").hidden = true;
-                // Still on the idea: offer the 5 questions first. Nothing is saved.
+                // Still on the idea: offer the guiding questions first. Nothing is saved.
                 if (await aiBox.checkBeforeHost(document.getElementById("submitBtn")) !== "go") return;
                 const topic = aiBox.title().trim();
                 // Optional. Empty or placeholder text ("TBD") isn't sent.
@@ -456,6 +456,7 @@
                             ...(photo.url ? { photoUrl: photo.url } : {}),
                             ...(setVenue && locationUrl ? { locationUrl } : {}),
                             ...(questions ? { questions } : {}),
+                            ...(aiBox.style() ? { conversationStyle: aiBox.style() } : {}),
                             translations: { en_US: text, zh_CN: text }
                         })
                     });
@@ -476,7 +477,7 @@
                     if (after && !hostIdsOf(after).includes(userId)) return showTaken(fresh);
 
                     try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) { }
-                    showConfirmation(after || { ...fresh, title: topic, fullDescription: desc || fresh.fullDescription, questions: questions || fresh.questions, photoUrl: photo.url || fresh.photoUrl, location: (setVenue && location) || fresh.location, locationUrl: (setVenue && locationUrl) || fresh.locationUrl, hosts: [{ _id: userId, displayName: localStorage.getItem("username") || tr("hsYouName") }] });
+                    showConfirmation(after || { ...fresh, title: topic, fullDescription: desc || fresh.fullDescription, questions: questions || fresh.questions, conversationStyle: aiBox.style() || null, photoUrl: photo.url || fresh.photoUrl, location: (setVenue && location) || fresh.location, locationUrl: (setVenue && locationUrl) || fresh.locationUrl, hosts: [{ _id: userId, displayName: localStorage.getItem("username") || tr("hsYouName") }] });
                 } catch (err) {
                     console.error(err);
                     setBusy(false);

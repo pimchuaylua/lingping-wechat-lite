@@ -7,11 +7,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612330"></script>
+    <script src="js/translations.js?v=202612350"></script>
     <script src="js/utils.js?v=202612235"></script>
     <!-- Topic still "to be announced": title + description in the help box, like host-claim -->
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612300">
-    <script src="js/host-ai-box.js?v=202612310"></script>
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612350">
+    <script src="js/host-ai-box.js?v=202612350"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
     <link rel="stylesheet" href="assets/chip_style.css?v=202612261">
@@ -576,6 +576,7 @@
                 language: () => HostAiBox.sessionLanguage((s.languages || []).map(l => l.language), s.options),
                 levels: () => HostAiBox.sessionLevels(s.languages),
                 descMax: 700,
+                style: qs.length ? s.conversationStyle : undefined,
                 title: '',
                 desc,
                 onChange: syncSaveLook,
@@ -601,6 +602,7 @@
             aiBox = HostAiBox.mount(document.getElementById('aiBox'), {
                 page: 'add',
                 questionsOnly: true,
+                style: qs.length ? s.conversationStyle : undefined,
                 category: cats.includes('language') ? 'language' : 'discussion',
                 language: () => HostAiBox.sessionLanguage((s.languages || []).map(l => l.language), s.options),
                 levels: () => HostAiBox.sessionLevels(s.languages),
@@ -803,6 +805,14 @@
                 }
             }
 
+            // The style goes with the questions: cleared (null) when new ones have none.
+            const questionFields = questionsOnlyBox || newTopicStarted ? { questions: aiBox.questions() || [] }
+                : aiBox?.questions() ? { questions: aiBox.questions() } : {};
+            if (questionFields.questions) {
+                const style = aiBox.style() || null;
+                if (style !== (currentSession?.conversationStyle || null)) questionFields.conversationStyle = style;
+            }
+
             const body = {
                 startTime,
                 timezone,
@@ -816,7 +826,7 @@
                 ...(whoCanJoinField ? { isOpenToAll: whoCanJoinField.getValue() } : {}),
                 // From the box: the AI's (edited) questions or their own; none → the list is left as is.
                 // Questions box: what's in it ([] if they cleared them all). Full box: only when it has some.
-                ...(questionsOnlyBox || newTopicStarted ? { questions: aiBox.questions() || [] } : (aiBox && aiBox.questions() ? { questions: aiBox.questions() } : {})),
+                ...questionFields,
                 translations: {
                     en_US: {
                         title: toTitleCase(val('title_en')),
