@@ -4,7 +4,7 @@
  *   WrappedCard.html(doc)     the card's markup (styles: assets/wrapped-card.css)
  *   WrappedCard.toPng(doc)    draws it off-screen → PNG data URL
  *
- * Needs js/wrapped.js, js/vendor/html-to-image.js and assets/wrapped-fonts.css.
+ * Needs js/wrapped.js, js/html-picture.js and assets/wrapped-fonts.css.
  */
 (function () {
     const { esc, strings } = Wrapped;
@@ -107,81 +107,15 @@
 </div>`;
     }
 
-    /* ---------------- fonts ---------------- */
-
-    async function dataUrl(url) {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`${res.status} ${url}`);
-        const blob = await res.blob();
-        return new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(reader.error);
-            reader.readAsDataURL(blob);
-        });
-    }
-
-    // "U+0-FF, U+131, U+4??" holds one of these characters?
-    function rangeHas(range, codes) {
-        return range.split(",").some(part => {
-            const [from, to] = part.trim().replace(/^U\+/i, "").split("-");
-            const low = parseInt(from.replace(/\?/g, "0"), 16);
-            const high = parseInt((to || from).replace(/\?/g, "F"), 16);
-            return codes.some(c => c >= low && c <= high);
-        });
-    }
-
-    // The @font-face rules this text needs, with the font files inside. A picture
-    // can't load files, and all of them together would be 5 MB.
-    async function fontCss(text) {
-        const codes = [...new Set(text)].map(c => c.codePointAt(0));
-        const sheet = [...document.styleSheets].find(x => (x.href || "").includes("wrapped-fonts.css"));
-        const rules = [...sheet.cssRules].filter(r => rangeHas(r.style.getPropertyValue("unicode-range"), codes));
-        const css = await Promise.all(rules.map(async r => {
-            const file = /url\(["']?([^"')]+)/.exec(r.style.getPropertyValue("src"))[1];
-            const font = await dataUrl(new URL(file, sheet.href).href);
-            return `@font-face{font-family:${r.style.getPropertyValue("font-family")};font-style:normal;font-weight:${r.style.getPropertyValue("font-weight")};src:url(${font}) format("woff2");unicode-range:${r.style.getPropertyValue("unicode-range")}}`;
-        }));
-        return css.join("\n");
-    }
-
-    // Off-screen text doesn't always start its fonts, so ask for each one.
-    async function loadFonts(text) {
-        const wanted = [
-            ...[600, 700, 800, 900].map(w => `${w} 40px Nunito`),
-            "600 40px Mali", '400 40px "Reenie Beanie"',
-            ...[500, 700, 900].map(w => `${w} 40px "Noto Sans SC"`)
-        ];
-        await Promise.all(wanted.map(font => document.fonts.load(font, text)));
-        await document.fonts.ready;
-    }
-
     /* ---------------- picture ---------------- */
 
-    async function toPng(doc) {
-        const holder = document.createElement("div");
-        holder.setAttribute("aria-hidden", "true");
-        holder.style.cssText = "position:fixed;left:-10000px;top:0;width:1080px;height:1920px;pointer-events:none";
-        holder.innerHTML = html(doc);
-        const node = holder.firstElementChild, logo = holder.querySelector(".wc-logo");
-        document.body.appendChild(holder);
-        try {
-            const text = node.textContent;
-            const [logoData, fontEmbedCSS] = await Promise.all([dataUrl(LOGO), fontCss(text), loadFonts(text)]);
-            logo.src = logoData;
-            await logo.decode();
-            const options = { width: 1080, height: 1920, pixelRatio: 1, cacheBust: true, fontEmbedCSS };
-            // Safari leaves the logo and fonts out of the first pictures it draws.
-            const safari = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
-            for (let i = 0; i < (safari ? 2 : 0); i++) {
-                await htmlToImage.toPng(node, options);
-                await new Promise(resolve => setTimeout(resolve, 150));
-            }
-            return await htmlToImage.toPng(node, options);
-        } finally {
-            holder.remove();
-        }
-    }
+    const FONTS = [
+        ...[600, 700, 800, 900].map(w => `${w} 40px Nunito`),
+        "600 40px Mali", '400 40px "Reenie Beanie"',
+        ...[500, 700, 900].map(w => `${w} 40px "Noto Sans SC"`)
+    ];
+
+    const toPng = doc => HtmlPicture.toPng(html(doc), { width: 1080, height: 1920, fonts: FONTS, sheets: ["wrapped-fonts.css"] });
 
     window.WrappedCard = { html, toPng };
 })();
