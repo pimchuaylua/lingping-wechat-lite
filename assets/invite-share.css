@@ -24,6 +24,7 @@
 .ish-grab { flex: none; padding: 8px 18px 0; touch-action: none; }
 .ish-handle { width: 40px; height: 5px; margin: 0 auto 4px; border-radius: 3px; background: #E0C7AA; }
 .ish-head { display: flex; align-items: center; justify-content: space-between; }
+.ish-overlay button, .ish-overlay input { font-family: inherit; }
 .ish-overlay .ish-title { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.25; color: inherit; }
 .ish-overlay .ish-close { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: #F1E2CF; color: #3A2A1E; cursor: pointer; }
 

@@ -4,7 +4,7 @@
 <head>
     <link rel="icon" type="image/png" href="assets/logos/favicon.png">
     <meta charset="UTF-8" />
-    <title>My Bookings | Lingping Club</title>
+    <title>My Events | Lingping Club</title>
 
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
 
@@ -19,28 +19,29 @@
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/dropdown.js?v=202612261"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612410"></script>
+    <script src="js/translations.js?v=202612414"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <link rel="stylesheet" href="assets/chip_style.css?v=202612261">
     <link rel="stylesheet" href="assets/policy-modal.css?v=20260525">
 
-    <!-- Sessions I'm Hosting (?type=hosting): js/hosting-list.js -->
+    <!-- My Events: js/hosting-list.js -->
     <script src="js/host-content.js?v=202612011"></script>
     <script src="js/host-slots.js?v=202612320"></script>
-    <script src="js/share-zone.js?v=202612225"></script>
     <script src="js/member-row.js?v=202612090"></script>
-    <script src="js/flags.js?v=202612092"></script>
     <script src="js/analytics.js?v=202612090"></script>
-    <script src="js/invite-card.js?v=202612090"></script>
-    <link rel="stylesheet" href="assets/invite-card.css?v=202612091">
-    <script src="js/hosting-list.js?v=202612320"></script>
-    <link rel="stylesheet" href="assets/hosting-list.css?v=202612096">
+    <link rel="stylesheet" href="assets/nunito.css?v=202612270">
+    <link rel="stylesheet" href="assets/invite-share.css?v=202612412">
+    <script src="js/html-picture.js?v=202612380"></script>
+    <script src="js/invite-picture.js?v=202612411"></script>
+    <script src="js/invite-share.js?v=202612412"></script>
+    <script src="js/hosting-list.js?v=202612414"></script>
+    <link rel="stylesheet" href="assets/hosting-list.css?v=202612414">
 </head>
 
 <body>
     <div class="container">
         <div id="header"></div>
-        <h1 class="page-title" id="pageTitle">Upcoming Sessions</h1>
+        <h1 class="page-title" id="pageTitle">My Events</h1>
         <div id="eventList"></div>
     </div>
 
@@ -94,9 +95,7 @@
                 await Auth.login(username);
                 renderUserWelcome();
 
-                const params = new URLSearchParams(window.location.search);
-                const type = params.get("type") || "attending";
-                loadMyEvents(type);
+                location.reload();
             } catch (err) {
                 alert(err.message);
             }
@@ -104,56 +103,30 @@
 
         /* ---------------- LOAD BOOKINGS ---------------- */
 
-        async function loadMyEvents(type = "attending") {
+        async function loadPastEvents() {
             if (!userId) {
                 eventList.innerHTML = `<div class="empty">${t("pleaseLogInBookings")}</div>`;
                 return;
             }
 
-            let sessions = [];
+            // GET /users/{userId}/session-history?pastOnly=true — same
+            // endpoint already used by share-to-feed.js's past-session
+            // picker. Its session shape is much smaller than
+            // formatReadingSessionToDisplay()'s (just _id/title/
+            // startTime/level/location), so past sessions get their own
+            // minimal card (renderPastEvents) instead of forcing them
+            // through the full event-card template.
+            const res = await fetch(`${BASE_URL}/users/${userId}/session-history?limit=20&offset=0&pastOnly=true`, {
+                headers: { "X-API-KEY": API_KEY }
+            });
+            const json = await res.json();
+            const items = Array.isArray(json?.data?.sessions) ? json.data.sessions : [];
 
-            const [eventOptions] = await Promise.all([
-                loadSessionOptions(),
-            ]);
-
-            if (type === "attending") {
-                const bookings = await getMyBookings();
-
-                if (!bookings || !bookings.length) {
-                    eventList.innerHTML = `<div class="empty">${t("noUpcomingBookings")}</div>`;
-                    return;
-                }
-                sessions = mapBookingsToSessions(bookings, eventOptions);
-            } else if (type === "hosting") {
-                const hostingEvents = await getEventsToHost();
-                if (!hostingEvents || !hostingEvents.length) {
-                    eventList.innerHTML = `<div class="empty">${t("noUpcomingHosted")}</div>`;
-                    return;
-                }
-                sessions = hostingEvents.map(s => formatReadingSessionToDisplay(s, eventOptions));
-            } else if (type === "past") {
-                // GET /users/{userId}/session-history?pastOnly=true — same
-                // endpoint already used by share-to-feed.js's past-session
-                // picker. Its session shape is much smaller than
-                // formatReadingSessionToDisplay()'s (just _id/title/
-                // startTime/level/location), so past sessions get their own
-                // minimal card (renderPastEvents) instead of forcing them
-                // through the full event-card template.
-                const res = await fetch(`${BASE_URL}/users/${userId}/session-history?limit=20&offset=0&pastOnly=true`, {
-                    headers: { "X-API-KEY": API_KEY }
-                });
-                const json = await res.json();
-                const items = Array.isArray(json?.data?.sessions) ? json.data.sessions : [];
-
-                if (!items.length) {
-                    eventList.innerHTML = `<div class="empty">${t("noPastSessions")}</div>`;
-                    return;
-                }
-                renderPastEvents(items);
+            if (!items.length) {
+                eventList.innerHTML = `<div class="empty">${t("noPastSessions")}</div>`;
                 return;
             }
-
-            renderEvents(sessions);
+            renderPastEvents(items);
         }
 
         /* ---------------- RENDER PAST EVENTS (minimal card) ---------------- */
@@ -195,180 +168,21 @@
             });
         }
 
-        /* ---------------- RENDER EVENTS ---------------- */
-
-        function renderEvents(sessions) {
-            eventList.innerHTML = "";
-
-
-
-            sessions.forEach(s => {
-                const card = document.createElement("div");
-                card.className = "card";
-                card.id = `bookingCard_${s.id}`;
-
-                const hostObjects = s.hosts || [];
-                const hosts = hostObjects.length
-                    ? hostObjects.map(h => h.name).join(", ")
-                    : t("hostTBA");
-
-                const isCanceled = s.maxParticipants === -1;
-
-                const isHosting =
-                    new URLSearchParams(window.location.search).get("type") === "hosting";
-
-                const hostHtml =
-                    s.hosts?.length
-                        ? `
-                <div class="event-hosts">
-                    <div class="host-avatars">
-                        ${s.hosts.map(host => `
-                            <img
-                                src="${host.profile?.profilePic || 'assets/logos/lingping_logo.png'}"
-                                class="host-avatar-small"
-                                alt="${host.profile?.displayName || host.displayName}"
-                                onclick="event.stopPropagation(); viewProfile('${host._id}')"
-                            />
-                        `).join("")}
-                    </div>
-
-                    <div class="host-names">
-                        ${t("hostedBy")} ${s.hosts.map(host => `
-                            <span
-                                class="host-link"
-                                onclick="event.stopPropagation(); viewProfile('${host._id}')"
-                            >
-                                ${host.profile?.displayName || host.displayName}
-                            </span>
-                        `).join(", ")} ${t("hostedByEnd")}
-                    </div>
-                </div>`
-                        : "";
-
-
-                card.innerHTML = `
-                <div class="event-card">
-        ${s.photoUrl ? `
-            <div class="event-photo">
-                    <img class="event-img" src="${s.photoUrl}" alt="${s.title}">
-                </div>
-        ` : ""}
-
-        <div class="event-body">
-            <!-- Title + Status -->
-            <div class="event-row">
-                <div class="event-title">${s.title}</div>
-                
-                <div class="status ${s.maxParticipants === -1
-                        ? "canceled"
-                        : s.isFull
-                            ? "full"
-                            : "available"
-                    }">
-                    ${isCanceled
-                        ? t("statusCanceled")
-                        : s.isFull
-                            ? t("statusFull")
-                            : t("statusAvailable")
-                    }
-                </div>
-            </div>
-
-            ${renderLanguageChips(s.languages, s.options)}
-
-            ${s.level.includes("Online")
-                        ? `<div class="event-location">🌐 ${t("tabOnline")}</div>`
-                        : s.locationUrl
-                            ? `<div class="event-location">
-                📍 <a href="${s.locationUrl}"
-                     target="_blank"
-                     rel="noopener"
-                     onclick="event.stopPropagation()"
-                   >${s.location || t("viewLocation")}</a>
-           </div>`
-                            : s.location
-                                ? `<div class="event-location">📍 ${s.location}</div>`
-                                : ""
-                    }
-
-            <div class="event-row">
-                            <div class="event-time">
-                    ${Utils.formatDate(s.date)} · ${s.startTime} (${Utils.sessionZoneName(s)})
-                </div>
-                        </div>
-            <div class="event-row">${hostHtml} </div>
-            <div class="event-row status-row">
-    ${s.booked
-                        ? `<div class="${isHosting ? "hosting-label" : "booked-label"}">
-            ✓ ${isHosting ? t("hosting") : t("joining")}
-        </div>
-        ${isHosting
-                            ? `<button class="edit-btn" onclick="event.stopPropagation(); location.href='edit-event.html?readingSessionId=${s.id}'">
-                <svg class="edit-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M4 20h4L18.5 9.5a2.121 2.121 0 0 0-3-3L5 17v3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M14 6l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                ${t("edit")}
-            </button>`
-                            : ""}`
-                        : ""}
-</div>
-            ${s.googleCalendarLink
-                        ? `<div class="event-row gcal-row">
-                <a class="gcal-btn" href="${s.googleCalendarLink}" target="_blank" rel="noopener" onclick="event.stopPropagation()">
-                    <svg class="gcal-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    ${t("addToGoogleCalendar")}
-                </a>
-            </div>`
-                        : ""}
-            ${s.booked && !isHosting
-                        ? `<div class="event-row cancel-row">
-                <span class="cancel-prompt-text">${t("cantMakeIt")}</span>
-                <button type="button" class="cancel-link-btn" onclick="event.stopPropagation(); handleCancelFromList('${s.id}', '${s.startTimeISO}')">${t("cancelBookingLink")}</button>
-            </div>`
-                        : ""}
-            </div>
-        </div>
-        </div class="event-card">
-    `;
-
-                card.onclick = () => {
-                    localStorage.setItem("selectedSession", JSON.stringify(s));
-                    window.location.href = `event-detail.html?sessionId=${encodeURIComponent(s.id)}`;
-                };
-
-                eventList.appendChild(card);
-            });
-        }
-
-        /* ---------------- CANCEL FROM LIST ---------------- */
-
-        function handleCancelFromList(sessionId, startTimeISO) {
-            cancelBooking(sessionId, startTimeISO, () => {
-                const card = document.getElementById(`bookingCard_${sessionId}`);
-                if (card) card.remove();
-
-                if (!eventList.children.length) {
-                    eventList.innerHTML = `<div class="empty">${t("noUpcomingBookings")}</div>`;
-                }
-            });
-        }
-
         /* ---------------- INIT ---------------- */
 
         function init() {
             renderUserWelcome();
 
             const params = new URLSearchParams(window.location.search);
-            const type = params.get("type") || "attending";
-            if (type === "hosting" && window.HostingList) {
-                // Redesigned hosting page: its own header, cards and invite sheet.
-                document.getElementById("pageTitle").hidden = true;
-                eventList.classList.add("hl-root");
-                HostingList.render(eventList);
+            const type = params.get("type");
+            if (type === "past") {
+                loadPastEvents();
                 return;
             }
-            loadMyEvents(type);
+            // My Events has its own header and cards.
+            document.getElementById("pageTitle").hidden = true;
+            eventList.classList.add("hl-root");
+            HostingList.render(eventList, ["attending", "hosting"].includes(type) ? type : "all");
         }
 
         init();
@@ -377,11 +191,9 @@
     <script>
         const type = new URLSearchParams(window.location.search).get("type");
 
-        const pageTitleText = type === "hosting"
-            ? t("eventsHosting")
-            : type === "past"
-                ? "Past Sessions" // pending translation key — see proposed diff
-                : t("eventsAttending");
+        const pageTitleText = type === "past"
+            ? "Past Sessions" // pending translation key — see proposed diff
+            : t("navMyEvents");
 
         document.getElementById("pageTitle").textContent = pageTitleText;
         document.title = `${pageTitleText} | Lingping Club`;

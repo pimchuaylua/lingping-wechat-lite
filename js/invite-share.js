@@ -1,5 +1,5 @@
 /**
- * invite-share.js: "Invite friends", the sheet behind Share on the event page.
+ * invite-share.js: "Invite friends", the sheet behind Invite on the event page and on My Events.
  * A picture and a message for friends, in the language and time zone picked here.
  *
  *   InviteShare.open(s, { hosting, attendees })

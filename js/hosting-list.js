@@ -1,12 +1,12 @@
 /**
  * hosting-list.js
- * "Sessions I'm Hosting" (my-bookings.html?type=hosting): page header + one
- * horizontal card per upcoming session, with an Invite friends sheet that reuses
- * the "Invite people you like" card (js/invite-card.js).
+ * "My Events" (my-bookings.html): the member's upcoming sessions, one horizontal card
+ * each, with All / Joining / Hosting on top (?type=attending | hosting opens on that one).
+ * Invite friends opens the same sheet as the event page (js/invite-share.js).
  *
- *   HostingList.render(rootEl)
+ *   HostingList.render(rootEl, tab)   tab: "all" | "attending" | "hosting"
  *
- * Data: getEventsToHost() (js/booking.js) → GET /reading-sessions?hostId=&status=future,
+ * Data: getEventsToHost() and getMyBookings() (js/booking.js),
  *       GET /reading-sessions/:id/attendees for the avatars.
  *
  * Card states (first match wins):
@@ -16,6 +16,7 @@
  *   full      → main See who's coming, then Add to calendar, Copy link, Edit
  *   booked    → main Invite more friends, then Add to calendar, Copy link, Edit
  *   empty     → "No one's booked yet" note; main Invite friends, then Add to calendar, Copy link, Edit
+ * Joining (s.joining): the same, with a Joining chip, the hosts, and Cancel booking instead of Edit.
  */
 (function () {
     const SOON_MS = 60 * 60000;
@@ -39,8 +40,8 @@
         calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
         link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
         pencil: '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 6l4 4"/>',
-        plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
-        close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>'
+        search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>',
+        plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>'
     };
     const icon = (name, size = 16) =>
         `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name]}</svg>`;
@@ -98,12 +99,30 @@
     function chipsHtml(s, state, options, now) {
         const out = [];
         if (state === "soon") out.push(`<span class="hl-chip hl-chip--soon"><i></i>${esc(soonText(s, now))}</span>`);
+        if (!s.joining) out.push(`<span class="hl-chip hl-chip--host">${esc(tr("navHosting", "Hosting"))}</span>`);
         if (state === "canceled") out.push(`<span class="hl-chip hl-chip--full">${esc(tr("statusCanceled", "Canceled"))}</span>`);
+        else if (s.joining) out.push(`<span class="hl-chip hl-chip--ok">✓ ${esc(tr("joining", "Joining"))}</span>`);
         else if (s.isFull || counts(s).left === 0) out.push(`<span class="hl-chip hl-chip--full">${esc(tr("statusFull", "Full"))}</span>`);
         else out.push(`<span class="hl-chip hl-chip--ok">${esc(tr("statusAvailable", "Available"))}</span>`);
         const ll = window.HostSlots ? HostSlots.langLevel(s.languages, options) : null;
         if (ll && ll.lang) out.push(`<span class="hl-chip">${esc([ll.lang, ll.level].filter(Boolean).join(" · "))}</span>`);
         return `<div class="hl-chips">${out.join("")}</div>`;
+    }
+
+    // Some sessions have "To be announced" where the map link goes.
+    const mapUrl = s => (/^https?:\/\//i.test(s.locationUrl || "") ? s.locationUrl : "");
+
+    // "With Melly, Pim": who's hosting, linked to their profiles.
+    function hostsHtml(s) {
+        const hosts = (s.hosts || []).filter(h => h && h._id);
+        if (!hosts.length) return "";
+        const people = hosts.map(h => ({ id: h._id, name: h.profile?.displayName?.trim() || h.displayName || h.name || "", pic: h.profile?.profilePic || "" }));
+        const link = p => `<a href="view-profile.html?userId=${encodeURIComponent(p.id)}">${esc(p.name)}</a>`;
+        return `
+            <div class="hl-hosts">
+                <div class="hl-avatars">${people.map(p => MemberRow.avatarHtml(p, 30, "hl-avatar")).join("")}</div>
+                <span>${esc(tr("hostedBy", "With"))} ${people.map(link).join(", ")} ${esc(window.t ? t("hostedByEnd") : "")}</span>
+            </div>`;
     }
 
     function placeHtml(s, options) {
@@ -114,8 +133,8 @@
         }
         if (!s.location && !s.locationUrl) return "";
         const name = esc(s.location || tr("viewLocation", "View location"));
-        return `<span class="hl-meta-item">${icon("pin")}${s.locationUrl
-            ? `<a href="${esc(s.locationUrl)}" target="_blank" rel="noopener">${name}</a>`
+        return `<span class="hl-meta-item">${icon("pin")}${mapUrl(s)
+            ? `<a href="${esc(mapUrl(s))}" target="_blank" rel="noopener">${name}</a>`
             : `<span>${name}</span>`}</span>`;
     }
 
@@ -123,7 +142,7 @@
         const { cap, left, going } = counts(s);
         if (!going) return "";
         const pct = cap > 0 ? Math.min(100, Math.round((going / cap) * 100)) : 0;
-        const spots = left === 1 ? tr("hlSpotLeft", "1 spot left") : tr("hlSpotsLeft", "{n} spots left", { n: left });
+        const spots = s.joining && !left ? tr("statusFull", "Full") : left === 1 ? tr("hlSpotLeft", "1 spot left") : tr("hlSpotsLeft", "{n} spots left", { n: left });
         return `
             <div class="hl-going">
                 <div class="hl-avatars" data-avatars></div>
@@ -148,7 +167,7 @@
         const parts = [];
         if (state === "soon") {
             if (isOnline(s) && meetingLink(s)) parts.push(btn("join", L.join, "video", true));
-            else if (!isOnline(s) && s.locationUrl) parts.push(btn("directions", L.directions, "pin", true));
+            else if (!isOnline(s) && mapUrl(s)) parts.push(btn("directions", L.directions, "pin", true));
             parts.push(btn("who", L.who, "", !parts.length));
             if (!s.isFull) parts.push(btn("invite", L.invite, "userPlus"));
         } else if (state === "full") {
@@ -157,13 +176,13 @@
             parts.push(btn("invite", state === "booked" ? L.inviteMore : L.invite, "userPlus", true),
                 btn("calendar", L.calendar, "calendar"), btn("copy", L.copy, "link"));
         }
-        parts.push(btn("edit", tr("edit", "Edit"), "pencil"));
+        parts.push(s.joining ? btn("cancel", tr("cancelBookingLink", "Cancel booking"), "") : btn("edit", tr("edit", "Edit"), "pencil"));
         return `<div class="hl-actions">${parts.join("")}</div>`;
     }
 
     function cardHtml(s, options, now) {
         const state = stateOf(s, now);
-        const note = state === "empty"
+        const note = state === "empty" && !s.joining
             ? `<div class="hl-note">${icon("userPlus", 18)}<span><b>${esc(tr("hlNoBookings", "No one's booked yet."))}</b> ${esc(tr("hlNoBookingsHint", "Invite people you've met to get it going."))}</span></div>`
             : "";
         return `
@@ -179,6 +198,7 @@
                         <span class="hl-meta-item">${icon("clock")}<span>${esc(whenText(s))}</span></span>
                         ${placeHtml(s, options)}
                     </div>
+                    ${s.joining ? hostsHtml(s) : ""}
                     ${state === "canceled" ? "" : goingHtml(s)}
                     ${note}
                     ${actionsHtml(s, state)}
@@ -242,146 +262,130 @@
         toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
     }
 
-    async function shareMessage(s, options) {
-        // "Where are your friends?" first (js/share-zone.js): the time is written in their zone.
-        const going = window.HostSlots ? HostSlots.attendeesOf(s._id) : []; // loads while they pick
-        const zone = window.ShareZone ? await ShareZone.pick(s) : undefined;
-        if (zone === null) return; // closed the picker
-        const message = window.HostSlots ? HostSlots.buildInviteMessage(s, options, zone, { attendees: await going }) : shareUrl(s);
-        if (typeof navigator.share === "function") {
-            try {
-                await navigator.share({ text: message });
-                return;
-            } catch (err) {
-                if (err && err.name === "AbortError") return;
-            }
-        }
-        await copyText(message);
-        toast(tr("hsInviteCopied", "Invite message copied"));
-    }
-
     const copyLink = async s => {
         await copyText(shareUrl(s));
         toast(tr("hsLinkCopied", "Link copied"));
     };
 
-    let lastFocus = null;
-    function openInviteSheet(s, options) {
-        if (!(window.InviteCard && window.Flags && Flags.isOn("invite_friends"))) {
-            shareMessage(s, options);
-            return;
-        }
-        closeSheet();
-        lastFocus = document.activeElement;
-        const overlay = document.createElement("div");
-        overlay.className = "hl-sheet-overlay";
-        overlay.id = "hlSheet";
-        overlay.innerHTML = `
-            <div class="hl-sheet" role="dialog" aria-modal="true" aria-labelledby="ivTitle">
-                <button type="button" class="hl-sheet-close" aria-label="${esc(tr("close", "Close"))}">${icon("close", 20)}</button>
-                <p class="hl-sheet-for">${esc(s.title || "")}</p>
-                <section class="hd-box" id="hlInviteCard"></section>
-            </div>`;
-        document.body.appendChild(overlay);
-        document.body.classList.add("hl-no-scroll");
-        overlay.addEventListener("click", e => { if (e.target === overlay) closeSheet(); });
-        overlay.querySelector(".hl-sheet-close").onclick = closeSheet;
-        InviteCard.mount(overlay.querySelector("#hlInviteCard"), {
-            sessionId: s._id,
-            sessionFull: s.isFull === true,
-            onCopy: () => copyLink(s),
-            onShare: () => shareMessage(s, options)
-        });
-        window.Analytics && Analytics.track("invite_sheet_opened", { sessionId: s._id, from: "hosting_list" });
-        overlay.querySelector(".hl-sheet-close").focus();
-    }
-
-    function closeSheet() {
-        const el = document.getElementById("hlSheet");
-        if (!el) return;
-        el.remove();
-        document.body.classList.remove("hl-no-scroll");
-        if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
-    }
-    document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
-
-    function runAction(act, s, options) {
+    function runAction(act, s, options, reload) {
         const start = new Date(s.startTime);
         const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
         switch (act) {
-            case "invite": return openInviteSheet(s, options);
+            case "invite": return InviteShare.open(formatReadingSessionToDisplay(s, options), { hosting: !s.joining });
             case "copy": return copyLink(s);
             case "calendar": return window.open(buildGoogleCalendarLink(s, start, end, options), "_blank", "noopener");
-            case "directions": return window.open(s.locationUrl, "_blank", "noopener");
+            case "directions": return window.open(mapUrl(s), "_blank", "noopener");
             case "join": return window.open(meetingLink(s), "_blank", "noopener");
             case "who": location.href = detailUrl(s, "#attendeesSection"); return;
+            case "cancel": return cancelBooking(s._id, s.startTime, reload);
             case "edit": location.href = `edit-event.html?readingSessionId=${encodeURIComponent(s._id)}`; return;
         }
     }
 
     /* ---------------- page ---------------- */
 
-    function headerHtml(count) {
-        return `
-            <header class="hl-head">
-                <div>
-                    <h1 class="hl-h1">${esc(tr("eventsHosting", "Sessions I'm Hosting"))}</h1>
-                    <div class="hl-tabs" role="tablist">
-                        <span class="hl-tab is-on" role="tab" aria-selected="true">${esc(tr("hlUpcoming", "Upcoming"))} · ${count}</span>
-                    </div>
-                </div>
-                <a class="hl-host-btn" href="host-event.html">${icon("plus")}<span>${esc(tr("hlHostSession", "Host a session"))}</span></a>
-            </header>`;
+    const TABS = [["all", "levelAll", "All"], ["attending", "navAttending", "Joining"], ["hosting", "navHosting", "Hosting"]];
+    const FIND = ["index.html", "hlFindSession", "Find a session", "search"];
+    const HOST = ["host-event.html", "hlHostSession", "Host a session", "plus"];
+    const FIND_SLOT = ["host-slots.html", "hlFindSlot", "Find a session to host"];
+
+    const inTab = (s, tab) => tab === "all" || (tab === "attending") === !!s.joining;
+
+    // null in place of a list that couldn't be loaded. Sessions that are over are left out.
+    async function loadSessions() {
+        const quiet = request => request.catch(err => { console.error("my events", err); return null; });
+        const [hosting, bookings] = await Promise.all([quiet(getEventsToHost()), quiet(getMyBookings().then(list => list || []))]);
+        const byId = new Map();
+        (bookings || []).forEach(b => b.readingSession && byId.set(String(b.readingSession._id), { ...b.readingSession, joining: true }));
+        (Array.isArray(hosting) ? hosting : []).forEach(s => byId.set(String(s._id), s));
+        const now = Date.now();
+        const list = [...byId.values()]
+            .filter(s => new Date(s.startTime).getTime() + (s.durationMins || 60) * 60000 > now)
+            .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+        return { list, failed: hosting === null || bookings === null };
     }
 
-    async function render(root) {
+    async function render(root, tab = "all") {
+        const message = text => `<div class="hl-empty"><p>${esc(text)}</p></div>`;
         document.body.classList.add("hl-page");
-        document.title = `${tr("eventsHosting", "Sessions I'm Hosting")} | Lingping Club`;
-        root.innerHTML = `${headerHtml("")}<div class="hl-list"><div class="hl-loading">${esc(tr("loading", "Loading…"))}</div></div>`;
+        root.innerHTML = `
+            <header class="hl-head">
+                <div>
+                    <h1 class="hl-h1">${esc(tr("navMyEvents", "My Events"))}</h1>
+                    <div class="hl-tabs" role="group" aria-label="${esc(tr("navMyEvents", "My Events"))}">
+                        ${TABS.map(([id, key, text]) => `<button type="button" class="hl-tab" data-tab="${id}">${esc(tr(key, text))}<span data-count></span></button>`).join("")}
+                    </div>
+                </div>
+                <a class="hl-host-btn"></a>
+            </header>
+            <div class="hl-list"><div class="hl-loading">${esc(tr("loading", "Loading…"))}</div></div>
+            <div class="hl-empty" data-none hidden></div>`;
+        const box = root.querySelector(".hl-list"), none = root.querySelector("[data-none]");
+        let list = null; // null until loaded
+
+        function show(next) {
+            tab = next;
+            root.querySelectorAll(".hl-tab").forEach(b => {
+                const on = b.dataset.tab === tab;
+                b.classList.toggle("is-on", on);
+                b.setAttribute("aria-pressed", String(on));
+                if (list) b.querySelector("[data-count]").textContent = ` · ${list.filter(s => inTab(s, b.dataset.tab)).length}`;
+            });
+            const [href, key, text, iconName] = tab === "attending" ? FIND : HOST;
+            const button = root.querySelector(".hl-host-btn");
+            button.href = href;
+            button.innerHTML = `${icon(iconName)}<span>${esc(tr(key, text))}</span>`;
+            if (!list) return;
+            const shown = list.filter(s => inTab(s, tab)), ids = new Set(shown.map(s => String(s._id)));
+            box.querySelectorAll(".hl-card").forEach(card => { card.hidden = !ids.has(card.dataset.id); });
+            none.hidden = shown.length > 0 || !!box.querySelector("[data-failed]");
+            const [to, toKey, toText] = tab === "hosting" ? FIND_SLOT : FIND;
+            const noneText = tab === "hosting" ? tr("noUpcomingHosted", "You have no upcoming hosted events.")
+                : tab === "attending" ? tr("noUpcomingBookings", "You have no upcoming bookings.")
+                : tr("noUpcomingEvents", "You have no upcoming events.");
+            none.innerHTML = `<p>${esc(noneText)}</p><a class="hl-btn hl-btn--main" href="${to}">${esc(tr(toKey, toText))}</a>`;
+        }
+
+        root.querySelector(".hl-tabs").addEventListener("click", e => {
+            const b = e.target.closest("[data-tab]");
+            if (!b) return;
+            show(b.dataset.tab);
+            // So Back and refresh return to the same tab.
+            const url = new URL(location.href);
+            if (tab === "all") url.searchParams.delete("type"); else url.searchParams.set("type", tab);
+            history.replaceState(null, "", url);
+        });
+        show(tab);
 
         if (!localStorage.getItem("userId")) {
-            root.querySelector(".hl-list").innerHTML = `<div class="hl-empty">${esc(tr("pleaseLogInBookings", "Please log in to see your sessions."))}</div>`;
+            box.innerHTML = message(tr("pleaseLogInBookings", "Please log in to see your bookings."));
             return;
         }
 
-        const [options, sessions] = await Promise.all([
-            loadSessionOptions().catch(() => null),
-            getEventsToHost().catch(() => null)
-        ]);
-        const list = (Array.isArray(sessions) ? sessions : [])
-            .slice()
-            .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
-
-        root.innerHTML = headerHtml(list.length) + `<div class="hl-list"></div>`;
-        const box = root.querySelector(".hl-list");
-        if (!list.length) {
-            box.innerHTML = `
-                <div class="hl-empty">
-                    <p>${esc(tr("noUpcomingHosted", "You're not hosting any upcoming sessions."))}</p>
-                    <a class="hl-btn hl-btn--main" href="host-slots.html">${esc(tr("hlFindSlot", "Find a session to host"))}</a>
-                </div>`;
-            return;
+        const options = loadSessionOptions().catch(() => null);
+        async function load() {
+            const [found, opts] = await Promise.all([loadSessions(), options]);
+            list = found.list;
+            const now = Date.now(), byId = new Map(list.map(s => [String(s._id), s]));
+            box.innerHTML = (found.failed ? `<div class="hl-note" data-failed role="status">${esc(tr("myEventsFailed", "Some of your events couldn't be loaded. Refresh the page to try again."))}</div>` : "")
+                + list.map(s => cardHtml(s, opts, now)).join("");
+            box.querySelectorAll(".hl-card").forEach(card => loadAvatars(card, byId.get(card.dataset.id)));
+            box.onclick = e => {
+                const card = e.target.closest(".hl-card");
+                if (!card) return;
+                const s = byId.get(card.dataset.id);
+                const b = e.target.closest("[data-act]");
+                if (b) {
+                    e.preventDefault();
+                    runAction(b.dataset.act, s, opts, load);
+                    return;
+                }
+                if (e.target.closest("a, button")) return;
+                location.href = detailUrl(s);
+            };
+            show(tab);
         }
-
-        const now = Date.now();
-        box.innerHTML = list.map(s => cardHtml(s, options, now)).join("");
-        const byId = new Map(list.map(s => [String(s._id), s]));
-
-        box.addEventListener("click", e => {
-            const card = e.target.closest(".hl-card");
-            if (!card) return;
-            const s = byId.get(card.dataset.id);
-            const b = e.target.closest("[data-act]");
-            if (b) {
-                e.preventDefault();
-                runAction(b.dataset.act, s, options);
-                return;
-            }
-            if (e.target.closest("a, button")) return;
-            location.href = detailUrl(s);
-        });
-
-        box.querySelectorAll(".hl-card").forEach(card => loadAvatars(card, byId.get(card.dataset.id)));
+        await load();
     }
 
     window.HostingList = { render, stateOf };
