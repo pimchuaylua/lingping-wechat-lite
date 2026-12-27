@@ -13,7 +13,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612330"></script>
+    <script src="js/translations.js?v=202612350"></script>
     <script src="js/utils.js?v=202612235"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
@@ -28,10 +28,10 @@
     <script src="js/open-to-all.js?v=202612111"></script>
     <script src="js/cities.js?v=202611111"></script>
     <script src="js/host-content.js?v=202612011"></script>
-    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612300">
+    <link rel="stylesheet" href="assets/host-ai-box.css?v=202612350">
     <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
     <script src="js/language-flags.js?v=202612236"></script>
-    <script src="js/host-ai-box.js?v=202612310"></script>
+    <script src="js/host-ai-box.js?v=202612350"></script>
     <style>
         /* Top of the form: "Which language?" + "What are you curious about?" as two cards,
            in one 720px column with the rest of the form. */
@@ -539,6 +539,7 @@
                     levels: aiLevels,
                     category: (dupSource.categories || [])[0] || 'discussion',
                     descMax: AI_BOX_DESC_MAX,
+                    style: dupSource.conversationStyle,
                     saved: {
                         mode: 'B',
                         copied: true,
@@ -1123,7 +1124,7 @@
         async function createSession() {
             if (materialsEditor?.isBusy()) return;
             const descriptionEl = document.getElementById('fullDescription_en');
-            // Still on the idea: offer the 5 questions first. Nothing is saved.
+            // Still on the idea: offer the guiding questions first. Nothing is saved.
             if (aiBox && await aiBox.checkBeforeHost(document.getElementById('saveBtn')) !== 'go') return;
             if (aiBox) {
                 // Title / Description are in the box: check them there, then copy them into the form.
@@ -1241,6 +1242,7 @@
                 categories: categories.length ? categories : undefined,
                 languages: languages.length ? languages : undefined,
                 questions: aiBox ? aiBox.questions() : undefined,
+                conversationStyle: aiBox ? aiBox.style() : undefined, // only with questions the AI wrote
                 translations: {
                     en_US: translationContent,
                     zh_CN: translationContent,

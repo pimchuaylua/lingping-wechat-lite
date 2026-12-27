@@ -149,6 +149,10 @@ a.ev-host-name:hover { text-decoration: underline; }
 
 /* ---------- 6. questions to explore ---------- */
 .ev-card.ev-qs { background: #FFF4E2; border-color: #F2D9A8; }
+.ev-style {
+    flex: none; margin-left: auto; padding: 3px 10px; border: 1px solid #F2D9A8; border-radius: 999px;
+    background: #fff; color: #7A4A0B; font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap;
+}
 .ev-qs-sub { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: #6B4A12; }
 .ev-qs-list { list-style: none; margin: 0; padding: 0; }
 .ev-qs-list li { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid #F3DDB4; }

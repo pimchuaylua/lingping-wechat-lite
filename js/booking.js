@@ -584,6 +584,7 @@ function formatReadingSessionToDisplay(s, eventOptions) {
         cost: s.cost,
         materials: s.materials || [],
         questions: Array.isArray(s.questions) ? s.questions : [],
+        conversationStyle: s.conversationStyle || null, // session detail only
         moreQuestionsCount: Number(s.moreQuestionsCount) > 0 ? Number(s.moreQuestionsCount) : 0, // session detail only
         isOpenToAll: s.isOpenToAll === true,
         isSpecial: s.isSpecial === true,
