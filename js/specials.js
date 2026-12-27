@@ -4,7 +4,7 @@
  * specialLabel on every session from GET /reading-sessions).
  *
  *   Specials.tagHtml(s) / Specials.photoTagHtml(s)  the ★ label pill
- *   Specials.openBookedSheet({ sessionId, bookData })  "You're booked!" sheet
+ *   Specials.openBookedSheet({ sessionId, bookData, practiceBefore })  "You're booked!" sheet
  *       shown after a booking, with up to 2 specials to join. Called by
  *       showBookingSuccessModal() in js/booking.js.
  */
@@ -115,6 +115,8 @@
                         <p class="sp-booked-sub" id="spBookedSub"></p>
                     </div>
                 </div>
+                <!-- "You're helping Pim practice Chinese" (PracticeCard.bookedBox) -->
+                <div id="spPractice"></div>
                 <button type="button" class="sp-calendar" id="spCalendarBtn" hidden>${CALENDAR}<span>${esc(tx("addToGoogleCalendar", "Add to Google Calendar"))}</span></button>
                 <div class="sp-suggest" id="spSuggest" hidden>
                     <hr class="sp-divider">
@@ -202,7 +204,7 @@
     let suggestions = [];
     let openSeq = 0;
 
-    function openBookedSheet({ sessionId, bookData }) {
+    function openBookedSheet({ sessionId, bookData, practiceBefore }) {
         const el = getSheet();
 
         // Booked a special from this sheet: mark its row, no second sheet.
@@ -227,6 +229,7 @@
         const hostBox = el.querySelector("#spHostSuggest");
         hostBox.hidden = true;
         hostBox.innerHTML = "";
+        el.querySelector("#spPractice").replaceChildren(...(practiceBefore ? [PracticeCard.bookedBox(practiceBefore)] : []));
         const opened = ++openSeq;
 
         const calendarBtn = el.querySelector("#spCalendarBtn");

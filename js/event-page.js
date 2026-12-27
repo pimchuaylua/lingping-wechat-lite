@@ -255,6 +255,7 @@ function renderSession() {
 
                 <section class="ev-card ev-people" id="attendeesSection" aria-labelledby="evPeopleTitle">
                     ${evHeadHtml("people", "blue", "evPeopleTitle", evTx("evPeople", "People you'll meet"))}
+                    <div class="pc-heading" id="evPractice" hidden></div>
                     <p class="ev-people-sub" id="evPeopleSub"></p>
                     <ul class="ev-people-grid" id="evPeopleGrid"></ul>
                 </section>
@@ -757,6 +758,8 @@ function renderPeople(attendees) {
     const sub = document.getElementById("evPeopleSub");
     const grid = document.getElementById("evPeopleGrid");
     if (!sub || !grid) return;
+    // No host yet: same headline as the card (js/practice-card.js).
+    if (window.PracticeCard) PracticeCard.renderHeading(document.getElementById("evPractice"), s);
     const max = Number(s.maxParticipants), left = Number(s.seatsLeft);
     const going = Number.isFinite(max) && Number.isFinite(left) ? Math.max(0, max - left) : (attendees || []).length;
 
