@@ -1,0 +1,174 @@
+/* "Invite friends" on the event page: the sheet (.ish…, js/invite-share.js) and the
+   picture (.ip…, js/invite-picture.js). */
+
+/* Noto Sans Thai (SIL Open Font License), hosted here because Google Fonts is blocked in
+   mainland China. The other fonts are in wrapped-fonts.css. */
+@font-face { font-family: "Noto Sans Thai"; font-style: normal; font-weight: 600 900; font-display: swap; src: url("fonts/noto-sans-thai.woff2") format("woff2"); unicode-range: U+02D7, U+0303, U+0331, U+0E01-0E5B, U+200C-200D, U+25CC; }
+
+/* ---------------- the sheet ---------------- */
+
+.ish-overlay { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: flex-end; justify-content: center; background: rgba(30, 20, 10, .45); animation: ish-fade .2s; }
+.ish-overlay *, .ish-overlay *::before { box-sizing: border-box; }
+.ish-sheet {
+    position: relative; display: flex; flex-direction: column; width: 100%;
+    height: calc(100vh - 30px); height: calc(100dvh - 30px); overflow: hidden;
+    background: #FBF1E2; color: #3A2A1E; border-radius: 24px 24px 0 0; text-align: left;
+    font-family: Nunito, "Noto Sans Thai", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    transition: transform .2s; animation: ish-rise .28s cubic-bezier(.2, .8, .3, 1);
+}
+.ish-sheet:focus { outline: none; }
+.ish-sheet [hidden] { display: none; }
+@keyframes ish-fade { from { opacity: 0; } }
+@keyframes ish-rise { from { transform: translateY(100%); } }
+
+.ish-grab { flex: none; padding: 8px 18px 0; touch-action: none; }
+.ish-handle { width: 40px; height: 5px; margin: 0 auto 4px; border-radius: 3px; background: #E0C7AA; }
+.ish-head { display: flex; align-items: center; justify-content: space-between; }
+.ish-overlay .ish-title { margin: 0; font-size: 22px; font-weight: 900; line-height: 1.25; color: inherit; }
+.ish-overlay .ish-close { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: #F1E2CF; color: #3A2A1E; cursor: pointer; }
+
+.ish-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 18px 12px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.ish-body > * { flex: none; }
+
+.ish-share { display: flex; align-items: center; gap: 16px; }
+.ish-preview { flex: none; width: 108px; height: 135px; border-radius: 12px; overflow: hidden; background: #F1E2CF; box-shadow: 0 6px 18px rgba(90, 60, 30, .18); }
+.ish-overlay .ish-preview img { display: block; width: 100%; height: 100%; }
+.ish-overlay .ish-enlarge { display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; cursor: zoom-in; }
+body.ev-page .ish-overlay .ish-enlarge:focus-visible { outline-offset: -3px; }
+.ish-preview--busy { background: linear-gradient(100deg, #F1E2CF 35%, #FFF9F0 50%, #F1E2CF 65%) 0 0 / 300% 100%; animation: ish-shimmer 1.3s linear infinite; }
+@keyframes ish-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.ish-overlay .ish-retry { width: 100%; height: 100%; margin: 0; padding: 8px; border: 0; background: none; color: #B8541A; font-size: 13px; font-weight: 800; line-height: 1.35; cursor: pointer; }
+.ish-what { flex: 1; min-width: 0; }
+.ish-what-label { font-size: 13px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; color: #6E5A4A; }
+.ish-what-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 15px; font-weight: 800; }
+.ish-what-row svg { flex: none; color: #C0661F; }
+.ish-overlay .ish-help { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.35; color: #6E5A4A; }
+.ish-what .ish-help { margin-top: 8px; }
+
+.ish-overlay .ish-label { display: block; margin: 14px 0 0; font-size: 14px; font-weight: 800; line-height: 1.35; color: inherit; }
+.ish-tabs { display: flex; border-bottom: 1.5px solid #E0C7AA; }
+.ish-overlay .ish-tab { flex: 1; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #6E5A4A; font-size: 15px; font-weight: 800; cursor: pointer; }
+.ish-overlay .ish-tab[aria-pressed="true"] { color: #B8541A; box-shadow: inset 0 -3px 0 #D9701E; }
+
+/* The field is 40px high; the 2px around it make the 44px to tap. */
+.ish-search { position: relative; display: block; margin-top: 4px; padding: 2px 0; cursor: text; }
+.ish-search-icon { position: absolute; left: 13px; top: 0; height: 44px; display: flex; align-items: center; gap: 9px; color: #6E5A4A; pointer-events: none; }
+.ish-overlay .ish-flag { display: block; flex: none; width: 24px; height: 16px; }
+.ish-overlay #ishZone { display: block; width: 100%; height: 40px; margin: 0; padding: 0 12px 0 40px; border: 1.5px solid #E0C7AA; border-radius: 12px; background: #fff; color: inherit; font-size: 16px; font-weight: 700; box-shadow: none; }
+.ish-overlay #ishZone.ish-input--flag { padding-left: 73px; }
+.ish-overlay #ishZone::placeholder { color: #6E5A4A; opacity: 1; font-size: 15px; }
+.ish-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ish-overlay .ish-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 14px; border: 1.5px solid #E0C7AA; border-radius: 999px; background: #fff; color: #3A2A1E; font-size: 14px; font-weight: 800; cursor: pointer; }
+.ish-overlay .ish-none { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #6E5A4A; }
+.ish-overlay .ish-none:empty { display: none; }
+
+.ish-msg-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ish-overlay .ish-body > .ish-message {
+    flex: 1 0 130px; width: 100%; margin: 6px 0 0; padding: 12px 14px; resize: none;
+    border: 1.5px solid #EAD9C4; border-radius: 14px; background: #fff; color: inherit;
+    font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto;
+}
+/* iPhones zoom the page in when a smaller text box gets the focus. */
+@supports (-webkit-touch-callout: none) { .ish-overlay .ish-body > .ish-message:focus { font-size: 16px; } }
+
+.ish-foot { flex: none; padding: 4px 18px calc(16px + env(safe-area-inset-bottom)); }
+.ish-overlay .ish-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 46px; margin: 0; padding: 0 12px; border: 1.5px solid #E0C7AA; border-radius: 999px; background: #fff; color: #3A2A1E; font-size: 15px; font-weight: 800; cursor: pointer; }
+.ish-overlay .ish-btn--main { height: 52px; border: 0; background: #D9701E; color: #fff; font-size: 17px; font-weight: 900; box-shadow: 0 4px 0 #9E4E12; }
+.ish-overlay .ish-btn--main:active { transform: translateY(2px); box-shadow: 0 2px 0 #9E4E12; }
+.ish-overlay .ish-btn:disabled { opacity: .55; cursor: default; }
+.ish-pair { display: flex; gap: 10px; margin-top: 14px; }
+
+.ish-toast { position: absolute; z-index: 2; left: 50%; bottom: calc(142px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 36px); transform: translateX(-50%); padding: 11px 18px; border-radius: 16px; background: #3A2A1E; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; text-align: center; box-shadow: 0 6px 18px rgba(30, 20, 10, .3); }
+
+.ish-hold { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); background: #FBF1E2; }
+.ish-overlay .ish-hold p { margin: 0; font-size: 16px; font-weight: 800; text-align: center; }
+.ish-overlay .ish-hold img { flex: 1; min-height: 0; max-width: 100%; object-fit: contain; -webkit-user-select: auto; user-select: auto; -webkit-touch-callout: default; }
+.ish-hold .ish-pair { flex: none; width: 100%; margin-top: 0; }
+
+body.ev-page .ish-overlay :is(button, input, textarea):focus-visible { outline: 3px solid #2C74B3; outline-offset: 1px; }
+body.ev-page .ish-overlay .ish-tab:focus-visible { outline-offset: -3px; }
+
+@media (min-width: 600px) {
+    .ish-overlay { align-items: center; }
+    .ish-sheet { width: 420px; height: min(820px, calc(100vh - 48px)); border-radius: 24px; animation-name: ish-pop; }
+    .ish-hold { position: fixed; inset: 24px; width: min(720px, calc(100vw - 48px)); margin: auto; padding: 20px; border-radius: 24px; box-shadow: 0 0 0 100vmax rgba(30, 20, 10, .45); }
+    .ish-hold .ish-pair { max-width: 420px; }
+    .ish-handle { display: none; }
+    .ish-grab { padding-top: 14px; touch-action: auto; }
+    @keyframes ish-pop { from { transform: translateY(16px); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .ish-overlay, .ish-sheet, .ish-preview--busy { animation: none; transition: none; } }
+
+/* ---------------- the picture: 1080×1350, always drawn at full size ---------------- */
+
+.ip, .ip * { box-sizing: border-box; }
+.ip {
+    position: relative; width: 1080px; height: 1350px; overflow: hidden; background: #FBF1E2; color: #3A2A1E;
+    text-align: left; line-height: normal; letter-spacing: normal;
+    font-family: Nunito, "Noto Sans Thai", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+.ip-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.ip-frame { position: absolute; inset: 30px; border: 4px solid #ED8542; border-radius: 40px; }
+.ip-sparkles { position: absolute; left: 0; top: 0; }
+.ip-in { position: absolute; inset: 66px 76px; display: flex; flex-direction: column; gap: 26px; }
+.ip-in > * { flex: none; }
+
+.ip-head { display: flex; align-items: center; justify-content: space-between; }
+.ip-brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 30px; color: #C0661F; }
+.ip .ip-logo { display: block; height: 62px; width: auto; max-width: none; }
+.ip-invited { font-family: "Reenie Beanie", cursive; font-size: 74px; line-height: .8; color: #D2453A; transform: rotate(-3deg); }
+.ip--zh .ip-invited, .ip--th .ip-invited { font-family: Nunito, "Noto Sans Thai", "Noto Sans SC", "PingFang SC", sans-serif; font-weight: 900; font-size: 46px; line-height: 1.2; }
+
+/* The shadows are shapes: inside a picture, Safari draws box-shadow above the box
+   instead of below. */
+.ip-photo, .ip-card, .ip-bar { position: relative; isolation: isolate; }
+.ip-photo::before, .ip-card::before, .ip-bar::before { content: ""; position: absolute; z-index: -1; left: 0; top: 6px; width: 100%; height: 100%; border-radius: inherit; background: #F9E2CA; }
+.ip-photo { height: 430px; border-radius: 30px; }
+.ip-photo--short { height: 370px; }
+.ip-photo::before { top: 8px; }
+.ip-photo-in { position: absolute; inset: 0; border-radius: 30px; overflow: hidden; background: #E07A2E; }
+.ip .ip-photo-img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.ip-pills { position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; flex-wrap: wrap; gap: 10px; }
+.ip-pill { display: inline-flex; align-items: center; gap: 10px; padding: 9px 20px; border-radius: 999px; background: #fff; font-weight: 800; font-size: 26px; white-space: nowrap; }
+.ip .ip-flag { display: block; width: 30px; height: 20px; max-width: none; }
+
+.ip-title { font-weight: 900; font-size: 66px; line-height: 1.05; letter-spacing: -.5px; overflow-wrap: anywhere; }
+.ip-subtitle { margin-top: 8px; font-weight: 800; font-size: 34px; line-height: 1.4; color: #8A6E58; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ip-rows { display: flex; flex-direction: column; gap: 14px; }
+.ip-row { display: flex; align-items: center; gap: 18px; font-weight: 700; font-size: 32px; }
+.ip-row-text { flex: 1; min-width: 0; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ip-tile { flex: none; width: 56px; height: 56px; border-radius: 18px; display: flex; align-items: center; justify-content: center; }
+.ip-tile--when { background: #FDE3CF; }
+.ip-tile--where { background: #DCE9F6; }
+
+.ip-cards { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 20px; }
+.ip-cards--one { grid-template-columns: minmax(0, 1fr); }
+.ip-card { min-width: 0; min-height: 214px; border-radius: 28px; padding: 22px 28px; }
+.ip-card::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: #fff; }
+.ip-label { font-weight: 800; font-size: 24px; letter-spacing: .5px; text-transform: uppercase; color: #8A6E58; white-space: nowrap; }
+.ip-host { display: flex; align-items: center; gap: 18px; }
+.ip-host-text { flex: 1; min-width: 0; }
+.ip-host-name { font-weight: 900; font-size: 40px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ip-hosts .ip-going-head { min-height: 44px; }
+.ip-host-names { margin-top: 8px; max-height: 58px; overflow: hidden; font-weight: 900; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
+.ip-face { flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 900; font-size: 38px; border: 6px solid #fff; }
+.ip .ip-face-img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.ip-face--host { width: 96px; height: 96px; border-color: #FDE3CF; }
+.ip-going-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ip-spots { padding: 6px 18px; border-radius: 999px; background: #D2453A; color: #fff; font-weight: 900; font-size: 24px; white-space: nowrap; }
+.ip-faces { display: flex; margin-top: 10px; }
+.ip-face--going { position: relative; width: 92px; height: 92px; }
+.ip-face--going + .ip-face--going { margin-left: -22px; }
+.ip-face--going:nth-child(1) { z-index: 6; } .ip-face--going:nth-child(2) { z-index: 5; } .ip-face--going:nth-child(3) { z-index: 4; }
+.ip-face--going:nth-child(4) { z-index: 3; } .ip-face--going:nth-child(5) { z-index: 2; } .ip-face--going:nth-child(6) { z-index: 1; }
+.ip-hosts .ip-face--going { width: 86px; height: 86px; }
+.ip-hosts .ip-face--going + .ip-face--going { margin-left: -24px; }
+.ip-face--more { background: #FDE3CF; color: #B8541A; font-size: 30px; }
+.ip-names { margin-top: 8px; font-weight: 700; font-size: 24px; line-height: 1.4; color: #5A4636; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ip-first { margin-top: 30px; font-weight: 900; font-size: 36px; color: #B8541A; }
+
+.ip-bar { margin-top: auto; border-radius: 999px; }
+.ip-bar::before { background: #9E4E12; }
+.ip-bar-in { padding: 22px 36px; border-radius: 999px; background: #D9701E; color: #fff; font-weight: 900; font-size: 36px; text-align: center; white-space: nowrap; }

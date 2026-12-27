@@ -42,6 +42,26 @@ body.ev-page.ev-no-bar .container { padding-bottom: 32px; }
 .ev-round:hover, .lp-lang-slot-btn:hover { background: #FFF8EC; }
 body.ev-page :is(a, button):focus-visible { outline: 2px solid #8A4B00; outline-offset: 2px; }
 
+/* Invite a friend: opens js/invite-share.js. Set --invite-color to change its colour per city. */
+body.ev-page .invite-btn {
+    display: inline-flex; align-items: center; gap: 8px; flex: none; height: 44px; margin: 0; padding: 0 16px 0 13px;
+    border: 0; border-radius: 999px; background: var(--invite-color, #D9701E); color: #fff;
+    font: 800 15px Nunito, system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+}
+.invite-btn svg { flex: none; }
+body.ev-page .invite-btn:focus-visible { outline: 3px solid #3A2A1E; outline-offset: 2px; }
+/* The speech bubble gives one small hop on hover. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .invite-btn:hover .invite-bubble { animation: invite-hop .4s ease-out 1; }
+}
+@keyframes invite-hop { 50% { transform: translateY(-1.5px); } }
+@media (max-width: 359px) { .invite-more { display: none; } }
+/* Phones have no room for the "Event" title next to it: only screen readers get it there. */
+@media (max-width: 479px) {
+    .ev-top-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .ev-top-actions { margin-left: auto; }
+}
+
 /* ---------- 2. photo and title ---------- */
 .ev-hero { border-radius: 20px; overflow: hidden; background: #EFE9DF; }
 .ev-photo { display: block; width: 100%; height: 196px; object-fit: cover; }
