@@ -14,26 +14,28 @@
         }
     </script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612418"></script>
+    <script src="js/translations.js?v=202612431"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/booking.js?v=202612371"></script>
     <script src="js/event-card.js?v=202612261"></script>
-    <script src="js/member-row.js?v=202612090"></script>
+    <script src="js/member-row.js?v=202612420"></script>
     <script src="js/cohost-picker.js?v=202612090"></script>
     <script src="js/host-content.js?v=202612011"></script>
     <script src="js/flags.js?v=202612092"></script>
     <script src="js/analytics.js?v=202612090"></script>
-    <script src="js/invite-card.js?v=202612415"></script>
-    <link rel="stylesheet" href="assets/invite-card.css?v=202612091">
+    <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
+    <script src="js/language-flags.js?v=202612236"></script>
+    <script src="js/invite-card.js?v=202612431"></script>
+    <link rel="stylesheet" href="assets/invite-card.css?v=202612431">
     <script src="js/host-slots.js?v=202612320"></script>
-    <link rel="stylesheet" href="assets/invite-share.css?v=202612412">
+    <link rel="stylesheet" href="assets/invite-share.css?v=202612430">
     <script src="js/html-picture.js?v=202612380"></script>
     <script src="js/invite-picture.js?v=202612411"></script>
-    <script src="js/invite-share.js?v=202612412"></script>
+    <script src="js/invite-share.js?v=202612430"></script>
     <script src="js/hosting-tips.js?v=202612419"></script>
-    <script src="js/hosting-done.js?v=202612417"></script>
-    <link rel="stylesheet" href="assets/hosting-done.css?v=202612418">
+    <script src="js/hosting-done.js?v=202612430"></script>
+    <link rel="stylesheet" href="assets/hosting-done.css?v=202612430">
     <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
     <link rel="stylesheet" href="assets/chip_style.css?v=202612261">
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
@@ -73,7 +75,6 @@
             <p class="hs-status" data-i18n="hsLoading">Loading…</p>
         </div>
     </main>
-    <div class="hs-toast" id="toast" role="status" hidden></div>
 
     <script>
         const { BASE_URL, API_KEY } = window.CONFIG;
@@ -530,45 +531,14 @@
 
             // Also for a new event: add-event.html comes here once it's created.
             function showConfirmation(s) {
-                const shareUrl = new URL(`event-detail.html?sessionId=${encodeURIComponent(s._id)}`, location.href).href;
                 document.getElementById("headerBand").hidden = true;
                 document.body.classList.remove("hc-page");
                 HostingDone.render(root, s, {
                     options,
                     langSlot: document.getElementById("lpLangSlot"),
-                    onCopyLink: async () => {
-                        await copyText(shareUrl);
-                        toast(tr("hsLinkCopied"));
-                    },
                     // Share: a picture and a message to send to friends, as on the event page (js/invite-share.js).
                     onShare: () => InviteShare.open(formatReadingSessionToDisplay(s, options), { hosting: true })
                 });
-            }
-
-            async function copyText(text) {
-                try {
-                    await navigator.clipboard.writeText(text);
-                } catch (err) {
-                    // Older browsers / no clipboard permission.
-                    const tmp = document.createElement("textarea");
-                    tmp.value = text;
-                    tmp.setAttribute("readonly", "");
-                    tmp.style.position = "fixed";
-                    tmp.style.opacity = "0";
-                    document.body.appendChild(tmp);
-                    tmp.select();
-                    document.execCommand("copy");
-                    tmp.remove();
-                }
-            }
-
-            let toastTimer = null;
-            function toast(text) {
-                const el = document.getElementById("toast");
-                el.textContent = text;
-                el.hidden = false;
-                clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
             }
 
             /* ---------- start ---------- */

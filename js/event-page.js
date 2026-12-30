@@ -821,7 +821,7 @@ function renderPeople(attendees) {
 
 /* ---------------- invite friends (hosts) ---------------- */
 
-// "Invite people you like" (js/invite-card.js), for this session's hosts only: the
+// "Invite Lingping friends" (js/invite-card.js), for this session's hosts only: the
 // API refuses anyone else. The card is kept between renders, so the background
 // refresh doesn't clear a search or load the suggestions twice.
 let evInviteCard = null; // { id, el, card }
@@ -839,7 +839,7 @@ function renderInvite(openSlot) {
         el.className = "ev-card";
         el.setAttribute("aria-labelledby", "ivTitle");
         slot.appendChild(el); // in the page before mounting
-        const card = InviteCard.mount(el, { sessionId: s.id, sessionFull: s.isFull === true, onCopy: copyLink, onShare: shareSession });
+        const card = InviteCard.mount(el, { sessionId: s.id, sessionFull: s.isFull === true, onShare: shareSession, from: "event_page" });
         evInviteCard = { id: s.id, el, card };
         return;
     }

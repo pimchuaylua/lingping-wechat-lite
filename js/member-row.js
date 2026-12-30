@@ -1,7 +1,7 @@
 /**
  * member-row.js
  * One member row, shared by the Add co-host search (js/cohost-picker.js) and
- * the "Invite people you like" card (js/invite-card.js):
+ * "Invite Lingping friends" (js/invite-card.js):
  *   [44px avatar] [name / note] [action slot]
  *
  *   MemberRow.html(person, opts)    → row HTML
@@ -9,6 +9,7 @@
  *     opts.classes   { row, person, text, name, note } (defaults mr-*; the co-host sheet passes its ch-* ones)
  *     opts.profile   { type: "button" | "link" | "none", href, label, attr }  how the avatar/name open the profile
  *     opts.nameHtml  name markup (default: the escaped name), e.g. with the matched prefix in bold
+ *     opts.tagHtml   markup beside the name (e.g. a level); wraps under a long name
  *     opts.noteHtml  note markup (escaped by the caller)
  *     opts.action    action-slot markup (Invite / Add / status…)
  *     opts.after     markup under the row text (e.g. an error line)
@@ -81,7 +82,7 @@
                 <div class="${c.row}"${opts.attrs ? " " + opts.attrs : ""}>
                     ${avatarWrap}
                     <div class="${c.text}"${textAttr}>
-                        ${name}
+                        ${opts.tagHtml ? `<div class="mr-name-line">${name}${opts.tagHtml}</div>` : name}
                         <div class="${c.note}">${opts.noteHtml ?? ""}</div>
                         ${opts.after || ""}
                     </div>

@@ -55,7 +55,8 @@ body.ev-page .invite-btn:focus-visible { outline: 3px solid #3A2A1E; outline-off
     .invite-btn:hover .invite-bubble { animation: invite-hop .4s ease-out 1; }
 }
 @keyframes invite-hop { 50% { transform: translateY(-1.5px); } }
-@media (max-width: 359px) { .invite-more { display: none; } }
+.invite-short { display: none; }
+@media (max-width: 359px) { .invite-long { display: none; } .invite-short { display: inline; } }
 /* Phones have no room for the "Event" title next to it: only screen readers get it there. */
 @media (max-width: 479px) {
     .ev-top-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

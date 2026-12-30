@@ -15,7 +15,9 @@
     <script src="../js/flags.js"></script>
     <script src="../js/analytics.js"></script>
     <script src="../js/member-row.js"></script>
+    <script src="../js/language-flags.js"></script>
     <script src="../js/invite-card.js"></script>
+    <link rel="stylesheet" href="../assets/language-flags.css">
     <link rel="stylesheet" href="../assets/invite-card.css">
     <style>
         body { font-family: -apple-system, system-ui, sans-serif; margin: 20px; }
@@ -49,8 +51,8 @@
                     return { members: JSON.parse(JSON.stringify(suggestions)) };
                 },
                 async search(id, q) { calls.search.push(q); return { members: JSON.parse(JSON.stringify(search[q] || [])) }; },
-                async invite(id, inviteeId, source) {
-                    calls.invite.push({ inviteeId, source });
+                async invite(id, inviteeId, source, extra) {
+                    calls.invite.push(JSON.parse(JSON.stringify({ inviteeId, source, ...extra })));
                     if (api.holdInvite) await new Promise(r => (release = r));
                     if (inviteResult instanceof Error) throw inviteResult;
                     return { inviteId: "inv-" + calls.invite.length };
@@ -66,9 +68,9 @@
             const host = document.createElement("section");
             document.getElementById("sandbox").appendChild(host);
             window.__lpEvents = [];
-            const copied = [], shared = [];
-            InviteCard.mount(host, { sessionId: "s1", api, onCopy: () => copied.push(1), onShare: () => shared.push(1), ...opts });
-            return { el: host, $: s => host.querySelector(s), $$: s => [...host.querySelectorAll(s)], copied, shared };
+            const shared = [];
+            InviteCard.mount(host, { sessionId: "s1", api, onShare: () => shared.push(1), ...opts });
+            return { el: host, $: s => host.querySelector(s), $$: s => [...host.querySelectorAll(s)], shared };
         }
         const events = name => (window.__lpEvents || []).filter(e => e.event === name);
         const rowOf = (c, id) => c.$(`[data-user="${id}"]`);
@@ -90,12 +92,13 @@
 
         /* ---------------- tests ---------------- */
 
-        await test("loading: 3 skeleton rows under “People you've met” while suggestions load", async () => {
+        await test("loading: 3 skeleton rows while suggestions load, then “People you've met” for a session with no language", async () => {
             const api = fakeApi({ suggestions: SUGG }); api.holdSuggestions = true;
             const c = mountCard(api); await tick();
             eq(c.$$(".iv-skel-row").length, 3, "skeleton rows");
-            eq(c.$("#ivListTitle").textContent, "People you've met", "title");
+            expect(!c.$("#ivSearchWrap").hidden && c.$("#ivShare"), "search and share stay");
             api.release(); await tick(); await tick();
+            eq(c.$("#ivListTitle").textContent, "People you've met", "title");
             eq(c.$$(".iv-skel-row").length, 0, "skeletons gone");
             eq(events("invite_card_viewed")[0]?.suggestionCount, 4, "invite_card_viewed.suggestionCount");
         });
@@ -105,7 +108,7 @@
             expect(c.$("#ivListTitle").hidden, "list title hidden");
             expect(!c.$("#ivSearchWrap").hidden, "search shown");
             eq(c.$$(".mr-row").length, 0, "no rows");
-            expect(c.$("#ivCopy"), "copy link button");
+            expect(c.$("#ivShare"), "copy link button");
         });
 
         await test("row states: invitable / invited / joined / self", async () => {
@@ -137,7 +140,7 @@
             expect(!c.$("#ivClear").hidden, "clear button shown");
             eq(events("invite_search_used")[0], { ...events("invite_search_used")[0], sessionId: "s1", queryLength: 2, resultCount: 2 }, "invite_search_used");
             rowOf(c, "u9").querySelector(".iv-pill--invite").click(); await tick(); await tick();
-            eq(api.calls.invite[0], { inviteeId: "u9", source: "search" }, "POST source");
+            eq(api.calls.invite[0], { inviteeId: "u9", source: "search", reason: "join" }, "POST source");
             eq(events("invite_tapped")[0].rank, 2, "rank");
         });
 
@@ -151,10 +154,10 @@
             eq(c.$$(".mr-row").length, 4, "suggestion rows");
         });
 
-        await test("no results: “No member called …” message", async () => {
+        await test("no results: “No one found” message", async () => {
             const c = mountCard(fakeApi({ suggestions: SUGG })); await tick(); await tick();
             await type(c, "zed");
-            eq(c.$(".iv-empty")?.textContent, "No member called “zed”. Not on Lingping yet? Send them the link below.", "message");
+            eq(c.$(".iv-empty")?.textContent, "No one found. Try another name, or share the event below.", "message");
         });
 
         await test("successful invite: spinner, then ✓ Invited, status line, summary, analytics", async () => {
@@ -180,7 +183,7 @@
         const errorCases = [
             ["SESSION_STARTED", 409, "This session has already started."],
             ["ALREADY_JOINED", 409, "Ploy already joined."],
-            ["INVITE_LIMIT", 429, "You've sent 10 invites today. Try again tomorrow, or share the link."],
+            ["INVITE_LIMIT", 429, "You've sent 10 invites today. Try again tomorrow, or share the event."],
             ["NOT_HOST", 403, "Only a host of this session can invite members."],
             ["NETWORK", 0, "Couldn't send the invite. Try again."],
             ["", 500, "Couldn't send the invite. Try again."],
@@ -203,7 +206,7 @@
             eq(c.$("#ivFull").textContent, "This session just filled up.", "message");
             expect(c.$("#ivSearchWrap").hidden, "search hidden");
             eq(c.$$(".iv-pill--invite").length, 0, "no Invite buttons");
-            expect(c.$("#ivCopy") && c.$("#ivShare"), "share buttons kept");
+            expect(c.$("#ivShare"), "share buttons kept");
         });
 
         await test("session full on mount: “This session is full”, share buttons only", async () => {
@@ -211,14 +214,35 @@
             eq(c.$("#ivFull").textContent, "This session is full", "banner");
             expect(c.$("#ivSearchWrap").hidden, "search hidden");
             eq(c.$$(".iv-pill--invite").length, 0, "no Invite buttons");
-            expect(c.$("#ivCopy"), "copy kept");
+            expect(c.$("#ivShare"), "copy kept");
         });
 
-        await test("share buttons call the existing actions and log share_link_used", async () => {
-            const c = mountCard(fakeApi({ suggestions: [] })); await tick();
-            c.$("#ivCopy").click(); c.$("#ivShare").click();
-            eq([c.copied.length, c.shared.length], [1, 1], "callbacks");
-            eq(events("share_link_used").map(e => e.method), ["copy", "share"], "methods");
+        await test("bottom row: “Friend not on Lingping yet?” + Share event, tracked with where it is", async () => {
+            const c = mountCard(fakeApi({ suggestions: [] }), { from: "event_page" }); await tick();
+            eq(c.$(".iv-share").textContent.replace(/\s+/g, " ").trim(), "Friend not on Lingping yet? Share event", "row");
+            eq(c.$$(".iv-share button").length, 1, "one button");
+            c.$("#ivShare").click();
+            eq(c.shared.length, 1, "callback");
+            eq(events("share_link_used").map(e => [e.method, e.from]), [["share", "event_page"]], "tracked");
+            eq(c.$("#ivTitle").textContent, "Invite Lingping friends", "title");
+        });
+
+        await test("InviteCard.open: Share event takes its place; kept per session; focus goes back", async () => {
+            const from = document.createElement("button"); document.getElementById("sandbox").appendChild(from); from.focus();
+            const api = fakeApi({ suggestions: SUGG }); let shared = 0;
+            const show = id => InviteCard.open({ sessionId: id, api, onShare: () => { shared++; eq(document.querySelectorAll(".iv-overlay:not([hidden])").length, 0, "closed before sharing"); } });
+            show("a"); await tick(); await tick();
+            const sheet = () => document.querySelector(".iv-overlay:not([hidden])");
+            sheet().querySelector('[data-invite="u1"]').click(); await tick(); await tick();
+            sheet().querySelector("#ivShare").click();
+            eq(shared, 1, "shared"); expect(document.activeElement === from, "focus back");
+            show("a"); expect(sheet().querySelector('[data-user="u1"] .iv-pill--invited'), "still invited");
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); expect(!sheet(), "Esc closes");
+            show("b"); await tick(); await tick();
+            expect(sheet().querySelector('[data-invite="u1"]'), "another session has its own list");
+            eq(document.querySelectorAll("#ivShare").length, 1, "one in the page");
+            sheet().querySelector(".iv-close").click(); expect(!sheet(), "X closes");
+            document.querySelectorAll(".iv-overlay").forEach(x => x.remove());
         });
 
         await test("accessibility: labelled search, real buttons, 44px targets", async () => {
@@ -231,6 +255,225 @@
         await test("MemberRow.highlight escapes HTML", async () => {
             eq(MemberRow.highlight("<b>Pl", "<b"), "<b>&lt;b</b>&gt;Pl", "escaped");
             eq(MemberRow.highlight("Ploy", "x"), "Ploy", "no match");
+        });
+
+        /* ---------------- friends by language ---------------- */
+
+        const L = (userId, name, level, extra = {}) => ({ ...M(userId, name), level, ...extra });
+        const many = (n, level, prefix) => Array.from({ length: n }, (_, i) => L(`${prefix}${i}`, `${prefix}${i}`, level));
+        const LANGS = [["th", true, 6], ["en", false, 5], ["zh", false, 4], ["ja", false, 2], ["es", false, 1], ["de", false, 1]]
+            .map(([code, isSession, friendCount]) => ({ code, isSession, friendCount }));
+        const NONE = { helpers: [], rightLevel: [], otherLevels: [], unlisted: [] };
+        const THAI = {
+            language: "th", isSessionLanguage: true, sessionLevels: ["intermediate", "advanced"], languages: LANGS,
+            groups: {
+                helpers: [L("mint", "Mint", "native"), L("wei", "Wei", "fluent")],
+                rightLevel: [L("leo", "Leo", "intermediate")],
+                otherLevels: [L("anna", "Anna", "upper_beginner")],
+                unlisted: [L("kai", "Kai", null, { languages: [] }), L("sam", "Sam", null, { languages: ["en", "zh"] })]
+            }
+        };
+        const ENGLISH = {
+            language: "en", isSessionLanguage: false, sessionLevels: [], languages: LANGS,
+            groups: { ...NONE, helpers: [L("sam", "Sam", "native")], otherLevels: [L("wei", "Wei", "intermediate"), L("mint", "Mint", "advanced")], unlisted: [L("kai", "Kai", null, { languages: [] })] }
+        };
+        const copyOf = x => JSON.parse(JSON.stringify(x));
+        // answers: language (or "session", "") → data | Error | () => Promise
+        function langApi(answers, opts) {
+            const api = fakeApi(opts);
+            api.asked = [];
+            api.suggestions = async (id, language) => {
+                api.asked.push(language || "");
+                const a = answers[language || ""];
+                const v = typeof a === "function" ? await a() : a;
+                if (v instanceof Error) throw v;
+                return copyOf(v || { ...ENGLISH, language, groups: NONE });
+            };
+            return api;
+        }
+        const answers = { session: THAI, th: THAI, en: ENGLISH, "": { language: null, languages: LANGS, members: SUGG } };
+        async function openCard(api, opts) { const c = mountCard(api, opts); await tick(); await tick(); await tick(); return c; }
+        const texts = (c, sel) => c.$$(sel).map(e => e.textContent.trim());
+        const lang = (c, code) => c.$(`[data-lang="${code}"]`);
+        const btn = (c, group, id) => c.$(`[data-group="${group}"] [data-invite="${id}"]`);
+
+        await test("opens on the session language: groups, order, titles, tags and buttons", async () => {
+            const api = langApi(answers); const c = await openCard(api);
+            eq(api.asked, ["session"], "one call");
+            eq(texts(c, ".iv-group-title"), ["Native–Fluent", "Right level", "Thai speakers"], "titles");
+            eq(texts(c, ".iv-group-sub"), ["Enjoy conversations and help others practice.", "This session is Intermediate to Advanced.", "A different level, still welcome to join."], "second lines");
+            eq(texts(c, ".iv-level"), ["Native", "Fluent", "Intermediate", "Upper Beginner"], "levels");
+            eq(texts(c, ".iv-list .iv-pill"), ["Invite", "Invite", "Invite", "Invite"], "buttons");
+            eq(btn(c, "helpers", "mint").getAttribute("aria-label"), "Invite Mint", "aria-label native");
+            eq(btn(c, "rightLevel", "leo").getAttribute("aria-label"), "Invite Leo", "aria-label invite");
+            expect(c.$("#ivListTitle").hidden, "no “People you've met”");
+            eq(lang(c, "th").getAttribute("aria-pressed"), "true", "Thai pressed");
+        });
+
+        await test("unlisted: closed row, opens to notes plus languages", async () => {
+            const c = await openCard(langApi(answers));
+            const row = () => c.$(".iv-unlisted");
+            eq(row().textContent.replace(/\s+/g, " ").trim(), "Don't see someone? 2 more friends aren't listed under Thai Show", "closed text");
+            eq(row().getAttribute("aria-expanded"), "false", "closed");
+            expect(!rowOf(c, "kai"), "rows hidden");
+            row().focus(); row().click();
+            eq(row().getAttribute("aria-expanded"), "true", "open");
+            expect(document.activeElement === row(), "focus stays on the row");
+            expect(row().textContent.includes("Hide"), "Hide");
+            eq(rowOf(c, "kai").querySelector(".mr-note").textContent, "Met at Book Club · Nov 28 · No languages yet", "no languages");
+            eq(rowOf(c, "sam").querySelector(".mr-note").textContent, "Met at Book Club · Nov 28 · English, Chinese", "languages");
+            const one = await openCard(langApi({ session: { ...THAI, groups: { ...THAI.groups, unlisted: THAI.groups.unlisted.slice(0, 1) } } }));
+            expect(one.$(".iv-unlisted").textContent.includes("1 more friend isn't listed under Thai"), "singular");
+        });
+
+        await test("source, language and reason from every place", async () => {
+            const api = langApi(answers, { search: { mi: [M("mint", "Mint"), M("mia", "Mia")] } }); const c = await openCard(api);
+            const go = async b => { b.click(); await tick(); await tick(); };
+            await go(btn(c, "helpers", "mint")); await go(btn(c, "rightLevel", "leo")); await go(btn(c, "otherLevels", "anna"));
+            c.$(".iv-unlisted").click(); await go(btn(c, "unlisted", "kai"));
+            lang(c, "en").click(); await tick(); await tick(); await go(btn(c, "helpers", "sam"));
+            lang(c, "en").click(); await tick(); await tick(); await go(rowOf(c, "u1").querySelector("[data-invite]"));
+            await type(c, "mi"); await go(rowOf(c, "mia").querySelector("[data-invite]"));
+            eq(api.calls.invite, [
+                { inviteeId: "mint", source: "language", language: "th", reason: "help" },
+                { inviteeId: "leo", source: "language", language: "th", reason: "join" },
+                { inviteeId: "anna", source: "language", language: "th", reason: "join" },
+                { inviteeId: "kai", source: "suggestion", reason: "join" },
+                { inviteeId: "sam", source: "language", language: "en", reason: "join" },
+                { inviteeId: "u1", source: "suggestion", reason: "join" },
+                { inviteeId: "mia", source: "search", reason: "join" }
+            ], "bodies");
+        });
+
+        await test("once invited, shown everywhere, also after switching languages and in search", async () => {
+            const c = await openCard(langApi(answers, { search: { mi: [M("mint", "Mint")] } }));
+            btn(c, "helpers", "mint").click(); await tick(); await tick();
+            eq(rowOf(c, "mint").querySelector(".iv-pill").textContent.trim(), "Invited", "Invited");
+            lang(c, "en").click(); await tick(); await tick();
+            eq(rowOf(c, "mint").querySelector(".iv-pill").textContent.trim(), "Invited", "English list");
+            await type(c, "mi");
+            eq(rowOf(c, "mint").querySelector(".iv-pill").textContent.trim(), "Invited", "search");
+            c.$("#ivClear").click(); lang(c, "th").click(); await tick();
+            eq(rowOf(c, "mint").querySelector(".iv-pill").textContent.trim(), "Invited", "back on Thai");
+            eq(c.$$('[data-invite="mint"]').length, 0, "can't be tapped again");
+        });
+
+        await test("another language: “They speak it with ease.”, Invite, “English speakers”", async () => {
+            const c = await openCard(langApi(answers));
+            lang(c, "en").click(); await tick(); await tick();
+            eq(texts(c, ".iv-group-title"), ["Native–Fluent", "English speakers"], "titles");
+            eq(texts(c, ".iv-group-sub"), ["They speak it with ease.", "People you've met first."], "second lines");
+            eq(new Set(texts(c, ".iv-list .iv-pill")).size, 1, "only Invite");
+        });
+
+        await test("a session language with no level: “Thai speakers”, no second line", async () => {
+            const c = await openCard(langApi({ session: { ...THAI, sessionLevels: [], groups: { ...NONE, rightLevel: [L("leo", "Leo", "beginner")] } } }));
+            eq(texts(c, ".iv-group-title"), ["Thai speakers"], "title");
+            eq(c.$$(".iv-group-sub").length, 0, "no second line");
+        });
+
+        await test("levels: one, a range, and a gap", async () => {
+            const sub = async levels => texts(await openCard(langApi({ session: { ...THAI, sessionLevels: levels } })), '[data-group="rightLevel"] .iv-group-sub')[0];
+            eq(await sub(["beginner"]), "This session is Beginner.", "one");
+            eq(await sub(["beginner", "upper_beginner", "intermediate"]), "This session is Beginner to Intermediate.", "range");
+            eq(await sub(["beginner", "advanced"]), "This session is Beginner, Advanced.", "gap");
+        });
+
+        await test("language buttons: first 4, More / Less, the selected one always shown", async () => {
+            const c = await openCard(langApi(answers));
+            eq(texts(c, ".iv-lang"), ["Thai", "English", "Chinese", "Japanese", "More"], "first 4");
+            expect(c.$$(".iv-lang .lf[aria-hidden=true]").length === 4, "flags hidden from screen readers");
+            c.$("[data-more-langs]").click();
+            eq(texts(c, ".iv-lang"), ["Thai", "English", "Chinese", "Japanese", "Spanish", "German", "Less"], "all");
+            eq(c.$("[data-more-langs]").getAttribute("aria-expanded"), "true", "expanded");
+            lang(c, "de").click(); await tick(); c.$("[data-more-langs]").click();
+            eq(texts(c, ".iv-lang"), ["Thai", "English", "Chinese", "Japanese", "German", "More"], "selected stays");
+            const few = await openCard(langApi({ session: { ...THAI, languages: LANGS.slice(0, 4) } }));
+            expect(!few.$("[data-more-langs]"), "no More for 4");
+            expect(few.$$(".iv-lang").every(b => b.tagName === "BUTTON" && b.getBoundingClientRect().height >= 44), "44px buttons");
+        });
+
+        await test("tapping the selected language turns it off: People you've met", async () => {
+            const api = langApi(answers); const c = await openCard(api);
+            lang(c, "th").click(); await tick(); await tick();
+            eq(c.$("#ivListTitle").textContent, "People you've met", "title");
+            eq(c.$$('[aria-pressed="true"]').length, 0, "none pressed");
+            eq(c.$$(".mr-row").length, 4, "rows");
+            eq(api.asked, ["session", ""], "asked without a language");
+        });
+
+        await test("search by name ignores the language; clearing goes back to it", async () => {
+            const c = await openCard(langApi(answers, { search: { zoe: [M("zoe", "Zoe")] } }));
+            await type(c, "zoe");
+            eq(c.$$(".mr-row").length, 1, "found, though not listed under Thai");
+            eq(c.$$(".iv-group").length, 0, "no groups");
+            c.$("#ivClear").click(); await tick();
+            eq(c.$$(".iv-group").length, 4, "Thai groups again");
+            eq(lang(c, "th").getAttribute("aria-pressed"), "true", "Thai pressed");
+        });
+
+        await test("typing a language shows its groups below the name results", async () => {
+            const c = await openCard(langApi(answers, { search: { en: [M("ben", "Ben En")], e: [M("eve", "Eve")] } }));
+            await type(c, "e");
+            eq(c.$$(".iv-group").length, 0, "1 letter: names only");
+            await type(c, "en"); await tick(); await tick();
+            const rows = c.$$(".mr-row").map(r => r.dataset.user);
+            eq(rows.slice(0, 2), ["ben", "sam"], "names first, then the groups");
+            eq(texts(c, ".iv-group-title"), ["Native–Fluent", "English speakers"], "groups");
+            lang(c, "th").click(); await tick();
+            eq(c.$("#ivSearch").value, "", "tapping a language clears the field");
+            eq(texts(c, ".iv-group-title")[2], "Thai speakers", "Thai");
+        });
+
+        await test("5 rows per group, then “Show {n} more”", async () => {
+            const c = await openCard(langApi({ session: { ...THAI, groups: { ...NONE, helpers: many(8, "native", "h"), unlisted: many(1, null, "x") } } }));
+            eq(c.$$(".mr-row").length, 5, "first 5");
+            const more = c.$("[data-open]");
+            eq(more.textContent, "Show 3 more", "text");
+            more.focus(); more.click();
+            eq(c.$$(".mr-row").length, 8, "all");
+            eq(document.activeElement.textContent, "h5", "focus on the first new person");
+        });
+
+        await test("quick taps: a slow older answer never replaces the newer one", async () => {
+            let slow; const c = await openCard(langApi({ ...answers, zh: () => new Promise(r => (slow = () => r({ ...ENGLISH, language: "zh" }))) }));
+            lang(c, "zh").click(); await tick();
+            eq(c.$$(".iv-skel-row").length, 3, "skeletons");
+            expect(!c.$("#ivSearchWrap").hidden && !c.$("#ivLangs").hidden && c.$("#ivShare"), "the rest stays");
+            lang(c, "en").click(); await tick(); await tick();
+            slow(); await tick(); await tick();
+            eq(texts(c, ".iv-group-title")[1], "English speakers", "still English");
+        });
+
+        await test("a language that fails: message and Retry", async () => {
+            let fail = true;
+            const c = await openCard(langApi({ ...answers, en: () => fail ? new Error("down") : ENGLISH }));
+            lang(c, "en").click(); await tick(); await tick();
+            eq(c.$(".iv-empty").textContent, "Couldn't load friends. Try again.", "message");
+            fail = false; c.$("[data-retry]").click(); await tick(); await tick();
+            eq(c.$$(".iv-group").length, 3, "loaded");
+        });
+
+        await test("a host who has met nobody: only the search field and share", async () => {
+            const c = await openCard(langApi({ session: { ...THAI, languages: LANGS.slice(0, 1), groups: NONE } }));
+            expect(c.$("#ivLangs").hidden && c.$("#ivListTitle").hidden, "no buttons, no title");
+            eq(c.$("#ivList").textContent.trim(), "", "empty list");
+            expect(!c.$("#ivSearchWrap").hidden, "search shown");
+        });
+
+        await test("session full: no language buttons or groups", async () => {
+            const c = await openCard(langApi(answers), { sessionFull: true });
+            expect(c.$("#ivLangs").hidden, "buttons hidden");
+            eq(c.$$(".iv-group").length, 0, "no groups");
+        });
+
+        await test("360px: nothing wider than the card, long names keep their tag", async () => {
+            const c = await openCard(langApi({ session: { ...THAI, groups: { ...THAI.groups, helpers: [L("long", "Alexandrina Montgomery-Featherstonehaugh", "native")] } } }));
+            c.el.style.width = "328px";
+            const right = c.el.getBoundingClientRect().right;
+            const out = c.$$("*").filter(e => !e.closest(".iv-sr, svg") && e.offsetWidth && e.getBoundingClientRect().right > right + 1);
+            eq(out.map(e => e.className || e.tagName), [], "overflow");
+            expect(c.el.scrollWidth <= c.el.clientWidth, "no sideways scroll");
         });
 
         /* ---------------- report ---------------- */

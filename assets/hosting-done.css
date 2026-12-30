@@ -65,20 +65,7 @@
 .hdn-contact { text-align: center; font-size: 14px; line-height: 1.4; color: #5F5F5F; }
 .hdn-contact a { display: inline-block; padding: 12px 0; font-weight: 700; color: #A3291E; }
 
-.hdn a:focus-visible, .hdn button:focus-visible, .hdn-more:focus-visible, .hdn-close:focus-visible { outline: 2px solid #9A5D0C; outline-offset: 2px; }
-
-/* ---------- Invite friends: bottom sheet on phones, centred on desktop ---------- */
-.hdn-noscroll, .hdn-noscroll body { overflow: hidden; }
-.hdn-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: flex-end; justify-content: center; background: rgba(31, 35, 40, .45); }
-.hdn-overlay[hidden] { display: none; }
-.hdn-sheet { position: relative; width: 100%; max-width: 480px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 18px 18px calc(24px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; }
-.hdn-close { position: absolute; top: 10px; right: 12px; z-index: 1; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #F5F3EF; color: #2B2B2B; cursor: pointer; }
-.hdn-sheet .iv-title { margin: 0 52px 8px 0; font-size: 20px; font-weight: 800; }
-.hdn-sheet .hd-box-text { font-size: 15px; color: #5F5F5F; }
-@media (min-width: 600px) {
-    .hdn-overlay { align-items: center; padding: 20px; }
-    .hdn-sheet { border-radius: 20px; padding-bottom: 18px; }
-}
+.hdn a:focus-visible, .hdn button:focus-visible, .hdn-more:focus-visible { outline: 2px solid #9A5D0C; outline-offset: 2px; }
 
 /* ---------- desktop: the session on the left, the tips on the right ---------- */
 @media (min-width: 960px) {
