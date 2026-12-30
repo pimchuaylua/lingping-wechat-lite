@@ -89,7 +89,7 @@ body.hl-page .container { max-width: 1120px; }
 .hl-note svg { flex: 0 0 auto; color: #B5651D; }
 .hl-note b { font-weight: 600; color: #3A2A1A; }
 
-.hl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.hl-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
 .hl-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     height: 42px; padding: 0 18px; border: 1px solid #D5D0C8; border-radius: 21px;
@@ -99,19 +99,15 @@ body.hl-page .container { max-width: 1120px; }
 .hl-btn:hover { background: #FAF7F2; }
 .hl-btn--main { background: #B5651D; border-color: #B5651D; color: #fff; font-weight: 600; }
 .hl-btn--main:hover { background: #9E5717; }
-.hl-btn--icon { width: 42px; padding: 0; }
+.hl-btn--line { border: 1.5px solid #B5651D; color: #8A4B12; }
+.hl-btn--line:hover { background: #FBF3EA; }
+/* Add to calendar and Edit: lighter, on the right */
+.hl-quiet { display: flex; gap: 4px; margin-left: auto; }
+.hl-btn--quiet { padding: 0 12px; border-color: transparent; background: none; }
 .hl-btn:focus-visible, .hl-tab:focus-visible, .hl-host-btn:focus-visible, .hl-title a:focus-visible { outline: 2px solid #1F2328; outline-offset: 2px; }
 
 .hl-loading, .hl-empty { padding: 40px 16px; text-align: center; color: #5A5A5A; font-size: 16px; }
 .hl-empty p { margin: 0 0 16px; }
-
-/* ---------- "Link copied" ---------- */
-.hl-toast {
-    position: fixed; left: 50%; bottom: 28px; z-index: 1100; transform: translateX(-50%);
-    padding: 10px 18px; border-radius: 20px; background: #1F2328; color: #fff;
-    font-size: 14px; font-weight: 600;
-}
-.hl-toast[hidden] { display: none; }
 
 /* ---------- mobile: stacked ---------- */
 @media (max-width: 720px) {
@@ -125,11 +121,7 @@ body.hl-page .container { max-width: 1120px; }
     .hl-meta { flex-direction: column; gap: 6px; }
     .hl-btn--main { flex: 1 1 100%; }
     .hl-actions { gap: 6px; }
-    .hl-btn:not(.hl-btn--main) { flex: 1 1 auto; padding: 0 12px; gap: 6px; font-size: 14px; }
-}
-
-/* Small phones: the outlined buttons drop their icons so all three fit on one row. */
-@media (max-width: 420px) {
-    .hl-btn:not(.hl-btn--main):not([data-act="edit"]) svg { display: none; }
-    .hl-btn:not(.hl-btn--main) { padding: 0 10px; }
+    .hl-btn--line { flex: 1 1 auto; padding: 0 12px; }
+    .hl-quiet { flex: 1 1 100%; margin: 0; }
+    .hl-btn--quiet { flex: 1 1 0; padding: 0 8px; gap: 6px; }
 }

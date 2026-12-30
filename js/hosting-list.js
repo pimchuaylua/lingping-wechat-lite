@@ -2,7 +2,7 @@
  * hosting-list.js
  * "My Events" (my-bookings.html): the member's upcoming sessions, one horizontal card
  * each, with All / Joining / Hosting on top (?type=attending | hosting opens on that one).
- * Invite friends opens the same sheet as the event page (js/invite-share.js).
+ * Invite Lingping friends opens js/invite-card.js (hosts only), Share event js/invite-share.js.
  *
  *   HostingList.render(rootEl, tab)   tab: "all" | "attending" | "hosting"
  *
@@ -12,11 +12,13 @@
  * Card states (first match wins):
  *   canceled  → Canceled chip; Edit only
  *   soon      → starts within 60 min (or is on now): orange border + "Starts in N min";
- *               main Get directions / Join meeting, then See who's coming, Invite friends, Edit
- *   full      → main See who's coming, then Add to calendar, Copy link, Edit
- *   booked    → main Invite more friends, then Add to calendar, Copy link, Edit
- *   empty     → "No one's booked yet" note; main Invite friends, then Add to calendar, Copy link, Edit
- * Joining (s.joining): the same, with a Joining chip, the hosts, and Cancel booking instead of Edit.
+ *               main Get directions / Join meeting, then See who's coming, Share event
+ *   full      → main See who's coming, then Share event
+ *   booked    → main Invite Lingping friends, then Share event
+ *   empty     → the same, with a "No one's booked yet" note
+ * On the right, without a border: Add to calendar (not when soon) and Edit.
+ * Joining (s.joining): a Joining chip, the hosts, Share event as the main button (only
+ * hosts can invite members), and Cancel booking instead of Edit.
  */
 (function () {
     const SOON_MS = 60 * 60000;
@@ -38,7 +40,7 @@
         video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4V8z"/>',
         userPlus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>',
         calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
-        link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+        share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/>',
         pencil: '<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14 6l4 4"/>',
         search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>',
         plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>'
@@ -72,7 +74,6 @@
     }
 
     const isOnline = s => !!s.online || s.type === "online";
-    const shareUrl = s => new URL(`event-detail.html?sessionId=${encodeURIComponent(s._id)}`, location.href).href;
     const detailUrl = (s, hash = "") => `event-detail.html?sessionId=${encodeURIComponent(s._id)}${hash}`;
     const meetingLink = s => s.online?.meetingUrl || s.online?.meetingLink || s.online?.link || s.online?.url || "";
 
@@ -151,33 +152,31 @@
             </div>`;
     }
 
-    const btn = (action, label, iconName, primary) =>
-        `<button type="button" class="hl-btn${primary ? " hl-btn--main" : ""}" data-act="${action}">${iconName ? icon(iconName) : ""}<span>${esc(label)}</span></button>`;
+    // kind: "main" (filled) | "line" (outlined) | "quiet" (no border, on the right)
+    const btn = (action, label, iconName, kind = "line") =>
+        `<button type="button" class="hl-btn hl-btn--${kind}" data-act="${action}">${iconName ? icon(iconName) : ""}<span>${esc(label)}</span></button>`;
+
+    // Only hosts can invite members (and it can be switched off).
+    const canInvite = s => !s.joining && !!window.InviteCard && !!window.Flags && Flags.isOn("invite_friends");
 
     function actionsHtml(s, state) {
-        const L = {
-            invite: tr("hlInvite", "Invite friends"),
-            inviteMore: tr("hlInviteMore", "Invite more friends"),
-            calendar: tr("hlAddCalendar", "Add to calendar"),
-            copy: tr("hsCopyLink", "Copy link"),
-            who: tr("hlWhosComing", "See who's coming"),
-            directions: tr("hlDirections", "Get directions"),
-            join: tr("hlJoinMeeting", "Join meeting")
-        };
-        const parts = [];
+        const who = kind => btn("who", tr("hlWhosComing", "See who's coming"), "", kind);
+        const share = kind => btn("share", tr("shareEvent", "Share event"), "share", kind);
+        const main = [], quiet = [];
         if (state === "soon") {
-            if (isOnline(s) && meetingLink(s)) parts.push(btn("join", L.join, "video", true));
-            else if (!isOnline(s) && mapUrl(s)) parts.push(btn("directions", L.directions, "pin", true));
-            parts.push(btn("who", L.who, "", !parts.length));
-            if (!s.isFull) parts.push(btn("invite", L.invite, "userPlus"));
+            if (isOnline(s) && meetingLink(s)) main.push(btn("join", tr("hlJoinMeeting", "Join meeting"), "video", "main"));
+            else if (!isOnline(s) && mapUrl(s)) main.push(btn("directions", tr("hlDirections", "Get directions"), "pin", "main"));
+            main.push(who(main.length ? "line" : "main"));
+            if (!s.isFull) main.push(share());
         } else if (state === "full") {
-            parts.push(btn("who", L.who, "", true), btn("calendar", L.calendar, "calendar"), btn("copy", L.copy, "link"));
-        } else if (state === "booked" || state === "empty") {
-            parts.push(btn("invite", state === "booked" ? L.inviteMore : L.invite, "userPlus", true),
-                btn("calendar", L.calendar, "calendar"), btn("copy", L.copy, "link"));
+            main.push(who("main"), share());
+        } else if (state !== "canceled") {
+            if (canInvite(s)) main.push(btn("invite", tr("inviteLingping", "Invite Lingping friends"), "userPlus", "main"), share());
+            else main.push(share("main"));
         }
-        parts.push(s.joining ? btn("cancel", tr("cancelBookingLink", "Cancel booking"), "") : btn("edit", tr("edit", "Edit"), "pencil"));
-        return `<div class="hl-actions">${parts.join("")}</div>`;
+        if (state !== "canceled" && state !== "soon") quiet.push(btn("calendar", tr("hlAddCalendar", "Add to calendar"), "calendar", "quiet"));
+        quiet.push(s.joining ? btn("cancel", tr("cancelBookingLink", "Cancel booking"), "", "quiet") : btn("edit", tr("edit", "Edit"), "pencil", "quiet"));
+        return `<div class="hl-actions">${main.join("")}<div class="hl-quiet">${quiet.join("")}</div></div>`;
     }
 
     function cardHtml(s, options, now) {
@@ -231,48 +230,14 @@
 
     /* ---------------- actions ---------------- */
 
-    async function copyText(text) {
-        try {
-            await navigator.clipboard.writeText(text);
-        } catch (err) {
-            const tmp = document.createElement("textarea");
-            tmp.value = text;
-            tmp.setAttribute("readonly", "");
-            tmp.style.cssText = "position:fixed;opacity:0";
-            document.body.appendChild(tmp);
-            tmp.select();
-            document.execCommand("copy");
-            tmp.remove();
-        }
-    }
-
-    let toastTimer = null;
-    function toast(text) {
-        let el = document.getElementById("hlToast");
-        if (!el) {
-            el = document.createElement("div");
-            el.id = "hlToast";
-            el.className = "hl-toast";
-            el.setAttribute("role", "status");
-            document.body.appendChild(el);
-        }
-        el.textContent = text;
-        el.hidden = false;
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
-    }
-
-    const copyLink = async s => {
-        await copyText(shareUrl(s));
-        toast(tr("hsLinkCopied", "Link copied"));
-    };
+    const share = (s, options) => InviteShare.open(formatReadingSessionToDisplay(s, options), { hosting: !s.joining });
 
     function runAction(act, s, options, reload) {
         const start = new Date(s.startTime);
         const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
         switch (act) {
-            case "invite": return InviteShare.open(formatReadingSessionToDisplay(s, options), { hosting: !s.joining });
-            case "copy": return copyLink(s);
+            case "invite": return InviteCard.open({ sessionId: s._id, sessionFull: s.isFull === true, onShare: () => share(s, options), from: "my_events" });
+            case "share": return share(s, options);
             case "calendar": return window.open(buildGoogleCalendarLink(s, start, end, options), "_blank", "noopener");
             case "directions": return window.open(mapUrl(s), "_blank", "noopener");
             case "join": return window.open(meetingLink(s), "_blank", "noopener");

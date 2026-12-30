@@ -1,5 +1,5 @@
 /**
- * invite-share.js: "Invite friends", the sheet behind Invite on the event page and on My Events.
+ * invite-share.js: "Share event", the sheet behind every Share event button.
  * A picture and a message for friends, in the language and time zone picked here.
  *
  *   InviteShare.open(s, { hosting, attendees })
@@ -182,7 +182,7 @@
     // The Chinese and Thai texts, and who's coming now. A part that fails is left out.
     async function loadMore(s, known) {
         const id = encodeURIComponent(s.id);
-        const quiet = (request, fallback) => request.catch(e => { console.warn("Invite friends:", e); return fallback; });
+        const quiet = (request, fallback) => request.catch(e => { console.warn("Share event:", e); return fallback; });
         const [zh, th, rows] = await Promise.all([
             quiet(api(`${id}?locale=${LOCALES.zh}`), null),
             quiet(api(`${id}?locale=${LOCALES.th}`), null),
@@ -288,7 +288,7 @@
         tip.textContent = ui("ishHold");
         img.src = png;
         img.alt = alt;
-        doc.title = ui("ishTitle");
+        doc.title = ui("shareEvent");
         doc.head.insertAdjacentHTML("beforeend", '<meta name="viewport" content="width=device-width, initial-scale=1">');
         doc.body.style.cssText = "margin:0;background:#FBF1E2;color:#3A2A1E;font:700 17px/1.4 -apple-system,sans-serif;text-align:center";
         tip.style.cssText = "margin:0;padding:14px 16px";
@@ -315,9 +315,10 @@
 <div class="ish-sheet" role="dialog" aria-modal="true" aria-labelledby="ishTitle" tabindex="-1">
     <div class="ish-grab">
         <div class="ish-handle" aria-hidden="true"></div>
-        <div class="ish-head"><h2 class="ish-title" id="ishTitle">${esc(ui("ishTitle"))}</h2><button type="button" class="ish-close" aria-label="${esc(ui("close"))}">${ICONS.close}</button></div>
+        <div class="ish-head"><h2 class="ish-title" id="ishTitle">${esc(ui("shareEvent"))}</h2><button type="button" class="ish-close" aria-label="${esc(ui("close"))}">${ICONS.close}</button></div>
     </div>
     <div class="ish-body">
+        <p class="ish-intro">${esc(ui("ishIntro"))}</p>
         <div class="ish-share">
             <div class="ish-preview" aria-live="polite"></div>
             <div class="ish-what">
@@ -540,7 +541,7 @@
                         track("invite_copied", { ...props(), what: "picture" });
                         toast(ui("ishCopied"));
                     } catch (e) {
-                        console.warn("Invite friends:", e);
+                        console.warn("Share event:", e);
                         toast(ui("ishHoldToCopy"));
                     }
                 } : null);

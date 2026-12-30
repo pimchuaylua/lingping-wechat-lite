@@ -52,7 +52,7 @@
     }
 
     // Avatar and result rows come from the shared js/member-row.js (also used by
-    // the "Invite people you like" card).
+    // the "Invite Lingping friends" card).
     const colorFor = id => MemberRow.colorFor(id);
 
     function avatarHtml(person, size) {

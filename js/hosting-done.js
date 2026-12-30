@@ -2,7 +2,7 @@
  * hosting-done.js: "You're all set. Enjoy!", the page after claiming a slot or creating an event.
  * host-claim.html shows it to a session's host; add-event.html sends its new event there.
  *
- *   HostingDone.render(root, s, { options, langSlot, onCopyLink, onShare })
+ *   HostingDone.render(root, s, { options, langSlot, onShare })
  *     s         raw GET /reading-sessions/:id
  *     options   loadSessionOptions()
  *     langSlot  the element with the language button, moved into the top row
@@ -13,6 +13,9 @@
 (function () {
     const H = HostSlots;
     const tr = H.tr, esc = H.esc, I = H.icon;
+
+    // Inviting members can be switched off: share only.
+    const canInvite = () => !!window.Flags && Flags.isOn("invite_friends");
 
     const isOnline = s => !!s.online || s.type === "online";
 
@@ -41,7 +44,7 @@
                 <div class="hdn-pair">
                     <button type="button" class="btn-primary hdn-btn hdn-btn--main" id="hdnInvite" aria-haspopup="dialog">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/></svg>
-                        <span>${esc(tr("hlInvite"))}</span>
+                        <span>${esc(tr(canInvite() ? "inviteLingping" : "shareEvent"))}</span>
                     </button>
                     <button type="button" class="hdn-btn" id="hdnCalendar">${I("calendar", 18, 2)}<span>${esc(tr("hsAddCalendar"))}</span></button>
                 </div>
@@ -55,62 +58,9 @@
             </section>`;
     }
 
-    /* ---------- Invite friends: the "Invite people you like" card in a sheet ---------- */
-
-    // Built once and kept while closed, so people already invited stay marked.
-    let sheet = null, lastFocus = null;
-
-    function closeSheet() {
-        if (!sheet || sheet.hidden) return;
-        sheet.hidden = true;
-        document.documentElement.classList.remove("hdn-noscroll");
-        document.removeEventListener("keydown", onKey);
-        lastFocus?.focus({ preventScroll: true });
-    }
-
-    function onKey(e) {
-        if (e.defaultPrevented || document.querySelector(".ish-overlay")) return; // Share's own sheet is on top
-        if (e.key === "Escape") {
-            closeSheet();
-        } else if (e.key === "Tab") {
-            const all = [...sheet.querySelectorAll("button, input, a[href]")].filter(x => !x.disabled && x.offsetParent);
-            const first = all[0], last = all[all.length - 1], at = document.activeElement;
-            if (e.shiftKey ? at === first || !all.includes(at) : at === last || !sheet.contains(at)) {
-                e.preventDefault();
-                (e.shiftKey ? last : first).focus();
-            }
-        }
-    }
-
-    function openSheet(s, { onCopyLink, onShare }) {
-        lastFocus = document.getElementById("hdnInvite");
-        if (!sheet) {
-            sheet = document.createElement("div");
-            sheet.className = "hdn-overlay";
-            sheet.innerHTML = `
-                <div class="hdn-sheet" role="dialog" aria-modal="true" aria-labelledby="ivTitle">
-                    <button type="button" class="hdn-close" aria-label="${esc(tr("close"))}">${I("close", 20, 2)}</button>
-                    <div data-card></div>
-                </div>`;
-            document.body.appendChild(sheet);
-            sheet.addEventListener("click", e => { if (e.target === sheet || e.target.closest(".hdn-close")) closeSheet(); });
-            InviteCard.mount(sheet.querySelector("[data-card]"), {
-                sessionId: s._id,
-                sessionFull: s.isFull === true,
-                subtitle: tr("hdnInviteText"),
-                onCopy: onCopyLink,
-                onShare
-            });
-        }
-        sheet.hidden = false;
-        document.documentElement.classList.add("hdn-noscroll");
-        document.addEventListener("keydown", onKey);
-        sheet.querySelector(".hdn-close").focus({ preventScroll: true });
-    }
-
     /* ---------- the page ---------- */
 
-    function render(root, s, { options, langSlot, onCopyLink, onShare }) {
+    function render(root, s, { options, langSlot, onShare }) {
         document.title = tr("hsDoneTitle");
         root.innerHTML = `
             <div class="hdn">
@@ -132,8 +82,8 @@
         $("hdnTitle").focus({ preventScroll: true });
 
         $("hdnInvite").onclick = () => {
-            if (window.Flags && Flags.isOn("invite_friends")) openSheet(s, { onCopyLink, onShare });
-            else onShare(); // inviting members is switched off: share only
+            if (canInvite()) InviteCard.open({ sessionId: s._id, sessionFull: s.isFull === true, subtitle: tr("hdnInviteText"), onShare, from: "all_set", trigger: $("hdnInvite") });
+            else onShare();
         };
         $("hdnCalendar").onclick = () => {
             const start = new Date(s.startTime);

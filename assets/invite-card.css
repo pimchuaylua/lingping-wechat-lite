@@ -1,4 +1,4 @@
-/* "Invite people you like" card (js/invite-card.js) on the You're hosting! screen.
+/* "Invite Lingping friends" (js/invite-card.js).
    Rows use the shared js/member-row.js markup (mr-*). */
 
 .iv-card .hd-box-text { margin-bottom: 12px; }
@@ -39,6 +39,61 @@
 }
 .iv-clear[hidden] { display: none; }
 
+/* Language buttons */
+.iv-langs { display: flex; flex-wrap: wrap; gap: 8px 6px; margin-top: 12px; }
+.iv-langs[hidden] { display: none; }
+.iv-lang {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1.5px solid #DDDAD6;
+    border-radius: 999px;
+    background: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: #1F1F1F;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+.iv-lang[aria-pressed="true"] { border-color: #3B4594; background: #EEF0FB; color: #3B4594; }
+
+/* Friends by level */
+.iv-group { margin-top: 20px; }
+.iv-group-title { margin: 0; font-size: 16px; line-height: 1.35; font-weight: 800; color: #1F1F1F; }
+.iv-group-sub { margin: 1px 0 4px; font-size: 14px; line-height: 1.4; color: #666; }
+.iv-group .mr-note { overflow: visible; white-space: normal; line-height: 1.4; }
+.mr-name-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
+.mr-name-line .mr-name { max-width: 100%; }
+.iv-level { padding: 2px 9px; border-radius: 999px; background: #EFEDE8; font-size: 13px; line-height: 1.4; font-weight: 700; white-space: nowrap; color: #4A4A4A; }
+.iv-level--helpers { background: #DDF1DF; color: #1E6B2E; }
+.iv-level--rightLevel { background: #FFE9C7; color: #7A4200; }
+.iv-more { min-height: 44px; padding: 0 4px; border: none; background: none; font-family: inherit; font-size: 15px; font-weight: 700; color: #2350B8; cursor: pointer; }
+.iv-more:hover { text-decoration: underline; }
+.iv-unlisted {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 14px;
+    background: #F5F3EF;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.35;
+    font-weight: 700;
+    text-align: left;
+    color: #1F1F1F;
+    box-sizing: border-box;
+    cursor: pointer;
+}
+.iv-unlisted-action { flex-shrink: 0; color: #2350B8; }
+
 .iv-status { display: flex; align-items: center; gap: 6px; margin: 10px 2px 0; font-size: 14px; font-weight: 600; color: #1F7A3F; }
 .iv-status:empty { display: none; }
 
@@ -50,7 +105,7 @@
 
 /* Member rows (MemberRow) */
 .iv-list .mr-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #EFEFEF; }
-.iv-list .mr-row:last-child { border-bottom: none; }
+.iv-list .mr-row:last-child, .iv-list .mr-row:has(+ .iv-group) { border-bottom: none; }
 .mr-person { display: inline-flex; flex-shrink: 0; border-radius: 50%; text-decoration: none; }
 .mr-avatar {
     position: relative;
@@ -69,7 +124,7 @@ a.mr-name:hover { text-decoration: underline; }
 .mr-name b { font-weight: 800; }
 .mr-note { font-size: 13px; color: #6B6B6B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iv-row-error { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: #B3261E; white-space: normal; }
-.mr-name:focus-visible, .iv-pill:focus-visible, .iv-clear:focus-visible { outline: 2px solid #2F5FD0; outline-offset: 2px; }
+.mr-name:focus-visible, .iv-pill:focus-visible, .iv-clear:focus-visible, .iv-lang:focus-visible, .iv-more:focus-visible, .iv-unlisted:focus-visible { outline: 2px solid #2F5FD0; outline-offset: 2px; }
 
 .iv-pill {
     flex-shrink: 0;
@@ -110,5 +165,39 @@ a.mr-name:hover { text-decoration: underline; }
 .iv-stack .mr-avatar { border: 2px solid #fff; box-sizing: content-box; }
 .iv-stack .mr-avatar + .mr-avatar { margin-left: -8px; }
 
-.iv-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; font-size: 13px; color: #6B6B6B; }
-.iv-divider::before, .iv-divider::after { content: ""; flex: 1; height: 1px; background: #E8E8E8; }
+.iv-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #E8E8E8; font-size: 14px; font-weight: 600; color: #444; }
+.iv-share-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1.5px solid #B5651D;
+    border-radius: 999px;
+    background: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: #8A4B12;
+    cursor: pointer;
+}
+.iv-share-btn:hover { background: #FBF3EA; }
+.iv-share-btn:focus-visible, .iv-close:focus-visible { outline: 2px solid #9A5D0C; outline-offset: 2px; }
+
+/* Needed where assets/host-slots.css isn't loaded (My Events). */
+.iv-sheet h2, .iv-sheet p { margin: 0; }
+.iv-sheet .hd-box-text { margin: 0 0 12px; line-height: 1.4; }
+
+/* ---------- the pop-up (InviteCard.open): bottom sheet on phones, centred on desktop ---------- */
+.iv-noscroll, .iv-noscroll body { overflow: hidden; }
+.iv-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: flex-end; justify-content: center; background: rgba(31, 35, 40, .45); }
+.iv-overlay[hidden] { display: none; }
+.iv-sheet { position: relative; width: 100%; max-width: 480px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 18px 18px calc(24px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; }
+.iv-close { position: absolute; top: 10px; right: 12px; z-index: 1; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #F5F3EF; color: #2B2B2B; cursor: pointer; }
+.iv-sheet .iv-title { margin: 0 52px 8px 0; font-size: 20px; font-weight: 800; }
+.iv-sheet .hd-box-text { font-size: 15px; color: #5F5F5F; padding-right: 52px; }
+@media (min-width: 600px) {
+    .iv-overlay { align-items: center; padding: 20px; }
+    .iv-sheet { border-radius: 20px; padding-bottom: 18px; }
+}
