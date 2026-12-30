@@ -1,11 +1,12 @@
 /**
  * invite-card.js
- * "Invite people you like" on the You're hosting! screen (host-claim.html) and, for
+ * "Invite people you like" on the You're all set. Enjoy! page (js/hosting-done.js) and, for
  * its hosts, on the session page (event-detail.html, js/event-page.js), behind the
  * invite_friends flag (js/flags.js). Hosts invite members they've met; each tap
  * emails an invite straight away. Copy link / Share stay at the bottom.
  *
- *   InviteCard.mount(el, { sessionId, sessionFull, onCopy, onShare, api })
+ *   InviteCard.mount(el, { sessionId, sessionFull, subtitle, onCopy, onShare, api })
+ *     subtitle          optional, in place of the usual line under the title
  *     onCopy / onShare  the existing share actions (the card adds share_link_used)
  *     api               optional { suggestions, search, invite } (tests); default InviteCard.api()
  *
@@ -130,7 +131,7 @@
 
     /* ---------------- the card ---------------- */
 
-    function mount(el, { sessionId, sessionFull = false, onCopy, onShare, api: injected } = {}) {
+    function mount(el, { sessionId, sessionFull = false, subtitle, onCopy, onShare, api: injected } = {}) {
         const API = injected || api();
         const state = {
             query: "",
@@ -151,7 +152,7 @@
         el.classList.add("iv-card");
         el.innerHTML = `
             <h2 class="hd-box-title iv-title" id="ivTitle">${esc(tr("hsInviteTitle", "Invite people you like"))}</h2>
-            <p class="hd-box-text">${esc(tr("ivSubtitle", "Hosting is more fun with friends in the room. We'll email them the session for you."))}</p>
+            <p class="hd-box-text">${esc(subtitle || tr("ivSubtitle", "Hosting is more fun with friends in the room. We'll email them the session for you."))}</p>
             <div class="iv-full" id="ivFull" hidden></div>
             <div class="iv-search" id="ivSearchWrap">
                 <span class="iv-search-icon">${ICON.search}</span>
