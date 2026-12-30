@@ -1,0 +1,112 @@
+/* "You're all set. Enjoy!" after claiming a slot or creating an event (js/hosting-done.js). */
+
+.hdn { display: flex; flex-direction: column; gap: 14px; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); color: #2B2B2B; }
+.hdn [hidden] { display: none; }
+.hdn h1, .hdn h2, .hdn h3, .hdn p { margin: 0; }
+
+.hdn .hdn-top { display: flex; align-items: center; margin: 0; padding: 0; min-height: 44px; }
+.hdn-home {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px;
+    border-radius: 999px; background: #E8E6E1; color: #2B2B2B; font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.hdn-home:hover { background: #DFDCD5; }
+.hdn-head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.hdn-check { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: #DDF1DF; color: #1E6B2E; }
+.hdn-title { font-size: 27px; font-weight: 800; line-height: 1.2; }
+.hdn-title:focus { outline: none; } /* focused for screen readers when the page appears */
+
+.hdn-card { border-radius: 18px; background: #fff; }
+
+/* ---------- the session ---------- */
+.hdn-session { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+.hdn-row { display: flex; align-items: center; gap: 12px; }
+.hdn-photo { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 12px; overflow: hidden; background: #F3E3C8; color: #8A6A3A; }
+.hdn-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hdn-about { flex: 1; min-width: 0; }
+.hdn-name { font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.hdn-name a { color: inherit; text-decoration: none; }
+.hdn-name a:hover { text-decoration: underline; }
+.hdn-about .hdn-when { margin-top: 2px; font-size: 14px; line-height: 1.4; color: #5F5F5F; overflow-wrap: anywhere; }
+.hdn-edit { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: #F5F3EF; color: #5F5F5F; }
+.hdn-edit:hover { background: #EBE8E1; }
+.hdn-pair { display: flex; gap: 8px; }
+.hdn .hdn-btn {
+    flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; margin: 0; padding: 4px 8px;
+    border: 1px solid #DCDCDC; border-radius: 999px; background: #fff; color: #2B2B2B; font-size: 15px; font-weight: 700; line-height: 1.2; cursor: pointer;
+}
+.hdn .hdn-btn svg { flex: none; }
+.hdn .hdn-btn:hover { background: #FAF9F7; }
+.hdn .hdn-btn--main { border-color: transparent; background: #F7A84A; background-clip: border-box; color: #fff; font-size: 16px; font-weight: 800; }
+.hdn .hdn-btn--main:hover { background: #EF9A35; }
+@media (max-width: 380px) { .hdn .hdn-btn { gap: 6px; padding: 4px; font-size: 14px; } .hdn .hdn-btn--main { font-size: 15px; } }
+
+/* ---------- tips: also on a host's event page, which has no .hdn (js/hosting-tips.js) ---------- */
+.hdn-tips [hidden] { display: none !important; }
+.hdn-tips h2, .hdn-tips h3, .hdn-tips p { margin: 0; }
+.hdn-tips ul { margin: 0; padding: 0; list-style: none; }
+.hdn-tips { display: flex; flex-direction: column; gap: 16px; padding: 16px 14px 8px; }
+.hdn .hdn-tips-title { padding: 0 2px; font-size: 19px; font-weight: 800; line-height: 1.3; }
+.hdn-first { border-radius: 14px; overflow: hidden; background: #FFF4DB; }
+.hdn-first-pic { display: block; width: 100%; max-width: 400px; height: auto; margin: 0 auto; }
+.hdn-first-body { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.hdn-first-title { font-size: 18px; font-weight: 800; line-height: 1.3; color: #3A2205; text-wrap: balance; }
+.hdn-first-text { font-size: 15px; line-height: 1.45; color: #5A3A10; }
+.hdn-first-text strong { font-weight: 700; color: #3A2205; }
+.hdn-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.hdn-pills li { padding: 5px 10px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; color: #3A2205; }
+.hdn-tips .hdn-list { display: flex; flex-direction: column; gap: 16px; padding: 0 2px; }
+.hdn-tip { display: flex; gap: 12px; }
+.hdn-tip > div { flex: 1; min-width: 0; padding-top: 2px; }
+.hdn-tip-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; }
+.hdn-tip-title { font-size: 16px; font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.hdn-tip .hdn-tip-text { margin-top: 2px; font-size: 15px; line-height: 1.45; color: #5F5F5F; text-wrap: pretty; }
+.hdn-more { min-height: 46px; margin: 0; padding: 0; border: 0; border-top: 1px solid #EFECE6; background: none; color: #8A4B00; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+.hdn-contact { text-align: center; font-size: 14px; line-height: 1.4; color: #5F5F5F; }
+.hdn-contact a { display: inline-block; padding: 12px 0; font-weight: 700; color: #A3291E; }
+
+.hdn a:focus-visible, .hdn button:focus-visible, .hdn-more:focus-visible, .hdn-close:focus-visible { outline: 2px solid #9A5D0C; outline-offset: 2px; }
+
+/* ---------- Invite friends: bottom sheet on phones, centred on desktop ---------- */
+.hdn-noscroll, .hdn-noscroll body { overflow: hidden; }
+.hdn-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: flex-end; justify-content: center; background: rgba(31, 35, 40, .45); }
+.hdn-overlay[hidden] { display: none; }
+.hdn-sheet { position: relative; width: 100%; max-width: 480px; max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 18px 18px calc(24px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; }
+.hdn-close { position: absolute; top: 10px; right: 12px; z-index: 1; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #F5F3EF; color: #2B2B2B; cursor: pointer; }
+.hdn-sheet .iv-title { margin: 0 52px 8px 0; font-size: 20px; font-weight: 800; }
+.hdn-sheet .hd-box-text { font-size: 15px; color: #5F5F5F; }
+@media (min-width: 600px) {
+    .hdn-overlay { align-items: center; padding: 20px; }
+    .hdn-sheet { border-radius: 20px; padding-bottom: 18px; }
+}
+
+/* ---------- desktop: the session on the left, the tips on the right ---------- */
+@media (min-width: 960px) {
+    main.hs-wrap:has(.hdn) { max-width: 1080px; }
+    .hdn {
+        max-width: none;
+        display: grid;
+        grid-template-columns: 340px minmax(0, 1fr);
+        grid-template-rows: auto auto auto auto 1fr;
+        grid-template-areas:
+            "top top"
+            "head tips"
+            "session tips"
+            "contact tips"
+            ". tips";
+        column-gap: 24px;
+        row-gap: 16px;
+        padding-top: 20px;
+    }
+    .hdn > * { margin: 0; }
+    .hdn-top { grid-area: top; }
+    .hdn-head { grid-area: head; justify-content: flex-start; padding: 8px 0 4px; }
+    .hdn-session { grid-area: session; }
+    .hdn-contact { grid-area: contact; }
+    .hdn .hdn-tips { grid-area: tips; padding: 22px 22px 10px; }
+    .hdn-pair { display: flex; flex-direction: column; }
+    .hdn-pair .hdn-btn { width: 100%; flex: none; }
+    .hdn .hdn-first { display: flex; flex-direction: row; align-items: center; }
+    .hdn .hdn-first-pic { flex: 0 0 270px; width: 270px; max-width: none; margin: 14px 0 14px 14px; }
+    .hdn .hdn-first-body { flex: 1; min-width: 0; padding: 18px 20px; }
+}

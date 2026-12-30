@@ -14,7 +14,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612414"></script>
+    <script src="js/translations.js?v=202612418"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
     <script src="js/booking.js?v=202612371"></script>
@@ -24,10 +24,16 @@
     <script src="js/host-content.js?v=202612011"></script>
     <script src="js/flags.js?v=202612092"></script>
     <script src="js/analytics.js?v=202612090"></script>
-    <script src="js/invite-card.js?v=202612090"></script>
+    <script src="js/invite-card.js?v=202612415"></script>
     <link rel="stylesheet" href="assets/invite-card.css?v=202612091">
     <script src="js/host-slots.js?v=202612320"></script>
-    <script src="js/share-zone.js?v=202612225"></script>
+    <link rel="stylesheet" href="assets/invite-share.css?v=202612412">
+    <script src="js/html-picture.js?v=202612380"></script>
+    <script src="js/invite-picture.js?v=202612411"></script>
+    <script src="js/invite-share.js?v=202612412"></script>
+    <script src="js/hosting-tips.js?v=202612419"></script>
+    <script src="js/hosting-done.js?v=202612417"></script>
+    <link rel="stylesheet" href="assets/hosting-done.css?v=202612418">
     <link rel="stylesheet" href="assets/mainpage_style.css?v=202612023">
     <link rel="stylesheet" href="assets/chip_style.css?v=202612261">
     <link rel="stylesheet" href="assets/materials.css?v=202611101">
@@ -520,126 +526,23 @@
                 }
             }
 
-            /* ---------- 6b: You're hosting! ---------- */
+            /* ---------- 6b: You're all set. Enjoy! (js/hosting-done.js) ---------- */
 
-            // The fields buildEventCard (js/event-card.js) reads, as index.html maps them.
-            function toCard(s) {
-                const start = new Date(s.startTime);
-                return {
-                    id: s._id,
-                    startTimeISO: s.startTime,
-                    date: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`,
-                    shortTime: Utils.formatTime(start),
-                    title: s.title,
-                    description: s.shortDescription,
-                    fullDescription: s.fullDescription,
-                    hosts: s.hosts || [],
-                    isFull: s.isFull,
-                    photoUrl: s.photoUrl,
-                    languages: s.languages,
-                    categories: s.categories,
-                    location: s.location,
-                    locationUrl: s.locationUrl,
-                    canceledAt: s.canceledAt,
-                    myStatus: "hosting",
-                    options,
-                    online: s.online,
-                    cost: s.cost,
-                    materials: s.materials || [],
-                    isOpenToAll: s.isOpenToAll === true,
-                    isSpecial: s.isSpecial === true,
-                    specialLabel: s.specialLabel || null
-                };
-            }
-
+            // Also for a new event: add-event.html comes here once it's created.
             function showConfirmation(s) {
-                const card = toCard(s);
-                window.sessions = [card]; // handleCardAction() looks cards up here
                 const shareUrl = new URL(`event-detail.html?sessionId=${encodeURIComponent(s._id)}`, location.href).href;
-                const I = H.icon;
-
-                const inviteFriends = window.Flags && Flags.isOn("invite_friends");
                 document.getElementById("headerBand").hidden = true;
                 document.body.classList.remove("hc-page");
-                document.title = tr("hsDoneTitle");
-                root.innerHTML = `
-                    <div class="hd-wrap">
-                        <a class="hd-home" href="index.html">${I("back", 22, 2)}<span>${esc(tr("hsHome"))}</span></a>
-                        <div class="hd-check" aria-hidden="true">${I("check", 28, 2.6)}</div>
-                        <h1 class="hd-title" tabindex="-1" id="hdTitle">${esc(tr("hsDoneTitle"))}</h1>
-                        <p class="hd-sub">${esc(tr("hsDoneSub"))}</p>
-
-                        <div class="hd-preview"><div class="card" id="previewCard" style="cursor:pointer">
-                            ${buildEventCard(card, { isOnline: !!s.online || s.type === "online", viewer: null })}
-                        </div></div>
-
-                        ${inviteFriends ? `<section class="hd-box" id="inviteCard" aria-labelledby="ivTitle"></section>` : `
-                        <section class="hd-box" aria-labelledby="inviteTitle">
-                            <h2 class="hd-box-title" id="inviteTitle">${esc(tr("hsInviteTitle"))}</h2>
-                            <p class="hd-box-text">${esc(tr("hsInviteText"))}</p>
-                            <div class="hd-share">
-                                <button type="button" id="copyBtn">${I("copy", 20)}<span>${esc(tr("hsCopyLink"))}</span></button>
-                                <button type="button" id="moreBtn">${I("share", 20)}<span>${esc(tr("hsMore"))}</span></button>
-                            </div>
-                        </section>`}
-
-                        <ul class="hd-links">
-                            <li><button type="button" class="hs-linkrow" id="calendarBtn">${I("calendar", 20)}<span>${esc(tr("hsAddCalendar"))}</span></button></li>
-                            <li><a class="hs-linkrow" href="${H.LINKS.tips}">${I("book", 20)}<span>${esc(tr("hsTips"))}</span></a></li>
-                            <li><a class="hs-linkrow" href="${H.LINKS.slots}">${I("plus", 20)}<span>${esc(tr("hsHostAnother"))}</span></a></li>
-                            <li><a class="hs-linkrow hs-linkrow--red" href="${H.LINKS.contact}">${I("undo", 20)}<span>${esc(tr("hsPlansChanged"))}<small>${esc(tr("hsFreeSlot"))}</small></span></a></li>
-                        </ul>
-                    </div>`;
-                document.getElementById("hdTitle").focus();
-
-                document.getElementById("previewCard").onclick = e => {
-                    if (e.target.closest(".book-btn, a")) return;
-                    location.href = shareUrl;
-                };
-                const copyLink = async () => {
-                    await copyText(shareUrl);
-                    toast(tr("hsLinkCopied"));
-                };
-                // Share: first "Where are your friends?" (js/share-zone.js), so the time is in their zone.
-                const shareMore = async () => {
-                    const going = H.attendeesOf(s._id); // loads while they pick
-                    const zone = window.ShareZone ? await ShareZone.pick(s) : undefined;
-                    if (zone === null) return; // closed the picker
-                    shareInvite(H.buildInviteMessage(s, options, zone, { attendees: await going }));
-                };
-                if (inviteFriends) {
-                    // "Invite people you like": invite members by email, then Copy link / Share (js/invite-card.js).
-                    InviteCard.mount(document.getElementById("inviteCard"), {
-                        sessionId: s._id,
-                        sessionFull: s.isFull === true,
-                        onCopy: copyLink,
-                        onShare: shareMore
-                    });
-                } else {
-                    document.getElementById("copyBtn").onclick = copyLink;
-                    document.getElementById("moreBtn").onclick = shareMore;
-                }
-                document.getElementById("calendarBtn").onclick = () => {
-                    const start = new Date(s.startTime);
-                    const end = new Date(start.getTime() + (s.durationMins || 60) * 60000);
-                    window.open(buildGoogleCalendarLink(s, start, end, options), "_blank", "noopener");
-                };
-            }
-
-            // More: share the ready-written invite. The URL is inside the text, not a
-            // separate `url` field: LINE / WhatsApp drop the text when a url is passed.
-            async function shareInvite(message) {
-                if (typeof navigator.share === "function") {
-                    try {
-                        await navigator.share({ text: message });
-                        return;
-                    } catch (err) {
-                        if (err && err.name === "AbortError") return; // closed the share sheet
-                        console.error("Share failed, copying instead", err);
-                    }
-                }
-                await copyText(message);
-                toast(tr("hsInviteCopied"));
+                HostingDone.render(root, s, {
+                    options,
+                    langSlot: document.getElementById("lpLangSlot"),
+                    onCopyLink: async () => {
+                        await copyText(shareUrl);
+                        toast(tr("hsLinkCopied"));
+                    },
+                    // Share: a picture and a message to send to friends, as on the event page (js/invite-share.js).
+                    onShare: () => InviteShare.open(formatReadingSessionToDisplay(s, options), { hosting: true })
+                });
             }
 
             async function copyText(text) {

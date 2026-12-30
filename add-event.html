@@ -13,7 +13,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612414"></script>
+    <script src="js/translations.js?v=202612418"></script>
     <script src="js/utils.js?v=202612235"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
@@ -1269,7 +1269,7 @@
                 const json = await res.json();
 
                 if (res.ok && json.status) {
-                    // Same "You're hosting!" screen as after claiming a weekly slot:
+                    // Same "You're all set. Enjoy!" page as after claiming a weekly slot:
                     // host-claim.html shows it when you're a host of the session.
                     // replace(): Back then skips the filled-in form, so it can't be sent twice.
                     const newId = json.data?._id;

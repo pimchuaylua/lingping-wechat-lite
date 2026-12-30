@@ -211,6 +211,7 @@ function renderSession() {
 
         <div class="ev-grid">
             <div class="ev-col ev-left">
+                ${evTipsHtml()}
                 <section class="ev-card ev-host" id="evHost" aria-label="${evEsc(evTx("evYourHost", "Your host"))}"></section>
                 ${materials ? `<div class="ev-card ev-mat">${materials}</div>` : ""}
                 <section class="ev-card ev-qs" id="evQs" aria-labelledby="evQsTitle"></section>
@@ -291,6 +292,7 @@ function renderSession() {
     renderMeetingRow();
     updateBookBar();
     renderInvite(openSlot);
+    bindTips();
     renderPeople(null); // seats + "You?" right away; names once /attendees answers
 
     scrollToMaterialsOnce();
@@ -848,6 +850,34 @@ function renderInvite(openSlot) {
         state.fullNote = "";
         render();
     }
+}
+
+/* ---------------- tips for hosting (hosts) ---------------- */
+
+// The tips from "You're all set" (js/hosting-tips.js), for this session's hosts until it ends.
+// "Just relax" shows; the rest are behind "Show 10 tips" at first.
+let evTipsOpen = null; // the session whose tips are all showing, kept between renders
+
+function evTipsHtml() {
+    const start = evStart();
+    const ended = !start || start.getTime() + (s.durationMins || 60) * 60000 <= Date.now();
+    if (!window.HostingTips || evMyStatus() !== "hosting" || s.canceledAt || ended) return "";
+    const note = (s.hostObjects || s.hosts || []).length > 1
+        ? evTx("evTipsOnlyHosts", "Only you and your co-hosts can see this.")
+        : evTx("evTipsOnlyYou", "Only you can see this.");
+    return `<section class="ev-card ev-tips hdn-tips" id="evTips" aria-labelledby="evTipsTitle">
+                    <div>
+                        ${evHeadHtml("chat", "cal", "evTipsTitle", evTx("evTipsTitle", "Tips for hosting"))}
+                        <p class="ev-tips-note">${evEsc(note)}</p>
+                    </div>${HostingTips.html({ button: true, open: evTipsOpen === s.id })}
+                </section>`;
+}
+
+function bindTips() {
+    const card = document.getElementById("evTips");
+    if (!card) return;
+    const id = s.id;
+    HostingTips.bind(card, open => { evTipsOpen = open ? id : null; });
 }
 
 let evAttendees = []; // also named in the Share message (event-detail.html)
