@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>You're booked! | Lingping</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="assets/nunito.css?v=202612270">
+    <link rel="stylesheet" href="assets/everyone-hosts.css?v=202612510">
+    <script src="config.js"></script>
+    <script src="js/translate.js?v=202612260"></script>
+    <script src="js/translations.js?v=202612490"></script>
+    <script src="js/utils.js?v=202612235"></script>
+    <script src="js/render-langague-level.js?v=202612112"></script>
+    <script src="js/host-content.js?v=202612011"></script>
+    <script src="js/host-slots.js?v=202612490"></script>
+    <script src="js/booking.js?v=202612450"></script>
+    <script src="js/analytics.js?v=202612090"></script>
+    <link rel="stylesheet" href="assets/invite-share.css?v=202612430">
+    <script src="js/html-picture.js?v=202612380"></script>
+    <script src="js/invite-picture.js?v=202612411"></script>
+    <script src="js/invite-share.js?v=202612430"></script>
+    <script src="js/hosting-events.js?v=202612490"></script>
+</head>
+
+<!-- The page after a booking (js/booked-page.js). -->
+<body class="lp-nunito eh-page">
+    <main class="eh-booked">
+        <a class="eh-home" href="index.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="ehHome">Home</span></a>
+        <div class="eh-done">
+            <span aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E6B2E" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+            <h1 data-i18n="youreBooked">You're booked!</h1>
+        </div>
+        <div class="eh-stack" id="bookedRoot" aria-live="polite" aria-busy="true"></div>
+    </main>
+    <script src="js/booked-page.js?v=202612490"></script>
+</body>
+
+</html>

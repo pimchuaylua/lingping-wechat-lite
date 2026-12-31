@@ -13,7 +13,7 @@
         }
     </script>
     <script src="js/translate.js?v=202612260"></script>
-    <script src="js/translations.js?v=202612440"></script>
+    <script src="js/translations.js?v=202612490"></script>
     <script src="js/utils.js?v=202612235"></script>
     <link rel="stylesheet" href="assets/event-detail_style.css?v=202612210">
     <link rel="stylesheet" href="assets/back-bar.css?v=202612290">
@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="assets/language-flags.css?v=202612236">
     <script src="js/language-flags.js?v=202612236"></script>
     <script src="js/host-ai-box.js?v=202612350"></script>
+    <script src="js/hosting-events.js?v=202612490"></script>
     <style>
         /* Top of the form: "Which language?" + "What are you curious about?" as two cards,
            in one 720px column with the rest of the form. */
@@ -1273,6 +1274,7 @@
                     // host-claim.html shows it when you're a host of the session.
                     // replace(): Back then skips the filled-in form, so it can't be sent twice.
                     const newId = json.data?._id;
+                    HostingEvents.dateBooked(newId);
                     window.location.replace(newId
                         ? `host-claim.html?sessionId=${encodeURIComponent(newId)}`
                         : 'my-bookings.html?type=hosting');

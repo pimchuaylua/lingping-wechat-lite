@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Learn and host | Lingping</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="../assets/nunito.css?v=202612270">
+    <link rel="stylesheet" href="../assets/everyone-hosts.css?v=202612510">
+    <script src="../config.js"></script>
+    <script src="../js/auth.js"></script>
+    <script src="../js/payment.js?v=202612450"></script>
+    <script src="../js/utils.js"></script>
+    <script src="../js/translate.js?v=202612220"></script>
+    <script src="../js/translations.js?v=202612490"></script>
+    <script src="../js/hosting-events.js?v=202612490"></script>
+    <script src="../js/learn-and-host.js?v=202612510"></script>
+</head>
+
+<!-- After picking a monthly or longer plan, before payment. js/payment.js opens it with ?planId=. -->
+<body class="lp-nunito eh-page eh-page--agree">
+    <main class="eh-agree" id="agreePage">
+        <!-- The content comes first (js/learn-and-host.js). -->
+        <form class="eh-agree-foot" id="agreeForm" novalidate>
+            <p class="eh-agree-line" id="agreeLine" aria-live="assertive"></p>
+            <label class="eh-tick">
+                <input type="checkbox" id="agreeBox" autocomplete="off" aria-describedby="agreeLine">
+                <span data-i18n="ehAgreeTick">I agree to learn and to host.</span>
+            </label>
+            <button type="submit" class="eh-btn eh-btn--big" id="agreeBtn" data-i18n="ehAgreeContinue">Continue to payment</button>
+        </form>
+    </main>
+
+    <script>
+        (function () {
+            const planId = new URLSearchParams(location.search).get("planId");
+            if (!planId || !Auth.isLoggedIn()) {
+                location.replace("subscription_main.html");
+                return;
+            }
+            document.getElementById("agreePage").insertAdjacentHTML("afterbegin", LearnAndHost.html({
+                button: `<button type="button" class="eh-back" aria-label="${t("hsBack")}" onclick="Utils.goBackOrHome('subscription_main.html')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>`
+            }));
+
+            const form = document.getElementById("agreeForm");
+            const box = document.getElementById("agreeBox");
+            const line = document.getElementById("agreeLine");
+            const btn = document.getElementById("agreeBtn");
+
+            // key of an error, or none for the normal line.
+            function showLine(errorKey) {
+                line.textContent = t(errorKey || "ehAgreeLine");
+                form.classList.toggle("eh-has-error", !!errorKey);
+                box.toggleAttribute("aria-invalid", errorKey === "ehAgreeError");
+                form.classList.toggle("eh-not-ticked", errorKey === "ehAgreeError");
+            }
+
+            box.checked = false;
+            showLine();
+            box.addEventListener("change", () => showLine());
+
+            form.addEventListener("submit", async e => {
+                e.preventDefault();
+                if (!box.checked) {
+                    showLine("ehAgreeError");
+                    box.focus();
+                    return;
+                }
+                btn.disabled = true;
+                try {
+                    // Saves the date they agreed. No date saved, no payment.
+                    await HostingEvents.save("agreement_accepted", { planId });
+                    showLine();
+                } catch (err) {
+                    console.error(err);
+                    showLine("ehAgreeSaveError");
+                    btn.disabled = false;
+                    return;
+                }
+                await Payment.pay(planId);
+                btn.disabled = false; // still here: payment didn't start
+            });
+
+            // Back from the payment page: agree again for a new payment.
+            window.addEventListener("pageshow", e => {
+                if (!e.persisted) return;
+                box.checked = false;
+                btn.disabled = false;
+                showLine();
+            });
+
+            HostingEvents.track("agreement_viewed", { planId });
+        })();
+    </script>
+</body>
+
+</html>
