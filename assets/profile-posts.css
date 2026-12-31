@@ -21,7 +21,7 @@
 .pp-stretch:focus-visible { outline: 2px solid #9A4F12; outline-offset: 2px; }
 .pp-chip { position: relative; z-index: 1; }
 
-.pp-top { font-size: 13px; color: #6B6B6B; }
+.pp-top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #6B6B6B; }
 .pp-text {
     margin: 0;
     font-size: 15px;
@@ -157,3 +157,8 @@
     .pp-foot { display: flex; justify-content: center; margin-top: 16px; }
     .pp-foot .pp-more-btn { width: auto; padding: 0 28px; }
 }
+
+/* Pencil on your own posts → share-to-feed.html?postId= */
+.fi-edit { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px -10px -6px -4px; border-radius: 50%; color: #555; text-decoration: none; }
+.fi-edit:hover { background: #F5F3EF; }
+.fi-edit:focus-visible { outline: 2px solid #9A4F12; outline-offset: -2px; }

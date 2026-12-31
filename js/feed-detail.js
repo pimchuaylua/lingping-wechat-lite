@@ -206,6 +206,7 @@
                     <div class="feed-meta">${rel}</div>
                 </div>
                 ${place ? `<div class="feed-location-pill" style="background:${pillColor.bg};color:${pillColor.text}"><span class="feed-location-pin">📍</span>${escapeHtml(place)}</div>` : ""}
+                ${window.FeedInteractions ? FeedInteractions.editLinkHtml(post) : ""}
             </div>
             <div class="feed-body feed-detail-text">${linkify(escapeHtml(post.thoughts || ""))}</div>
             ${photosHtml}

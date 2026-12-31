@@ -5,6 +5,9 @@
  * aren't tied to a session), wordsLearned sent as [""] since the backend
  * still requires a non-empty array even though the field itself is meant
  * to be optional for this flow (see plan notes — verified via a live test).
+ *
+ * ?postId=<id> edits one of your own posts instead: prefilled from
+ * GET /feed/:id, saved with PATCH /users/{userId}/learnings/{id}.
  */
 
 (function () {
@@ -18,7 +21,7 @@
         return;
     }
 
-    let pendingPhotos = []; // { file, previewUrl }
+    let pendingPhotos = []; // new: { file, previewUrl }; already on the post being edited: { url, previewUrl }
     let hasUnsavedChanges = false;
     let isSubmitting = false;
 
@@ -27,10 +30,32 @@
 
     // Opened from a past session (past-session.html / "Write the first post"):
     // pre-attach that session and return there after posting or cancelling.
-    const presetSessionId = new URLSearchParams(window.location.search).get("sessionId");
+    const query = new URLSearchParams(window.location.search);
+    const editPostId = query.get("postId");
+    let editing = null; // the post being edited, once loaded
+    const presetSessionId = editPostId ? null : query.get("sessionId");
     const returnUrl = presetSessionId
         ? `past-session.html?sessionId=${encodeURIComponent(presetSessionId)}`
         : "index.html?tab=feed";
+
+    const tr = (key, fallback) => (window.t && t(key) !== key) ? t(key) : fallback;
+    const postLabel = () => editPostId ? tr("editPostSave", "Save") : tr("post", "Post");
+
+    // After posting or cancelling. An edit goes back to wherever the pencil was tapped.
+    function leave() {
+        hasUnsavedChanges = false;
+        if (!editPostId) {
+            window.location.href = returnUrl;
+            return;
+        }
+        let fromSite = false;
+        try {
+            const from = new URL(document.referrer);
+            fromSite = from.origin === location.origin && !/login\.html$/.test(from.pathname);
+        } catch (err) { }
+        if (fromSite && history.length > 1) history.back();
+        else window.location.replace(`feed-detail.html?postId=${encodeURIComponent(editPostId)}`);
+    }
 
     // "Wuhan, China" — prefilled from GET /geo/city (IP lookup), editable.
     // Sent as `city`; the feed shows it when there's no venue to show.
@@ -80,7 +105,7 @@
     function updatePostButtonState() {
         const text = document.getElementById("thoughtsInput").value.trim();
         const hasPhoto = pendingPhotos.length > 0;
-        document.getElementById("postBtn").disabled = !(text || hasPhoto);
+        document.getElementById("postBtn").disabled = !(text || hasPhoto) || (!!editPostId && !editing);
     }
 
     window.onComposeChange = function () {
@@ -98,7 +123,7 @@
             const tile = document.createElement("div");
             tile.className = "share-photo-thumb";
             tile.innerHTML = `
-                <img src="${p.previewUrl}" alt="">
+                <img src="${escapeHtml(p.previewUrl)}" alt="">
                 <button type="button" class="share-photo-remove" aria-label="Remove photo" onclick="removePhoto(${i})">×</button>
             `;
             grid.insertBefore(tile, addTile);
@@ -109,7 +134,7 @@
     }
 
     window.removePhoto = function (index) {
-        URL.revokeObjectURL(pendingPhotos[index].previewUrl);
+        if (pendingPhotos[index].file) URL.revokeObjectURL(pendingPhotos[index].previewUrl);
         pendingPhotos.splice(index, 1);
         hasUnsavedChanges = true;
         renderPhotoGrid();
@@ -300,7 +325,7 @@
         const input = document.getElementById("locationInput");
         if (input.hidden) return;
         const value = input.value.trim().slice(0, 60);
-        if (value !== postCity) locationTouched = true;
+        if (value !== postCity) locationTouched = hasUnsavedChanges = true;
         postCity = value;
         input.hidden = true;
         renderLocation();
@@ -319,7 +344,7 @@
 
     window.clearLocation = function () {
         postCity = "";
-        locationTouched = true;
+        locationTouched = hasUnsavedChanges = true;
         renderLocation();
     };
 
@@ -357,6 +382,68 @@
         return json?.data?.photoUrl;
     }
 
+    /* ---------------- Editing your own post ---------------- */
+
+    async function loadPostToEdit() {
+        const title = document.getElementById("composeTitle");
+        title.setAttribute("data-i18n", "editPost");
+        title.textContent = tr("editPost", "Edit post");
+        document.title = `${tr("editPost", "Edit post")} | Lingping Club`;
+        const postBtn = document.getElementById("postBtn");
+        postBtn.setAttribute("data-i18n", "editPostSave");
+        postBtn.textContent = postLabel();
+
+        const cards = document.querySelectorAll(".share-card");
+        cards.forEach(card => { card.hidden = true; });
+        let problem = tr("editPostLoadError", "Couldn't load your post. Please try again.");
+        try {
+            const res = await fetch(`${BASE_URL}/feed/${encodeURIComponent(editPostId)}?userId=${encodeURIComponent(userId)}`, { headers: { "X-API-KEY": API_KEY } });
+            if (res.status === 404) problem = tr("feedPostNotFound", "This post could not be found.");
+            if (!res.ok) throw new Error(`GET /feed/:id failed: ${res.status}`);
+            const post = (await res.json())?.data;
+            if (!post) throw new Error("Empty post");
+            if (post.author?._id !== userId) {
+                problem = tr("editPostNotYours", "You can only edit your own posts.");
+                throw new Error("Not the author");
+            }
+            editing = post;
+        } catch (err) {
+            console.error("Failed to load the post to edit:", err);
+            showError(problem);
+            return;
+        }
+
+        cards.forEach(card => { card.hidden = false; });
+        document.getElementById("thoughtsInput").value = editing.thoughts || "";
+        pendingPhotos = (editing.photoUrls || []).map(url => ({ url, previewUrl: url }));
+        renderPhotoGrid();
+        postCity = editing.city || "";
+        renderLocation();
+        if (editing.session) selectSession(editing.session, { preset: true });
+    }
+
+    async function saveEdit(thoughts, photoUrls) {
+        commitLocation();
+        const body = { thoughts, photoUrls, city: postCity || null };
+        const sessionId = selectedSession?._id || null;
+        if (sessionId !== (editing.session?._id || null)) body.sessionId = sessionId;
+
+        const res = await fetch(`${BASE_URL}/users/${userId}/learnings/${encodeURIComponent(editPostId)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", "X-API-KEY": API_KEY },
+            body: JSON.stringify(body)
+        });
+        if (!res.ok) {
+            const json = await res.json().catch(() => ({}));
+            throw Object.assign(new Error(`PATCH post failed: ${res.status}`), { code: json?.result?.error });
+        }
+        // The pages behind this one must not show the old text.
+        try {
+            if (JSON.parse(localStorage.getItem("selectedFeedPost") || "null")?._id === editPostId) localStorage.removeItem("selectedFeedPost");
+            sessionStorage.setItem("feedPostEditedAt", String(Date.now()));
+        } catch (err) { }
+    }
+
     window.submitPost = async function () {
         if (isSubmitting) return;
         clearError();
@@ -367,12 +454,19 @@
         isSubmitting = true;
         const postBtn = document.getElementById("postBtn");
         postBtn.disabled = true;
-        postBtn.textContent = window.t ? t("posting") : "Posting…";
+        postBtn.textContent = editPostId ? tr("editPostSaving", "Saving…") : tr("posting", "Posting…");
 
         try {
             const photoUrls = [];
             for (const p of pendingPhotos) {
-                photoUrls.push(await uploadPhoto(p.file));
+                // Kept on the photo, so trying again after an error doesn't upload it twice.
+                if (!p.url) p.url = await uploadPhoto(p.file);
+                photoUrls.push(p.url);
+            }
+            if (editPostId) {
+                await saveEdit(thoughts, photoUrls);
+                leave();
+                return;
             }
 
             const body = {
@@ -402,24 +496,25 @@
                 throw new Error(err?.result?.message?.join?.(", ") || err?.message || "Failed to post");
             }
 
-            hasUnsavedChanges = false;
-            window.location.href = returnUrl;
+            leave();
 
         } catch (err) {
             console.error("Failed to post to feed:", err);
-            showError(err.message || (window.t ? t("postFailed") : "Failed to post. Please try again."));
+            showError(editPostId
+                ? tr(err.code === "POST_NOT_YOURS" ? "editPostNotYours" : "editPostFailed", "Couldn't save your changes. Please try again.")
+                : err.message || tr("postFailed", "Failed to post. Please try again."));
             isSubmitting = false;
-            postBtn.textContent = window.t ? t("post") : "Post";
+            postBtn.textContent = postLabel();
             updatePostButtonState();
         }
     };
 
     window.handleCancel = function () {
         if (hasUnsavedChanges) {
-            const confirmLeave = confirm(window.t ? t("unsavedChangesConfirm") : "Discard this post?");
+            const confirmLeave = confirm(editPostId ? tr("editPostDiscard", "Discard your changes?") : tr("unsavedChangesConfirm", "Discard this post?"));
             if (!confirmLeave) return;
         }
-        window.location.href = returnUrl;
+        leave();
     };
 
     window.addEventListener("beforeunload", (e) => {
@@ -431,6 +526,10 @@
 
     updatePostButtonState();
     renderLocation();
-    detectCity();
-    applyPresetSession();
+    if (editPostId) {
+        loadPostToEdit();
+    } else {
+        detectCity();
+        applyPresetSession();
+    }
 })();

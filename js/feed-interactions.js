@@ -13,6 +13,7 @@
  *   FeedInteractions.replyEl(reply, opts)    one reply bubble (text via textContent only)
  *   FeedInteractions.openReactorsSheet(post, trigger)  "who reacted" sheet (tap the summary)
  *   FeedInteractions.api                     getReplies / postReply (+ reactions, used internally)
+ *   FeedInteractions.editLinkHtml(post)      pencil link to the edit page, only on the viewer's own posts
  *   FeedInteractions.toast(text) / goToLogin()
  *
  * Backend (no JWT yet: userId goes in the query on GET/DELETE, in the body on PUT/POST):
@@ -33,6 +34,7 @@
         search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20.5 20.5l-4.5-4.5",
         reply: "M20 12a8 8 0 0 1-11.7 7.1L4 20l1-4.1A8 8 0 1 1 20 12z",
         send: "M5 12h14M13 6l6 6-6 6",
+        pencil: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
         share: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"
     };
 
@@ -648,9 +650,28 @@
         return { render, post };
     }
 
+    /* ---------------- editing your own post ---------------- */
+
+    function editLinkHtml(post) {
+        const me = userId();
+        if (!me || !post?._id || post.author?._id !== me) return "";
+        const label = esc(tr("editPost", "Edit post"));
+        return `<a class="fi-edit" href="share-to-feed.html?postId=${encodeURIComponent(post._id)}" aria-label="${label}" title="${label}">${svg("pencil", { size: 18 })}</a>`;
+    }
+
+    // Back from saving an edit to a page the browser kept in memory: reload it so
+    // the old text doesn't show. (The Feed tab already refetches by itself.)
+    const loadedAt = Date.now();
+    window.addEventListener("pageshow", e => {
+        if (!e.persisted || window.initFeedTab) return;
+        let editedAt = 0;
+        try { editedAt = Number(sessionStorage.getItem("feedPostEditedAt")) || 0; } catch (err) { }
+        if (editedAt > loadedAt) location.reload();
+    });
+
     window.FeedInteractions = {
         REACTIONS, reactionSummary, topReactions, normalize,
         mountCard, replyEl, avatarEl, relativeTime, svg, openReactorsSheet, closeReactorsSheet,
-        api, toast, goToLogin, closePicker, tr
+        api, editLinkHtml, toast, goToLogin, closePicker, tr
     };
 })();

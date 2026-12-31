@@ -11,14 +11,14 @@
 
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/feed_style.css?v=202611112">
-    <link rel="stylesheet" href="assets/feed-interactions.css?v=202612058">
+    <link rel="stylesheet" href="assets/feed-interactions.css?v=202612440">
 
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612431"></script>
+    <script src="js/translations.js?v=202612440"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/feed-share.js?v=20261012"></script>
-    <script src="js/feed-interactions.js?v=202612057"></script>
+    <script src="js/feed-interactions.js?v=202612440"></script>
 
     <style>
         body {
@@ -352,6 +352,7 @@
                             ${authorLine}
                             <div class="feed-meta">${relativeTime(post.createdAt)}</div>
                         </div>
+                        ${window.FeedInteractions ? FeedInteractions.editLinkHtml(post) : ""}
                     </div>
                     <div class="feed-body feed-body-clamped">${linkify(escapeHtml(post.thoughts || ""))}</div>
                     <button type="button" class="feed-more-btn" hidden>${escapeHtml(tr("more", "More"))}</button>

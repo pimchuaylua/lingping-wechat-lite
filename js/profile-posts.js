@@ -96,7 +96,7 @@
         const linkLabel = tr("ppOpenPost", "Open post from {date}", { date: postDate(post.createdAt) }) + (snippet ? `: ${snippet}` : "");
         article.innerHTML = `
             <a class="pp-stretch" href="feed-detail.html?postId=${encodeURIComponent(post._id)}" aria-label="${esc(linkLabel)}"></a>
-            <div class="pp-top">${esc(top)}</div>
+            <div class="pp-top"><span>${esc(top)}</span>${FI()?.editLinkHtml?.(post) || ""}</div>
             ${String(post.thoughts || "").trim() ? `<p class="pp-text"></p>` : ""}
             ${sessionChipHtml(post.session)}
             ${photosHtml(post.photoUrls, name)}
