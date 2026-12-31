@@ -170,6 +170,7 @@
                         <div class="feed-meta">${rel}</div>
                     </div>
                     ${place ? `<div class="feed-location-pill" style="background:${pillColor.bg};color:${pillColor.text}"><span class="feed-location-pin">📍</span>${escapeHtml(place)}</div>` : ""}
+                    ${window.FeedInteractions ? FeedInteractions.editLinkHtml(post) : ""}
                 </div>
                 <div class="feed-body feed-body-clamped">${linkify(escapeHtml(post.thoughts || ""))}</div>
                 <button type="button" class="feed-more-btn" hidden data-i18n="more">More</button>
@@ -336,6 +337,11 @@
         list.querySelectorAll(".feed-card").forEach(card => {
             card.addEventListener("click", (e) => {
                 if (e.target.closest(".feed-session-row")) return;
+                if (e.target.closest(".fi-edit")) {
+                    // Come back to the same place in the feed.
+                    try { sessionStorage.setItem("feedScrollY", String(window.scrollY)); } catch (err) { }
+                    return;
+                }
                 const id = card.getAttribute("data-post-id");
                 const post = feedPosts.find(p => p._id === id);
                 if (!post) return;

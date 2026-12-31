@@ -315,3 +315,8 @@ body.fi-sheet-open { overflow: hidden; }
 .fi-sheet-status p { margin: 0 0 6px; }
 /* Only the list scrolls; the grab bar, title and tabs keep their height. */
 .fi-sheet-grab, .fi-sheet-head, .fi-tabs { flex-shrink: 0; }
+
+/* Pencil on your own posts → share-to-feed.html?postId= */
+.fi-edit { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px -10px -6px -4px; border-radius: 50%; color: #555; text-decoration: none; }
+.fi-edit:hover { background: #F5F3EF; }
+.fi-edit:focus-visible { outline: 2px solid #9A4F12; outline-offset: -2px; }

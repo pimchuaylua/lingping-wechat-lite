@@ -15,13 +15,13 @@
     <script src="js/auth.js?v=20260312"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612431"></script>
+    <script src="js/translations.js?v=202612440"></script>
 </head>
 
 <body>
     <div class="share-header">
         <button class="share-header-cancel" onclick="handleCancel()" data-i18n="cancel">Cancel</button>
-        <div class="share-header-title" data-i18n="shareToFeedTitle">Share to Feed</div>
+        <div class="share-header-title" id="composeTitle" data-i18n="shareToFeedTitle">Share to Feed</div>
         <button class="share-header-post" id="postBtn" onclick="submitPost()" disabled data-i18n="post">Post</button>
     </div>
 
@@ -110,7 +110,7 @@
         <div id="composeError" class="share-error" hidden></div>
     </div>
 
-    <script src="js/share-to-feed.js?v=20261013"></script>
+    <script src="js/share-to-feed.js?v=202612440"></script>
 </body>
 
 </html>
