@@ -15,9 +15,9 @@
     <script src="config.js"></script>
     <script src="js/dropdown.js?v=202612261"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612440"></script>
+    <script src="js/translations.js?v=202612490"></script>
     <script src="js/auth.js?v=20260312"></script>
-    <script src="js/booking.js?v=202612371"></script>
+    <script src="js/booking.js?v=202612450"></script>
     <script src="js/utils.js?v=202612235"></script>
     <script src="js/quotes.js"></script>
     <script src="js/render-langague-level.js?v=202612112"></script>
@@ -32,13 +32,14 @@
     <link rel="stylesheet" href="assets/feed-interactions.css?v=202612440">
     <link rel="stylesheet" href="assets/host.css?v=202611262">
     <link rel="stylesheet" href="assets/specials.css?v=202611270">
-    <link rel="stylesheet" href="assets/host-slots.css?v=202612240">
+    <link rel="stylesheet" href="assets/host-slots.css?v=202612490">
     <link rel="stylesheet" href="assets/nunito.css?v=202612270">
     <link rel="stylesheet" href="assets/practice-card.css?v=202612371">
-    <link rel="stylesheet" href="assets/home-compact.css?v=202612053">
+    <link rel="stylesheet" href="assets/home-compact.css?v=202612451">
     <link rel="stylesheet" href="assets/full-host-strip.css?v=202612152">
-    <link rel="stylesheet" href="assets/reflect-card.css?v=202612156">
+    <link rel="stylesheet" href="assets/reflect-card.css?v=202612451">
     <link rel="stylesheet" href="assets/wrapped-banner.css?v=202612262">
+    <link rel="stylesheet" href="assets/everyone-hosts.css?v=202612510">
     <script src="js/specials.js?v=202612371"></script>
 
     <meta property="og:title" content="Lingping Club" />
@@ -49,7 +50,7 @@
     <meta property="og:type" content="website" />
 </head>
 
-<body class="has-bottomnav lp-home">
+<body class="has-bottomnav lp-home lp-nunito">
     <div class="container">
         <div id="header"></div>
 
@@ -65,7 +66,7 @@
                 <span class="lp-feed-unread-dot" id="lpFeedUnreadDot" hidden></span>
             </button>
             <!-- Desktop has no bottom bar, so + Host sits with the tabs. -->
-            <button type="button" class="lp-browsetab lp-browsetab--host" aria-haspopup="dialog" onclick="HostSlots.openHostSheet(this)">
+            <button type="button" class="lp-browsetab lp-browsetab--host" aria-haspopup="dialog" onclick="HostingEvents.setSource('host_button'); HostSlots.openHostSheet(this)">
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 <span data-i18n="navHostTab">Host</span>
             </button>
@@ -264,6 +265,9 @@
         <!-- 2026 Wrapped (js/wrapped-banner.js). Hidden without a Wrapped, when dismissed and after 15 Jan 2027. -->
         <section class="wb" id="wrappedBanner" aria-labelledby="wbTitle" hidden></section>
 
+        <!-- "Everyone learns, everyone hosts" (js/host-banner.js). In the Wrapped banner's place when that doesn't show. -->
+        <section class="eh-banner" id="hostBanner" aria-labelledby="hostBannerTitle" hidden></section>
+
         <!-- "How was {session}?" after a session (js/reflect-card.js). Hidden when nothing is pending. -->
         <section class="rc" id="reflectCard" aria-labelledby="rcTitle" hidden></section>
 
@@ -335,7 +339,7 @@
                 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 <span data-i18n="tabEvents">Events</span>
             </button>
-            <button type="button" class="lp-bottomnav-item lp-bottomnav-host" id="lpNavHost" aria-haspopup="dialog" onclick="HostSlots.openHostSheet(this)">
+            <button type="button" class="lp-bottomnav-item lp-bottomnav-host" id="lpNavHost" aria-haspopup="dialog" onclick="HostingEvents.setSource('host_button'); HostSlots.openHostSheet(this)">
                 <span class="lp-bottomnav-plus" aria-hidden="true">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 </span>
@@ -464,7 +468,6 @@
     </div>
 
     <div id="preBookingModalContainer"></div>
-    <div id="bookingSuccessModalContainer"></div>
 
     <div id="promoModal" class="modal" style="display:none;">
         <div class="modal-content">
@@ -545,13 +548,16 @@
     <script src="js/filter-bar.js?v=202612026"></script>
     <script src="js/host-content.js?v=202612011"></script>
     <script src="js/host-nudges.js?v=202612023"></script>
-    <script src="js/host-slots.js?v=202612320"></script>
+    <script src="js/host-slots.js?v=202612490"></script>
     <script src="js/practice-card.js?v=202612375"></script>
-    <script src="js/home-strip.js?v=202612053"></script>
+    <script src="js/home-strip.js?v=202612451"></script>
     <script src="js/analytics.js?v=202612151"></script>
     <script src="js/full-host-strip.js?v=202612152"></script>
     <script src="js/wrapped.js?v=202612262"></script>
-    <script src="js/wrapped-banner.js?v=202612262"></script>
+    <script src="js/wrapped-banner.js?v=202612451"></script>
+    <script src="js/hosting-events.js?v=202612490"></script>
+    <script src="js/learn-and-host.js?v=202612510"></script>
+    <script src="js/host-banner.js?v=202612490"></script>
     <script src="js/reflect-card.js?v=202612156"></script>
     <script src="js/feed-share.js?v=20261012"></script>
     <script src="js/feed-interactions.js?v=202612440"></script>
@@ -937,7 +943,9 @@
 
         async function init() {
             renderUserWelcome();
-            WrappedBanner.load();
+            WrappedBanner.load()
+                .catch(err => { console.error(err); return false; })
+                .then(shown => { if (!shown) HostBanner.load(); });
             ReflectCard.load();
 
             const range = defaultDateRange();

@@ -14,9 +14,6 @@ window.bookSession = async function ({ sessionId }) {
 
     let userId = localStorage.getItem("userId");
 
-    // Who they're joining (js/practice-card.js), read before booking changes the card.
-    const practiceBefore = window.PracticeCard ? PracticeCard.beforeBooking(sessionId) : null;
-
     try {
         // ✅ If no userId, ask user to log in
         if (!userId) {
@@ -84,7 +81,7 @@ window.bookSession = async function ({ sessionId }) {
             window.refreshSessionCards();
         }
 
-        showBookingSuccessModal(bookData, sessionId, practiceBefore);
+        openBookedPage(bookData, sessionId);
 
     } catch (err) {
         if (err.message.includes("No valid subscription found") || err.message.includes("Error occured")) {
@@ -928,29 +925,12 @@ function loadComponent(url, containerId) {
 }
 
 loadComponent("components/pre-booking-modal.html?v=202611101", "preBookingModalContainer");
-loadComponent("components/booking-success-modal.html", "bookingSuccessModalContainer");
 
-function showBookingSuccessModal(bookData, sessionId, practiceBefore) {
-    // "You're booked!" sheet with specials to join (js/specials.js), where loaded.
-    if (window.Specials && sessionId) {
-        Specials.openBookedSheet({ sessionId, bookData, practiceBefore });
-        return;
-    }
-
-    document.getElementById("bookingSuccessModal").style.display = "flex";
-
-    const calendarBtn = document.getElementById("addToCalendarBtn");
-    const calendarLink = bookData?.data?.googleCalendarLink;
-
-    if (calendarLink) {
-        calendarBtn.style.display = "inline-block";
-        calendarBtn.onclick = () => window.open(calendarLink, "_blank");
-    } else {
-        calendarBtn.style.display = "none";
-        calendarBtn.onclick = null;
-    }
-}
-
-function closeBookingSuccessModal() {
-    document.getElementById("bookingSuccessModal").style.display = "none";
+// "You're booked!" (booked.html, js/booked-page.js).
+function openBookedPage(bookData, sessionId) {
+    sessionStorage.setItem("lp_booked", JSON.stringify({
+        sessionId,
+        calendarLink: bookData?.data?.googleCalendarLink || null
+    }));
+    window.location.href = `booked.html?sessionId=${encodeURIComponent(sessionId)}`;
 }

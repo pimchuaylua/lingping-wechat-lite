@@ -1,0 +1,231 @@
+/* "Everyone learns, everyone hosts": subscriptions/host-agreement.html, booked.html
+   and the Events page banner (js/host-banner.js). */
+
+.eh-btn {
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 50px; padding: 6px 20px;
+    border: 0; border-radius: 999px; background: #F7A84A; color: #FFFFFF;
+    font: inherit; font-size: 17px; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer;
+}
+.eh-btn:hover { background: #EF9A35; }
+.eh-btn:disabled { opacity: .6; cursor: default; }
+.eh-btn--big { min-height: 54px; font-size: 19px; }
+.eh-btn:focus-visible, .eh-home:focus-visible, .eh-back:focus-visible, .eh-info:focus-visible, .eh-action:focus-visible { outline: 2px solid #8A4B00; outline-offset: 2px; }
+
+.eh-page { margin: 0; background: #F3F3F3; color: #2B2B2B; -webkit-text-size-adjust: 100%; }
+:is(.eh-page, .eh-panel) :is(h1, h2, h3, h4, p, ul) { margin: 0; }
+:is(.eh-page, .eh-panel) :is(h1, h2, h3, h4) { font-weight: 800; }
+:is(.eh-page, .eh-panel) strong { font-weight: 800; }
+
+/* ---------- before payment ---------- */
+
+.eh-agree { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: #FFFFFF; }
+.eh-agree-top { position: relative; display: flex; justify-content: center; padding: 10px 16px 8px; background: #FFF4DB; }
+.eh-agree-top img { display: block; width: 166px; height: 124px; }
+.eh-back {
+    position: absolute; left: 16px; top: 12px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+    border: 0; border-radius: 50%; background: #FFFFFF; color: #2B2B2B; cursor: pointer;
+}
+.eh-agree-head { padding: 18px 20px 0; }
+.eh-agree-do { flex: 1; padding: 0 20px; }
+.eh-agree-title { font-size: 26px; line-height: 1.2; text-wrap: balance; }
+.eh-agree-intro { padding: 12px 0 18px; font-size: 15px; line-height: 1.45; color: #5F5F5F; }
+.eh-agree-intro strong { font-weight: 700; color: #2B2B2B; }
+.eh-agree-both { padding-bottom: 18px; font-size: 17px; line-height: 1.3; }
+.eh-do { display: flex; gap: 14px; padding: 18px 16px; border-radius: 18px; }
+.eh-do + .eh-do { margin-top: 14px; }
+.eh-do > div { flex: 1; min-width: 0; }
+.eh-do-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: #FFFFFF; }
+.eh-do-title { padding-bottom: 3px; font-size: 18px; line-height: 1.3; }
+.eh-do p { font-size: 15px; line-height: 1.45; }
+.eh-do--learn { background: #EEF0FB; }
+.eh-do--learn .eh-do-title { color: #343C82; }
+.eh-do--learn p { color: #3F4152; }
+.eh-do--host { background: #FFF4DB; }
+.eh-do--host .eh-do-title { color: #8A4B00; }
+.eh-do--host p { color: #5A3A10; }
+.eh-do--host strong { color: #3A2205; }
+
+/* Stays in view on short screens, so the red line is always seen. */
+.eh-agree-foot { position: sticky; bottom: 0; padding: 18px 20px calc(24px + env(safe-area-inset-bottom)); background: #FFFFFF; }
+.eh-agree-line { font-size: 14px; line-height: 1.45; color: #5F5F5F; text-align: center; text-wrap: balance; }
+.eh-has-error .eh-agree-line { font-weight: 700; color: #B3261E; }
+.eh-tick {
+    display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 48px; margin: 10px 0 14px; padding: 8px 14px;
+    border: 2px solid #D5D0C6; border-radius: 14px; background: #FFFFFF; font-size: 16px; font-weight: 700; line-height: 1.35; cursor: pointer;
+}
+.eh-tick input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #8A4B00; cursor: pointer; }
+.eh-tick:has(input:checked) { border-color: #F7A84A; }
+.eh-not-ticked .eh-tick { border-color: #B3261E; background: #FDEBEC; }
+.eh-agree-foot .eh-btn { width: 100%; }
+
+/* Desktop: the message on yellow on the left, what to do and the tick on the right. */
+@media (min-width: 900px) {
+    .eh-page.eh-page--agree { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 100vh; padding: 32px; }
+    .eh-page--agree .eh-agree { display: grid; grid-template-columns: 11fr 12fr; grid-template-rows: 1fr auto; width: 100%; max-width: 1040px; margin: 0; border-radius: 28px; }
+    .eh-agree .eh-agree-side { position: relative; grid-row: 1 / span 2; display: flex; flex-direction: column; justify-content: center; padding: 76px 40px 48px; background: #FFF4DB; text-align: center; }
+    .eh-agree .eh-agree-top { position: static; padding: 0; }
+    .eh-agree .eh-agree-top img { width: 100%; max-width: 300px; height: auto; }
+    .eh-agree .eh-back { left: 24px; top: 24px; }
+    .eh-agree .eh-agree-head { padding: 24px 0 0; }
+    .eh-agree .eh-agree-title { font-size: 32px; color: #3A2205; }
+    .eh-agree .eh-agree-intro { padding: 14px 0 0; font-size: 16px; line-height: 1.5; color: #5A3A10; text-wrap: balance; }
+    .eh-agree .eh-agree-intro strong { color: #3A2205; }
+    .eh-agree .eh-agree-do { display: flex; flex-direction: column; justify-content: center; padding: 44px 40px 0; }
+    .eh-agree .eh-agree-both { font-size: clamp(18px, 2vw, 21px); }
+    .eh-agree .eh-do { flex: none; padding: 22px 20px; }
+    .eh-agree .eh-do-title { font-size: 20px; }
+    .eh-agree .eh-do p { font-size: 16px; text-wrap: balance; }
+    .eh-agree .eh-agree-foot { padding: 22px 40px 40px; }
+}
+
+/* ---------- the same content as an info panel (js/host-banner.js) ---------- */
+
+.hs-sheet.eh-panel { max-height: 90dvh; padding: 0 0 calc(28px + env(safe-area-inset-bottom)); overscroll-behavior: contain; color: #2B2B2B; animation: eh-slide-up .28s ease-out; }
+.eh-panel .hs-grab { display: none; }
+/* Takes no height, and stays in view when the panel scrolls. */
+.eh-panel-close { position: sticky; top: 12px; z-index: 2; display: flex; height: 0; }
+.eh-panel-close .eh-back { left: auto; right: 16px; top: 0; box-shadow: 0 1px 6px rgba(43, 43, 43, .16); }
+.eh-panel .eh-agree-line { padding: 18px 20px 0; }
+@keyframes eh-slide-up { from { transform: translateY(100%); } }
+@keyframes eh-fade-in { from { opacity: 0; } }
+@media (min-width: 640px) { .hs-sheet.eh-panel { animation: eh-fade-in .18s ease-out; } }
+@media (prefers-reduced-motion: reduce) { .hs-sheet.eh-panel { animation: none; } }
+
+/* ---------- after booking ---------- */
+
+.eh-booked { display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; max-width: 480px; margin: 0 auto; padding: 12px 16px 24px; }
+.eh-home {
+    align-self: flex-start; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px;
+    border-radius: 999px; background: #E8E6E1; color: #2B2B2B; font-size: 15px; font-weight: 700; text-decoration: none;
+}
+.eh-done { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.eh-done span { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; background: #DDF1DF; }
+.eh-done h1 { font-size: 27px; line-height: 1.2; }
+.eh-stack { display: flex; flex-direction: column; gap: 16px; }
+.eh-card { display: flex; flex-direction: column; padding: 16px; border-radius: 18px; }
+.eh-card p { font-size: 15px; line-height: 1.45; }
+.eh-card--white { gap: 14px; background: #FFFFFF; }
+.eh-booking { display: flex; align-items: center; gap: 12px; }
+.eh-booking > div { flex: 1; min-width: 0; }
+.eh-photo { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; }
+.eh-session { font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.eh-card .eh-details { padding-top: 3px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; color: #5F5F5F; }
+.eh-actions { display: flex; gap: 8px; }
+.eh-action {
+    flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 48px; margin: 0; padding: 4px 8px;
+    border: 1px solid #DCDCDC; border-radius: 999px; background: #FFFFFF; color: #2B2B2B;
+    font: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer;
+}
+.eh-action:hover { background: #FAFAFA; }
+.eh-action svg { flex: none; }
+.eh-hostline { display: flex; align-items: center; gap: 10px; }
+.eh-hostline p { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.eh-hostline strong { font-weight: 700; }
+.eh-face {
+    position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; overflow: hidden;
+    border-radius: 50%; background: #E3F1EA; color: #2E5E4E; font-size: 17px; font-weight: 800;
+}
+.eh-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.eh-faces { flex: none; display: flex; }
+.eh-faces .eh-face + .eh-face { margin-left: -14px; box-shadow: 0 0 0 2px #FFFFFF; }
+
+.eh-card--cream { gap: 16px; padding-top: 18px; background: #FFF4DB; color: #5A3A10; text-align: center; }
+.eh-card--cream strong { color: #3A2205; }
+.eh-pic { align-self: center; }
+.eh-card--members { gap: 14px; }
+.eh-card .eh-ready { font-size: 17px; font-weight: 800; line-height: 1.3; color: #8A4B00; }
+.eh-led { padding: 4px 0 6px; font-size: clamp(21px, 6.7vw, 26px); line-height: 1.23; color: #3A2205; }
+.eh-led span { display: block; }
+.eh-card--members > div > p { text-wrap: balance; }
+.eh-box { padding: 11px 14px; border-radius: 14px; background: #FFFFFF; overflow-wrap: anywhere; }
+.eh-box--join { padding: 10px 8px; }
+.eh-box b { font-weight: 800; color: #8A4B00; }
+/* A line breaks between these, not inside them. */
+.eh-box b, .eh-box strong, .eh-box p > span { display: inline-block; }
+.eh-box .eh-box-title { padding-bottom: 2px; font-size: 16px; font-weight: 800; line-height: 1.4; color: #8A4B00; text-wrap: balance; }
+
+.eh-turn-title { padding-bottom: 6px; font-size: 23px; line-height: 1.25; color: #3A2205; text-wrap: balance; }
+/* Each as wide as the name; a second row when they don't all fit. */
+.eh-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 6px; padding: 0; list-style: none; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.eh-people li { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 40px; max-width: 120px; }
+.eh-people .eh-you { margin-left: 8px; font-weight: 800; color: #8A4B00; white-space: nowrap; }
+.eh-you:first-child { margin-left: 0; }
+.eh-thanked { position: relative; }
+.eh-thanked .eh-face { width: 40px; height: 40px; font-size: 16px; }
+.eh-people li:nth-child(3n + 2) .eh-face { background: #EEF0FB; color: #343C82; }
+.eh-people li:nth-child(3n) .eh-face { background: #FFFFFF; color: #8A4B00; }
+.eh-thanked i { position: absolute; right: -3px; bottom: -3px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: #1E6B2E; }
+.eh-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eh-plus { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 40px; height: 40px; border: 2px dashed #F7A84A; border-radius: 50%; background: #FFFFFF; }
+
+@media (max-width: 374.98px) {
+    .eh-people { gap: 10px 3px; }
+    .eh-people .eh-you { margin-left: 3px; }
+}
+
+@media (min-width: 600px) {
+    .eh-page--agree { padding: 32px 0; }
+    .eh-agree { max-width: 480px; min-height: 0; margin: 0 auto; border-radius: 24px; overflow: clip; }
+    .eh-booked { padding-top: 32px; }
+}
+
+/* Desktop: the event on the left with a big photo, learn & host on the right. */
+@media (min-width: 900px) {
+    .eh-booked { position: relative; gap: 28px; max-width: 1040px; padding: 40px 32px 48px; }
+    .eh-booked .eh-home { position: absolute; left: 32px; top: 40px; }
+    .eh-done { gap: 14px; min-height: 44px; }
+    .eh-done span { width: 44px; height: 44px; }
+    .eh-done h1 { font-size: 36px; }
+    .eh-stack { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+    .eh-stack:not(:has(.eh-photo)) { align-items: start; }
+    .eh-card { padding: 24px; border-radius: 24px; }
+    .eh-card:only-child { grid-column: 1 / -1; box-sizing: border-box; width: 100%; max-width: 480px; margin: 0 auto; }
+    .eh-card--white { gap: 20px; }
+    /* The photo takes the height that's left, so both cards end together. */
+    .eh-booking { flex: 1 0 auto; flex-direction: column; align-items: stretch; gap: 18px; }
+    .eh-booking > div { flex: none; }
+    .eh-photo { flex: 1 0 220px; width: 100%; height: 0; border-radius: 16px; }
+    .eh-session { font-size: 24px; line-height: 1.25; }
+    .eh-card .eh-details { padding-top: 6px; font-size: 16px; }
+    .eh-hostline p { font-size: 16px; }
+    .eh-actions { gap: 12px; }
+    .eh-card--cream { justify-content: center; gap: 20px; }
+    .eh-card--cream .eh-pic { width: 240px; height: auto; }
+    .eh-card--cream p { font-size: 16px; }
+    .eh-card .eh-ready { font-size: 19px; }
+    .eh-led { font-size: clamp(28px, 3.1vw, 32px); }
+    .eh-turn-title { font-size: 28px; }
+    .eh-box { padding: 16px; }
+    .eh-box .eh-box-title { font-size: 18px; }
+}
+
+/* ---------- Events page banner ---------- */
+
+.eh-banner[hidden] { display: none; }
+.eh-banner {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; box-sizing: border-box;
+    margin: 4px 0 14px; padding: 12px 14px; background: #FFF4E6; border: 1.5px solid #F2B56E; border-radius: 16px;
+}
+/* Title and picture share the first row, whatever the button's width below. */
+.eh-banner-title { grid-column: 1 / -1; grid-row: 1; margin: 0; padding-right: 86px; font-size: 16px; font-weight: 800; line-height: 1.25; color: #3A2205; }
+.eh-banner-pic { grid-column: 1 / -1; grid-row: 1; justify-self: end; width: 76px; height: 57px; }
+.eh-banner .eh-banner-sub { margin: 0; font-size: 13px; line-height: 1.4; color: #5A4636; }
+.eh-banner-sub > * { display: block; }
+.eh-banner-sub strong { font-size: 14px; font-weight: 800; color: #8A4B00; }
+.eh-banner-last { white-space: nowrap; }
+/* 18px to see, 44px to tap, without a taller banner. */
+.eh-info { position: relative; width: 18px; height: 18px; margin: 0 0 0 6px; padding: 0; border: 0; border-radius: 50%; background: none; color: #8A4B00; vertical-align: -4px; cursor: pointer; }
+.eh-info::after { content: ""; position: absolute; inset: -13px; }
+.eh-info svg { display: block; }
+.eh-banner-btn { min-height: 44px; padding: 0 18px; font-size: 15px; }
+
+/* Room for the icon next to "Join 5, host 1." */
+@media (max-width: 374.98px) { .eh-banner-btn { padding: 0 14px; } }
+
+@media (min-width: 600px) {
+    .eh-banner { grid-template-columns: auto 1fr auto; gap: 4px 20px; padding: 16px 20px; }
+    .eh-banner-pic { grid-column: 1; grid-row: 1 / span 2; width: 100px; height: 75px; }
+    .eh-banner-title { grid-column: 2; align-self: end; padding: 0; font-size: 20px; }
+    .eh-banner .eh-banner-sub { grid-column: 2; grid-row: 2; align-self: start; font-size: 14px; }
+    .eh-banner-btn { grid-column: 3; grid-row: 1 / span 2; margin: 0; padding: 6px 26px; font-size: 16px; }
+}

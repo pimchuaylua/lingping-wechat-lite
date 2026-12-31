@@ -2,7 +2,9 @@
  * wrapped-banner.js: "your year in conversations is ready" on the Events tab
  * of home (index.html), above the "How was …?" card.
  *
- *   WrappedBanner.load()  fills #wrappedBanner, or leaves it hidden
+ *   WrappedBanner.load()  fills #wrappedBanner, or leaves it hidden.
+ *                         Resolves to true when it shows. When it doesn't, or once
+ *                         it's dismissed, js/host-banner.js takes this place.
  *
  * Only for logged-in members with a 2026 Wrapped, until 15 Jan 2027 (Bangkok).
  * ✕ hides it for good for that member on this device. The menu link stays.
@@ -38,10 +40,10 @@
     async function load() {
         const el = document.getElementById("wrappedBanner");
         const userId = localStorage.getItem("userId");
-        if (!el || !userId || Date.now() >= END || localStorage.getItem(dismissKey(userId))) return;
+        if (!el || !userId || Date.now() >= END || localStorage.getItem(dismissKey(userId))) return false;
 
         const { doc } = await Wrapped.load();
-        if (!doc) return;
+        if (!doc) return false;
         el.innerHTML = html(doc);
         el.lang = doc.locale;
         el.hidden = false;
@@ -52,7 +54,9 @@
             el.hidden = true;
             el.innerHTML = "";
             Wrapped.track("wrapped_banner_dismissed");
+            HostBanner.load();
         });
+        return true;
     }
 
     window.WrappedBanner = { load };

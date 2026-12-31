@@ -367,7 +367,8 @@
 
     // Opening a sheet while another is open swaps the content and keeps the
     // original trigger, so focus still goes back there on close.
-    function openSheet(html, trigger) {
+    // className: extra class for a sheet with its own look.
+    function openSheet(html, trigger, className = "") {
         const el = getOverlay();
         if (el.hidden) {
             returnFocusEl = trigger || document.activeElement;
@@ -375,6 +376,7 @@
             document.body.classList.add("hs-scroll-lock");
         }
         const sheet = el.querySelector(".hs-sheet");
+        sheet.className = `hs-sheet ${className}`.trim();
         sheet.innerHTML = `<div class="hs-grab" aria-hidden="true"></div>${html}`;
         el.hidden = false;
         sheet.scrollTop = 0;
@@ -828,7 +830,7 @@
         FILTER_STYLES, filterChipHtml,
         dayParts, timeText, dateTileHtml, tileLabel, icon, esc,
         claimUrl, slotsUrl, loginUrl,
-        openHostSheet, openWhySheet, closeSheet, setUpcomingCount,
+        openSheet, openHostSheet, openWhySheet, closeSheet, setUpcomingCount,
         openSlotCardHtml
     };
 })();

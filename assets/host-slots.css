@@ -17,7 +17,8 @@
 }
 
 .hs-muted { color: var(--hs-muted); font-weight: 500; }
-body.hs-scroll-lock { overflow: hidden; }
+/* html too: where it scrolls by itself (home), locking body alone does nothing. */
+html:has(body.hs-scroll-lock), body.hs-scroll-lock { overflow: hidden; }
 
 /* ---------- Bottom bar: + Host in the middle ---------- */
 
