@@ -49,6 +49,13 @@
         const first = (name || "").trim().split(/\s+/)[0] || name || "";
         const heading = `<h3 class="pk-h" id="pkTitle">${esc(tr("pkTitle", "Kudos"))}${total ? `<span class="pk-total"> · ${total}</span>` : ""}</h3>`;
 
+        const n = isOwn ? data.notesCount || 0 : 0;
+        const notes = n > 0
+            ? `<a class="pk-notes" href="past-sessions.html#kudos">${LOCK}<span>${esc(n === 1 ? tr("pkNotes1", "Read your 1 note · only you see it") : tr("pkNotes", "Read your {n} notes · only you see these", { n }))}</span></a>`
+            : "";
+
+        // Notes without tags aren't counted: the owner still gets the link to them.
+        if (!total && notes) return `${heading}${notes}`;
         if (!total) {
             return `${heading}<p class="pk-sub">${esc(tr("pkEmpty", "No kudos yet. People from your sessions can send you kudos after each session."))}</p>`;
         }
@@ -60,10 +67,6 @@
             const count = i.count === 1 ? tr("pkPerson", "1 person") : tr("pkPeople", "{n} people", { n: i.count });
             return `<li class="pk-chip${i.count === top ? " pk-top" : ""}">${icon(i.key)}<span class="pk-label">${esc(label(i))}</span><span class="pk-count" aria-label="${esc(count)}">${i.count}</span></li>`;
         }).join("");
-        const n = isOwn ? data.notesCount || 0 : 0;
-        const notes = n > 0
-            ? `<a class="pk-notes" href="past-sessions.html#kudos">${LOCK}<span>${esc(n === 1 ? tr("pkNotes1", "Read your 1 note · only you see it") : tr("pkNotes", "Read your {n} notes · only you see these", { n }))}</span></a>`
-            : "";
         return `${heading}<p class="pk-sub">${esc(sub)}</p><ul class="pk-chips">${chips}</ul>${notes}`;
     }
 

@@ -172,7 +172,7 @@
                     ${place ? `<div class="feed-location-pill" style="background:${pillColor.bg};color:${pillColor.text}"><span class="feed-location-pin">📍</span>${escapeHtml(place)}</div>` : ""}
                     ${window.FeedInteractions ? FeedInteractions.editLinkHtml(post) : ""}
                 </div>
-                <div class="feed-body feed-body-clamped">${linkify(escapeHtml(post.thoughts || ""))}</div>
+                <div class="feed-body feed-body-clamped">${Mentions.html(post.thoughts, post.mentions, s => linkify(escapeHtml(s)))}</div>
                 <button type="button" class="feed-more-btn" hidden data-i18n="more">More</button>
                 ${buildPhotosHtml(post.photoUrls, post._id)}
                 ${sessionRow}

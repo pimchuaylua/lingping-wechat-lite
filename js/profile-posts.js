@@ -102,7 +102,7 @@
             ${photosHtml(post.photoUrls, name)}
             ${bottomHtml(post)}`;
         const text = article.querySelector(".pp-text");
-        if (text) text.textContent = post.thoughts; // plain text only
+        if (text) text.innerHTML = Mentions.html(post.thoughts, post.mentions); // escaped, names linked
         // The post page opens instantly from this cached copy.
         article.querySelector(".pp-stretch").addEventListener("click", () => {
             try { localStorage.setItem("selectedFeedPost", JSON.stringify(post)); } catch (e) { }

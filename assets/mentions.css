@@ -1,0 +1,14 @@
+/* @mentions in posts (js/mentions.js): the bold name, and the list while writing. */
+a.mention { color: #8A4510; font-weight: 800; text-decoration: none; word-break: normal; overflow-wrap: anywhere; }
+a.mention:hover { text-decoration: underline; }
+.pp-text a.mention { position: relative; z-index: 1; } /* above the card's own link */
+
+.mention-list { border: 1px solid #E6DCCD; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 6px 18px rgba(60, 40, 10, 0.12); }
+.mention-list[hidden] { display: none; }
+.mention-h { margin: 0; padding: 7px 12px; font-size: 12.5px; font-weight: 700; color: #5E584F; background: #F7F5F1; }
+.mention-options { max-height: 236px; overflow-y: auto; overscroll-behavior: contain; }
+.mention-option { min-height: 46px; padding: 5px 12px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #F0ECE6; cursor: pointer; }
+.mention-option[aria-selected="true"], .mention-option:hover { background: #FDF1E3; }
+.mention-option .rf-av { flex-basis: 32px; width: 32px; height: 32px; font-size: 14px; }
+.mention-name { min-width: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.mention-role { flex: 0 0 auto; font-size: 13px; color: #5E584F; }
