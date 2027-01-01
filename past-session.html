@@ -12,11 +12,13 @@
     <link rel="stylesheet" href="assets/back-bar.css?v=202611111">
     <link rel="stylesheet" href="assets/feed_style.css?v=202611112">
     <link rel="stylesheet" href="assets/feed-interactions.css?v=202612440">
+    <link rel="stylesheet" href="assets/mentions.css?v=202701010">
 
     <script src="config.js"></script>
     <script src="js/translate.js?v=202612220"></script>
-    <script src="js/translations.js?v=202612490"></script>
+    <script src="js/translations.js?v=202701010"></script>
     <script src="js/utils.js?v=202612235"></script>
+    <script src="js/mentions.js?v=202701010"></script>
     <script src="js/feed-share.js?v=20261012"></script>
     <script src="js/feed-interactions.js?v=202612440"></script>
 
@@ -354,7 +356,7 @@
                         </div>
                         ${window.FeedInteractions ? FeedInteractions.editLinkHtml(post) : ""}
                     </div>
-                    <div class="feed-body feed-body-clamped">${linkify(escapeHtml(post.thoughts || ""))}</div>
+                    <div class="feed-body feed-body-clamped">${Mentions.html(post.thoughts, post.mentions, s => linkify(escapeHtml(s)))}</div>
                     <button type="button" class="feed-more-btn" hidden>${escapeHtml(tr("more", "More"))}</button>
                     ${buildPhotosHtml(post.photoUrls)}
                     <!-- Reactions and replies (js/feed-interactions.js), as on the Feed tab -->

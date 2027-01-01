@@ -2,12 +2,12 @@
  * reflect.js: the after-session reflect flow (reflect.html).
  *
  *   Step 1  How did you feel?   stars (saved on tap) + tags (+ comment for 1–3)
- *   Step 2  Anyone to thank?    kudos per person (saved on Done)
- *   Step 3  What will you take? reflection → a Feed post
+ *   Step 2  Reflect with us     a Feed post, with @mentions (js/mentions.js)
+ *   Step 3  Anyone else?        one optional thank-you note to one person
  *   Step 4  Thanks
  *
  * The caller is `t` (email token, no login needed) or the logged-in `userId`.
- * Labels for ratings, tags and kudos come from GET /reflect/context; we only
+ * Labels for ratings and tags come from GET /reflect/context; we only
  * ever send keys.
  */
 (function () {
@@ -32,11 +32,16 @@
         rated: false,          // a rating reached the server
         tags: new Set(),
         comment: "",
-        kudos: new Map(),      // toUserId → { tags: [], note } as saved on the server
-        drafts: new Map(),     // toUserId → { tags: Set, note } as picked on the page
-        open: new Set(),       // person ids with their kudos chips showing
-        reflection: "",
-        postedId: null,
+        text: "",              // the post being written
+        mentions: [],          // [{ userId, name }] the text mentions
+        tip: null,             // the last prompt tapped
+        posted: null,          // this visit's post: { id, text, mentions, notified: [userId] }
+        sent: new Set(),       // user ids they already sent kudos for this session
+        picking: false,        // the people list is showing
+        person: null,          // who the note is for
+        note: "",
+        notedTo: null,         // who got a note on this visit
+        seenKudos: false,      // for counting
         busy: false
     };
 
@@ -95,7 +100,7 @@
 
     // Messages the API phrases for members; everything else is a generic "couldn't save".
     function errorText(err) {
-        if (err && ["REFLECTION_EMPTY", "KUDOS_LIMIT_REACHED"].includes(err.code) && err.message) return err.message;
+        if (err && ["REFLECTION_EMPTY", "KUDOS_LIMIT_REACHED", "MENTION_INVALID_USER"].includes(err.code) && err.message) return err.message;
         return tr("rfSaveFailed", "Couldn't save. Check your connection and try again.");
     }
 
@@ -113,6 +118,7 @@
         chat: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/></svg>`,
         star: `<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 16.83 6.5 19.72l1.05-6.12L3.1 9.27l6.15-.9z" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
         lock: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+        bell: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9zM10 20a2.2 2.2 0 0 0 4 0"/></svg>`,
         check: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
         heart: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 1 0-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4z"/></svg>`
     };
@@ -190,7 +196,6 @@
         return RL ? RL.rating(n, en) : en;
     }
     function tagLabel(key, en) { return RL ? RL.tag(key, en, S.ctx?.session?.languages || []) : en; }
-    function kudosLabel(key, en) { return RL ? RL.kudos(key, en) : en; }
     function isLow(n) { return n >= 1 && n <= 3; }
 
     function starsHtml() {
@@ -269,208 +274,269 @@
         saveFeedback().catch(err => { if (!handleFatal(err)) setError(errorText(err)); });
     }
 
-    // ---------- step 2: kudos ----------
-    // Pick chips for as many people as you like (rows open independently, no
-    // Done button). Next sends every new or changed kudos at once.
-
-    function draftFor(id) {
-        if (!S.drafts.has(id)) {
-            const saved = S.kudos.get(id);
-            S.drafts.set(id, { tags: new Set(saved?.tags || []), note: saved?.note || "" });
-        }
-        return S.drafts.get(id);
-    }
-
-    function kudosSummary(tags) {
-        if (!tags.length) return "";
-        if (tags.length === 1) return kudosLabel(tags[0], labels().kudos?.[tags[0]] || tags[0]);
-        return tr("rfNKudos", "{n} kudos", { n: tags.length });
-    }
-
-    function rowButtonHtml(p) {
-        const d = draftFor(p._id);
-        const open = S.open.has(p._id);
-        return d.tags.size
-            ? `<button type="button" class="rf-kudos-given" data-act="row" aria-expanded="${open}" aria-label="${esc(tr("rfEditKudosFor", "Edit kudos for {name}", { name: p.displayName }))}">${ICON.check}<span>${esc(kudosSummary([...d.tags]))}</span></button>`
-            : `<button type="button" class="rf-outline-sm" data-act="row" aria-expanded="${open}" aria-label="${esc(tr("rfGiveKudosTo", "Give kudos to {name}", { name: p.displayName }))}">${esc(tr("rfGiveKudos", "Give kudos"))}</button>`;
-    }
-
-    function personHtml(p, i) {
-        const open = S.open.has(p._id);
-        let panel = "";
-        if (open) {
-            const d = draftFor(p._id);
-            const chips = Object.entries(labels().kudos || {}).map(([key, label]) =>
-                `<button type="button" class="rf-chip rf-chip-sm" data-ktag="${esc(key)}" aria-pressed="${d.tags.has(key)}">${esc(kudosLabel(key, label))}</button>`).join("");
-            panel = `
-                <div class="rf-kudos-panel">
-                    <div class="rf-chips">${chips}</div>
-                    <label class="rf-sr" for="rfNote${i}">${esc(tr("rfNoteLabel", "Add a short note (optional)"))}</label>
-                    <input class="rf-input rf-note" id="rfNote${i}" type="text" maxlength="${NOTE_MAX}" value="${esc(d.note)}" placeholder="${esc(tr("rfNoteLabel", "Add a short note (optional)"))}">
-                    <p class="rf-count rf-count-right rf-note-count" aria-live="polite">${noteCount(d.note)}</p>
-                </div>`;
-        }
-        return `
-            <div class="rf-person${open ? " open" : ""}" data-person="${esc(p._id)}">
-                <div class="rf-person-row">
-                    ${avatar(p)}
-                    <span class="rf-person-name">${esc(p.displayName)}</span>
-                    ${rowButtonHtml(p)}
-                </div>
-                ${panel}
-            </div>`;
-    }
-
-    function noteCount(note) {
-        const n = (note || "").length;
-        return n > 150 ? `${n}/${NOTE_MAX}` : "";
-    }
-
-    function kudosHtml() {
-        return `
-            <h1 class="rf-h" tabindex="-1">${esc(tr("rfThankTitle", "Anyone you'd like to thank?"))}</h1>
-            <p class="rf-sub">${esc(tr("rfThankSub", "Kudos go privately to the person, with your name."))}</p>
-            <div class="rf-card rf-people" id="rfPeople">${people().map(personHtml).join("")}</div>
-            <p class="rf-err" id="rfErr" role="alert" hidden></p>`;
-    }
-
-    // New or edited kudos not sent yet.
-    function unsentKudos() {
-        const out = [];
-        S.drafts.forEach((d, id) => {
-            if (!d.tags.size) return; // can't take a sent kudos back; an empty row just sends nothing
-            const saved = S.kudos.get(id);
-            const tags = [...d.tags];
-            const note = d.note.trim();
-            const same = saved && saved.tags.length === tags.length && tags.every(t => saved.tags.includes(t)) && (saved.note || "") === note;
-            if (!same) out.push({ id, tags, note });
-        });
-        return out;
-    }
-
-    function kudosPrimaryLabel() {
-        const any = S.kudos.size || [...S.drafts.values()].some(d => d.tags.size);
-        return any ? tr("rfSendKudosNext", "Send kudos & next") : tr("rfNext", "Next");
-    }
-
-    function kudosFooter() {
-        return footerHtml(true, `<button type="button" class="rf-primary" data-act="next">${esc(kudosPrimaryLabel())}</button>`);
-    }
-
-    function refreshPerson(id, focusSel) {
-        const i = people().findIndex(p => p._id === id);
-        const row = root.querySelector(`[data-person="${CSS.escape(id)}"]`);
-        if (i < 0 || !row) return;
-        row.outerHTML = personHtml(people()[i], i);
-        if (focusSel) root.querySelector(`[data-person="${CSS.escape(id)}"] ${focusSel}`)?.focus();
-    }
-
-    function refreshKudosButtons(id) {
-        const p = people().find(x => x._id === id);
-        const btn = root.querySelector(`[data-person="${CSS.escape(id)}"] [data-act="row"]`);
-        if (p && btn) btn.outerHTML = rowButtonHtml(p);
-        const next = root.querySelector('[data-act="next"]');
-        if (next && !S.busy) next.textContent = kudosPrimaryLabel();
-    }
-
-    function toggleRow(id) {
-        S.open.has(id) ? S.open.delete(id) : S.open.add(id);
-        refreshPerson(id, S.open.has(id) ? ".rf-chip" : '[data-act="row"]');
-    }
-
-    // Next: send every new or changed kudos together, then move on. Any that
-    // fail stay picked and we stay here with the error.
-    async function sendKudosAndNext() {
-        const todo = unsentKudos();
-        if (!todo.length) { goTo(3); return; }
-        S.busy = true;
-        const btn = root.querySelector('[data-act="next"]');
-        btn.disabled = true;
-        setError("");
-        const results = await Promise.allSettled(todo.map(k =>
-            api("PUT", "/kudos", { toUserId: k.id, tags: k.tags, ...(k.note ? { note: k.note } : {}) })));
-        let failed = null;
-        results.forEach((r, i) => {
-            const k = todo[i];
-            if (r.status === "fulfilled") S.kudos.set(k.id, { tags: k.tags, note: k.note });
-            else failed = failed || r.reason;
-        });
-        S.busy = false;
-        if (!failed) { goTo(3); return; }
-        if (handleFatal(failed)) return;
-        setError(errorText(failed));
-        btn.disabled = false;
-        btn.textContent = kudosPrimaryLabel();
-    }
-
-    // ---------- step 3: reflection ----------
+    // ---------- step 2: the post ----------
 
     const PROMPTS = [
-        ["rfPromptWord", "A word I learned"],
-        ["rfPromptSurprise", "What surprised me"],
-        ["rfPromptPerspective", "A new perspective"]
+        {
+            key: "rfPromptLearned", en: "New things I learned",
+            title: ["rfTipLearned", "What new things did you learn?"],
+            body: ["rfTipLearnedBody", "It can be about the world, a culture, or how other people live."]
+        },
+        {
+            key: "rfPromptWords", en: "Words I'll use",
+            title: ["rfTipWords", "Which words will you use?"],
+            body: ["rfTipWordsBody", "Share the word, what it means, and how you'd use it."]
+        },
+        {
+            key: "rfPromptViews", en: "New perspectives",
+            title: ["rfTipViews", "What hadn't you thought about before?"],
+            body: ["rfTipViewsBody", "It can be a new idea, or another way of looking at something."]
+        }
     ];
+    const THANK_TIP = {
+        title: ["rfTipThank", "Anyone you want to thank?"],
+        body: ["rfTipThankBody", "Share what you learned from them, how they made you think, or what you appreciated. Type @ to mention them."]
+    };
+    let picker = null; // Mentions.picker on the text box
 
-    function reflectionCount() {
-        const n = S.reflection.length;
+    function tipHtml() {
+        // Nobody else was there: nobody to thank, so start with the first prompt.
+        const tip = S.tip || (people().length ? THANK_TIP : PROMPTS[0]);
+        return `<h2>${esc(tr(...tip.title))}</h2><p>${esc(tr(...tip.body))}</p>`;
+    }
+
+    function charsLeft() {
+        const n = S.text.length;
         return n > REFLECTION_MAX - 200 ? tr("rfCharsLeft", "{n} characters left", { n: REFLECTION_MAX - n }) : "";
     }
 
-    function reflectHtml() {
-        const already = S.ctx.myFeedback?.hasReflection;
-        return `
-            <h1 class="rf-h" tabindex="-1">${esc(tr("rfTakeTitle", "What will you take with you?"))}</h1>
-            <p class="rf-sub">${esc(tr("rfTakeSub", "A few lines is plenty. It's shared on the Feed with this session."))}</p>
-            ${already ? `<p class="rf-already">${esc(tr("rfAlreadyShared", "You already shared a reflection. Anything new will be a new post."))}</p>` : ""}
-            <div class="rf-prompts">
-                ${PROMPTS.map(([k, en], i) => `<button type="button" class="rf-prompt" data-prompt="${i}">+ ${esc(tr(k, en))}</button>`).join("")}
+    // "We'll tell Guy: “Melly mentioned you in a post!”"
+    function tellHtml() {
+        if (!S.ctx.mentionEmails || !S.mentions.length || picker?.isOpen()) return "";
+        const line = esc(tr("rfWillTell", "We'll tell {names}: “{writer} mentioned you in a post!”", { writer: S.ctx.me?.displayName || "" }));
+        // Names go in last, so a name can't be taken for part of the template.
+        return `${ICON.bell}<span>${line.replace("{names}", () => `<b>${esc(joinNames(S.mentions.map(m => m.name)))}</b>`)}</span>`;
+    }
+
+    function postHtml() {
+        const title = `
+            <h1 class="rf-h" tabindex="-1">${esc(tr("rfPostTitle", "Reflect with us"))}</h1>
+            <p class="rf-sub">${esc(tr("rfPostSub", "A few lines is plenty. It's shared on the Feed."))}</p>`;
+        // Back from the last step: it's posted, so there is nothing to post again.
+        if (S.posted) {
+            return `${title}
+                <div class="rf-card rf-posted">
+                    <p class="rf-posted-h"><span class="rf-done-ic">${ICON.check}</span>${esc(tr("rfThanksPost", "Your post is on the Feed"))}</p>
+                    <p class="rf-posted-text">${Mentions.html(S.posted.text, S.posted.mentions)}</p>
+                </div>`;
+        }
+        return `${title}
+            ${S.ctx.myFeedback?.hasReflection ? `<p class="rf-already">${esc(tr("rfAlreadyShared", "You already shared a reflection. Anything new will be a new post."))}</p>` : ""}
+            <div class="rf-card rf-write">
+                <div class="rf-tip" id="rfTip" aria-live="polite">${tipHtml()}</div>
+                <div class="rf-prompts">
+                    ${people().length ? `<button type="button" class="rf-prompt rf-prompt-thank" data-act="thank">${esc(tr("rfThankSomeone", "@ Thank someone"))}</button>` : ""}
+                    ${PROMPTS.map((p, i) => `<button type="button" class="rf-prompt" data-prompt="${i}">+ ${esc(tr(p.key, p.en))}</button>`).join("")}
+                </div>
+                <label class="rf-sr" for="rfText">${esc(tr("rfPostLabel", "Your post"))}</label>
+                <textarea class="rf-textarea" id="rfText" rows="5" maxlength="${REFLECTION_MAX}" placeholder="${esc(people().length
+                    ? tr("rfPostPh", "Type @ to mention someone. Share what you learned from them, and what you appreciated…")
+                    : tr("rfPostPhAlone", "Share what you learned…"))}">${esc(S.text)}</textarea>
+                <div class="mention-list" id="rfMentions" hidden></div>
+                <p class="rf-count rf-count-right" id="rfTextCount" aria-live="polite">${esc(charsLeft())}</p>
+                <div class="rf-tell" id="rfTell" aria-live="polite"></div>
             </div>
-            <label class="rf-sr" for="rfText">${esc(tr("rfReflectionLabel", "Your reflection"))}</label>
-            <textarea class="rf-textarea rf-reflection" id="rfText" rows="7" maxlength="${REFLECTION_MAX}" placeholder="${esc(tr("rfReflectionPh", "A word I learned, something that surprised me, a new way of seeing things…"))}">${esc(S.reflection)}</textarea>
-            <p class="rf-count rf-count-right" id="rfTextCount" aria-live="polite">${esc(reflectionCount())}</p>
             <p class="rf-err" id="rfErr" role="alert" hidden></p>`;
     }
 
-    function reflectPrimaryLabel() {
-        return S.reflection.trim() ? tr("rfPost", "Post reflection") : tr("rfFinish", "Finish");
-    }
-
-    function reflectFooter() {
-        return footerHtml(true, `<button type="button" class="rf-primary" data-act="next">${esc(reflectPrimaryLabel())}</button>`);
-    }
-
-    function addPrompt(i) {
-        const [k, en] = PROMPTS[i];
+    // Runs after the step is on the page.
+    function mountPost() {
         const ta = document.getElementById("rfText");
-        const prefix = ta.value && !ta.value.endsWith("\n") ? "\n" : "";
-        const insert = `${prefix}${tr(k, en)}: `;
-        if (ta.value.length + insert.length > REFLECTION_MAX) return;
-        ta.value += insert;
-        S.reflection = ta.value;
+        picker = null;
+        if (!ta) return;
+        picker = Mentions.picker(ta, document.getElementById("rfMentions"), { people: people(), avatar, onChange: onPostChange, mentions: S.mentions });
+        onPostChange();
+    }
+
+    function onPostChange() {
+        const ta = document.getElementById("rfText");
+        if (!ta || !picker) return;
+        S.text = ta.value;
+        S.mentions = picker.mentioned();
+        document.getElementById("rfTextCount").textContent = charsLeft();
+        document.getElementById("rfTell").innerHTML = tellHtml();
+        const btn = root.querySelector('[data-act="next"]');
+        if (btn && !S.busy) btn.textContent = postPrimaryLabel();
+    }
+
+    function postPrimaryLabel() {
+        return S.text.trim() && !S.posted ? tr("rfPostNext", "Post & next") : tr("rfNext", "Next");
+    }
+
+    function postFooter() {
+        return footerHtml(true, `<button type="button" class="rf-primary" data-act="next">${esc(postPrimaryLabel())}</button>`);
+    }
+
+    // A prompt: its tip, and its words at the end with an empty line before them.
+    function addToPost(words, tip) {
+        S.tip = tip;
+        document.getElementById("rfTip").innerHTML = tipHtml();
+        const ta = document.getElementById("rfText");
+        const kept = ta.value.replace(/\s+$/, "");
+        const insert = `${kept ? "\n\n" : ""}${words}`;
+        if (kept.length + insert.length <= REFLECTION_MAX) ta.setRangeText(insert, kept.length, ta.value.length, "end");
         ta.focus();
         ta.setSelectionRange(ta.value.length, ta.value.length);
-        onReflectionInput();
+        ta.scrollTop = ta.scrollHeight;
+        picker.refresh();
     }
 
-    function onReflectionInput() {
-        document.getElementById("rfTextCount").textContent = reflectionCount();
-        const btn = root.querySelector('[data-act="next"]');
-        if (btn && !S.busy) btn.textContent = reflectPrimaryLabel();
-    }
-
-    async function postReflection() {
-        const text = S.reflection.trim();
-        if (!text) { goTo(4); return; }
+    async function postAndNext() {
+        const text = S.text.trim();
+        if (!text || S.posted) { goTo(3); return; }
         S.busy = true;
         const btn = root.querySelector('[data-act="next"]');
+        const ta = document.getElementById("rfText");
         btn.disabled = true;
+        ta.readOnly = true;
         btn.textContent = tr("rfPosting", "Posting…");
         setError("");
         try {
-            const data = await api("POST", "/reflect/reflection", { text });
-            S.postedId = data?.learningId || null;
-            S.ctx.myFeedback = { ...(S.ctx.myFeedback || {}), hasReflection: true };
-            S.reflection = "";
+            const ids = S.mentions.map(m => m.userId);
+            const data = await api("POST", "/reflect/reflection", { text, ...(ids.length ? { mentionedUserIds: ids } : {}) });
+            S.posted = { id: data.learningId, text, mentions: data.mentions || [], notified: data.notifiedUserIds || [] };
+            S.busy = false;
+            if (S.step === 2) goTo(3);
+        } catch (err) {
+            S.busy = false;
+            if (handleFatal(err)) return;
+            setError(errorText(err));
+            btn.disabled = false;
+            ta.readOnly = false;
+            btn.textContent = postPrimaryLabel();
+        }
+    }
+
+    // ---------- step 3: a thank-you note (optional) ----------
+    // One note to one person. The list shows only after they ask for it.
+
+    const STARTERS = [
+        ["rfStarter1", "Thanks for being there. You…"],
+        ["rfStarter2", "I enjoyed talking about…"],
+        ["rfStarter3", "I appreciated how you…"]
+    ];
+    const starterText = s => tr(...s).replace(/…$/, "").trim();
+    const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+    const isBareStarter = note => STARTERS.some(s => starterText(s) === note);
+
+    function noteReady() {
+        const note = S.note.trim();
+        return Array.from(note).length >= (CJK.test(note) ? 4 : 10) && !isBareStarter(note);
+    }
+
+    function thankedInPost(p) {
+        return !!S.posted?.mentions.some(m => m.userId === p._id);
+    }
+
+    function personHtml(p) {
+        const open = S.person === p._id;
+        const sub = thankedInPost(p) ? tr("rfThankedInPost", "You thanked them in your post") : p.isHost ? tr("mentionHost", "Host") : "";
+        const button = open
+            ? `<button type="button" class="rf-skip" data-act="cancel">${esc(tr("rfCancel", "Cancel"))}</button>`
+            : S.sent.has(p._id)
+                ? `<span class="rf-note-sent">${ICON.check}${esc(tr("rfNoteSent", "Note sent"))}</span>`
+                : `<button type="button" class="rf-outline-sm" data-act="write" aria-label="${esc(tr("rfWriteNoteTo", "Write a note to {name}", { name: p.displayName }))}">${esc(tr("rfWriteNote", "Write a note"))}</button>`;
+        return `
+            <div class="rf-person" data-person="${esc(p._id)}">
+                <div class="rf-person-row">
+                    ${avatar(p)}
+                    <span class="rf-person-name">${esc(p.displayName)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
+                    ${button}
+                </div>
+                ${open ? `
+                    <div class="rf-note-panel">
+                        <label for="rfNote">${esc(tr("rfNoteQuestion", "What did you appreciate about talking with {name}?", { name: p.displayName }))}</label>
+                        <div class="rf-prompts">
+                            ${STARTERS.map((s, i) => `<button type="button" class="rf-prompt" data-starter="${i}">${esc(tr(...s))}</button>`).join("")}
+                        </div>
+                        <textarea class="rf-textarea" id="rfNote" rows="3" maxlength="${NOTE_MAX}" placeholder="${esc(tr("rfNotePh", "One sentence is enough"))}">${esc(S.note)}</textarea>
+                        <p class="rf-note-foot"><span>${esc(tr("rfNotePrivate", "Only {name} sees this, with your name.", { name: p.displayName }))}</span><span id="rfNoteCount" aria-live="polite">${noteCount()}</span></p>
+                    </div>` : ""}
+            </div>`;
+    }
+
+    function noteCount() {
+        return S.note.length > 150 ? `${S.note.length}/${NOTE_MAX}` : "";
+    }
+
+    function kudosHtml() {
+        const rest = people().filter(p => !thankedInPost(p));
+        const shown = S.person ? people().filter(p => p._id === S.person) : rest.length ? rest : people();
+        return `
+            <div class="rf-thank-intro">
+                <h1 class="rf-h" tabindex="-1">${esc(tr("rfElseTitle", "Anyone else you want to thank?"))}</h1>
+                <p class="rf-optional">${esc(tr("rfElseOptional", "This is totally optional!"))}</p>
+                <p class="rf-sub">${esc(tr("rfElseSub", "If someone made the conversation better, let them know."))}</p>
+            </div>
+            ${S.picking
+                ? `<div class="rf-card rf-people">${shown.map(personHtml).join("")}</div>`
+                : `<button type="button" class="rf-outline rf-start-note" data-act="pick">${esc(tr("rfSendNote", "Send a short note"))}</button>`}
+            <p class="rf-err" id="rfErr" role="alert" hidden></p>`;
+    }
+
+    function kudosPrimaryHtml() {
+        const p = people().find(x => x._id === S.person);
+        const label = !p ? tr("rfFinishNoNote", "Finish without a note")
+            : noteReady() ? tr("rfSendTo", "Send to {name}", { name: p.displayName })
+                : tr("rfWriteToSend", "Write a short note to send");
+        return `<button type="button" class="rf-primary" data-act="next" ${p && !noteReady() ? "disabled" : ""}><span>${esc(label)}</span></button>`;
+    }
+
+    function kudosFooter() {
+        return footerHtml(true, kudosPrimaryHtml());
+    }
+
+    function onNoteInput(value) {
+        S.note = value;
+        document.getElementById("rfNoteCount").textContent = noteCount();
+        if (!S.busy) root.querySelector('[data-act="next"]').outerHTML = kudosPrimaryHtml();
+    }
+
+    function useStarter(i) {
+        const ta = document.getElementById("rfNote");
+        const typed = ta.value.trim();
+        // Never over something they wrote themselves.
+        const next = `${typed && !isBareStarter(typed) ? `${typed} ` : ""}${starterText(STARTERS[i])} `;
+        if (next.length <= NOTE_MAX) ta.value = next;
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+        onNoteInput(ta.value);
+    }
+
+    function choosePerson(id, focusSel) {
+        S.picking = true;
+        S.person = id;
+        S.note = "";
+        render();
+        root.querySelector(focusSel)?.focus({ preventScroll: true });
+        // Their card at the top, so the note isn't under the buttons or the keyboard.
+        root.querySelector(".rf-people").scrollIntoView({ block: id ? "start" : "nearest" });
+    }
+
+    async function sendNote() {
+        if (!S.person) { count("kudos_step_skipped"); goTo(4); return; }
+        if (!noteReady()) return;
+        S.busy = true;
+        const btn = root.querySelector('[data-act="next"]');
+        const ta = document.getElementById("rfNote");
+        btn.disabled = true;
+        ta.readOnly = true;
+        setError("");
+        try {
+            await api("PUT", "/kudos", { toUserId: S.person, note: S.note.trim() });
+            S.sent.add(S.person);
+            S.notedTo = S.person;
             S.busy = false;
             goTo(4);
         } catch (err) {
@@ -478,8 +544,13 @@
             if (handleFatal(err)) return;
             setError(errorText(err));
             btn.disabled = false;
-            btn.textContent = reflectPrimaryLabel();
+            ta.readOnly = false;
         }
+    }
+
+    // Counting only: never in the way.
+    function count(event) {
+        api("POST", "/reflect/events", { event }).catch(err => console.error(err));
     }
 
     // ---------- step 4: thanks ----------
@@ -487,11 +558,12 @@
     function thanksHtml() {
         const lines = [];
         if (S.rated || S.ctx.myFeedback?.rating) lines.push(esc(tr("rfThanksFeedback", "Your feedback went to the Lingping team")));
-        const thanked = people().filter(p => S.kudos.has(p._id)).map(p => p.displayName);
-        if (thanked.length) lines.push(esc(tr("rfThanksKudos", "Kudos sent privately to {names}. We'll email them.", { names: joinNames(thanked) })));
-        if (S.postedId) {
-            lines.push(`${esc(tr("rfThanksReflection", "Your reflection is on the Feed. Everyone from the session will see it."))} <a href="feed-detail.html?postId=${encodeURIComponent(S.postedId)}">${esc(tr("rfSeePost", "See your post"))}</a>`);
+        const names = ids => joinNames(people().filter(p => ids.includes(p._id)).map(p => p.displayName));
+        if (S.posted) {
+            lines.push(`${esc(tr("rfThanksPost", "Your post is on the Feed"))} · <a href="feed-detail.html?postId=${encodeURIComponent(S.posted.id)}">${esc(tr("rfSeePost", "See your post"))}</a>`);
+            if (S.posted.notified.length) lines.push(esc(tr("rfThanksTold", "We told {names} that you mentioned them", { names: names(S.posted.notified) })));
         }
+        if (S.notedTo) lines.push(esc(tr("rfThanksNote", "Your note went to {name}", { name: names([S.notedTo]) })));
         return `
             <div class="rf-thanks">
                 <span class="rf-thanks-ic">${ICON.heart}</span>
@@ -509,20 +581,21 @@
 
     function render() {
         const step = S.step;
-        const body = step === 1 ? feelHtml() : step === 2 ? kudosHtml() : step === 3 ? reflectHtml() : thanksHtml();
-        const foot = step === 1 ? feelFooter() : step === 2 ? kudosFooter() : step === 3 ? reflectFooter() : thanksFooter();
+        const body = step === 1 ? feelHtml() : step === 2 ? postHtml() : step === 3 ? kudosHtml() : thanksHtml();
+        const foot = step === 1 ? feelFooter() : step === 2 ? postFooter() : step === 3 ? kudosFooter() : thanksFooter();
         root.innerHTML = `
             ${step === 4 ? headerHtml({ progress: false, skip: false }) : headerHtml()}
             ${step === 4 ? "" : sessionCardHtml()}
             <main class="rf-main">${body}</main>
             ${foot}`;
+        if (step === 2) mountPost();
+        if (step === 3 && !S.seenKudos) { S.seenKudos = true; count("kudos_step_shown"); }
         document.title = `${tr("rfPageTitle", "Reflect")} | Lingping Club`;
     }
 
     function goTo(step) {
-        if (step === 2 && !people().length) step = S.step === 3 ? 1 : 3; // no one to thank
+        if (step === 3 && !people().length) step = 4; // no one to thank
         S.step = step;
-        S.open.clear();
         render();
         window.scrollTo(0, 0);
         root.querySelector(".rf-h")?.focus();
@@ -564,7 +637,7 @@
     // ---------- events ----------
 
     root.addEventListener("click", e => {
-        const el = e.target.closest("[data-act], [data-rate], [data-tag], [data-ktag], [data-prompt]");
+        const el = e.target.closest("[data-act], [data-rate], [data-tag], [data-prompt], [data-starter]");
         if (!el || !root.contains(el)) return;
 
         if (el.dataset.rate) { setRating(Number(el.dataset.rate)); return; }
@@ -576,36 +649,33 @@
             return;
         }
 
-        if (el.dataset.ktag) {
-            const id = el.closest("[data-person]").dataset.person;
-            const d = draftFor(id);
-            const key = el.dataset.ktag;
-            d.tags.has(key) ? d.tags.delete(key) : d.tags.add(key);
-            el.setAttribute("aria-pressed", d.tags.has(key));
-            refreshKudosButtons(id);
+        if (S.busy && S.step > 1) return; // a post or note is on its way
+
+        if (el.dataset.prompt) {
+            const p = PROMPTS[Number(el.dataset.prompt)];
+            addToPost(`${tr(p.key, p.en)}: `, p);
             return;
         }
-
-        if (el.dataset.prompt) { addPrompt(Number(el.dataset.prompt)); return; }
+        if (el.dataset.starter) { useStarter(Number(el.dataset.starter)); return; }
 
         const act = el.dataset.act;
         if (act === "retry") { load(); return; }
-        if (act === "row") { toggleRow(el.closest("[data-person]").dataset.person); return; }
-        if (act === "back") { goTo(S.step === 3 ? 2 : 1); return; } // picked kudos stay picked
-        if (act === "skip") { goTo(S.step + 1); return; }            // Skip sends nothing
+        if (act === "thank") { addToPost(tr("rfThankYouAt", "Thank you @"), THANK_TIP); return; }
+        if (act === "pick") { choosePerson(null, ".rf-outline-sm"); return; }
+        if (act === "write") { choosePerson(el.closest("[data-person]").dataset.person, "#rfNote"); return; }
+        if (act === "cancel") { choosePerson(null, ".rf-outline-sm"); return; }
+        if (act === "back") { goTo(S.step - 1); return; }
+        if (act === "skip") { // sends nothing
+            if (S.step === 3) count("kudos_step_skipped");
+            goTo(S.step + 1);
+            return;
+        }
         if (act === "next") { onNext(); }
     });
 
     root.addEventListener("input", e => {
         if (e.target.id === "rfComment") S.comment = e.target.value;
-        if (e.target.classList.contains("rf-note")) {
-            const row = e.target.closest("[data-person]");
-            const d = draftFor(row.dataset.person);
-            d.note = e.target.value;
-            row.querySelector(".rf-note-count").textContent = noteCount(d.note);
-            refreshKudosButtons(row.dataset.person);
-        }
-        if (e.target.id === "rfText") { S.reflection = e.target.value; onReflectionInput(); }
+        if (e.target.id === "rfNote") onNoteInput(e.target.value);
     });
 
     // Arrow keys move through the stars like any radio group.
@@ -617,7 +687,6 @@
             if (e.key === "ArrowLeft" || e.key === "ArrowDown") n = Math.max(1, cur - 1);
             if (n) { e.preventDefault(); setRating(n, { focus: true }); }
         }
-        if (e.target.classList?.contains("rf-note") && e.key === "Enter") e.preventDefault();
     });
 
     async function onNext() {
@@ -640,8 +709,8 @@
             }
             return;
         }
-        if (S.step === 2) { sendKudosAndNext(); return; }
-        if (S.step === 3) { postReflection(); }
+        if (S.step === 2) { postAndNext(); return; }
+        if (S.step === 3) { sendNote(); }
     }
 
     // ---------- load ----------
@@ -666,9 +735,9 @@
             (f.tags || []).forEach(k => S.tags.add(k));
             S.comment = f.comment || "";
         }
-        (S.ctx.myKudos || []).forEach(k => S.kudos.set(String(k.toUserId), { tags: k.tags || [], note: k.note || "" }));
+        (S.ctx.myKudos || []).forEach(k => S.sent.add(String(k.toUserId)));
 
-        S.step = params.get("step") === "kudos" ? (people().length ? 2 : 3) : 1;
+        S.step = params.get("step") === "kudos" ? (people().length ? 3 : 2) : 1;
         render();
 
         // A star tapped in the email or on the home card: select and save it now.

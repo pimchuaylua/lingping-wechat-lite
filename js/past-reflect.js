@@ -5,7 +5,7 @@
  *   PastReflect.loadBanner(el)        "You got 3 kudos this month" (GET /kudos/received/summary)
  *
  * myReflect = { canReflect, rated, reflection, positiveTags (labels, 4–5 stars
- * only), kudosTo (names) } or null (hosted, or reflections switched off).
+ * only), kudosTo (names), reflectionMentions } or null (hosted, or reflections switched off).
  * Stars and 1–3 star tags never reach this page.
  */
 (function () {
@@ -23,6 +23,11 @@
         if (names.length <= 1) return names[0] || "";
         return `${names.slice(0, -1).join(", ")}${tr("rfAnd", " and ")}${names[names.length - 1]}`;
     }
+
+    const shorten = (text, max = 60) => {
+        const chars = Array.from(text);
+        return chars.length > max ? `${chars.slice(0, max).join("").trimEnd()}…` : text;
+    };
 
     const STAR = `<svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.8l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 16.83 6.5 19.72l1.05-6.12L3.1 9.27l6.15-.9z" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
     const HEART = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 1 0-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4z"/></svg>`;
@@ -49,7 +54,7 @@
                     <div class="pr-box">
                         ${r.reflection ? `
                             <p class="pr-box-label">${esc(tr("prYourReflection", "Your reflection"))}</p>
-                            <p class="pr-box-text">${esc(r.reflection)}</p>` : ""}
+                            <p class="pr-box-text">${Mentions.html(r.reflection, r.reflectionMentions)}</p>` : ""}
                         ${line ? `<p class="pr-box-line">${esc(line)}</p>` : ""}
                     </div>
                     ${r.canReflect ? `<a class="pr-link" href="${esc(reflectUrl(id))}">${esc(tr("prEdit", "Edit"))}</a>` : ""}
@@ -98,7 +103,9 @@
         let sub = "";
         if (latest?.fromName) {
             const tagText = latest.tag && window.ReflectLabels ? ReflectLabels.kudos(latest.tag, latest.tagLabel) : latest.tagLabel;
-            sub = tagText
+            sub = latest.note && !tagText
+                ? tr("prKudosNote", "“{note}” from {name}", { note: shorten(latest.note), name: latest.fromName })
+                : tagText
                 ? tr("prKudosFrom", "“{tag}” from {name}", { tag: tagText, name: latest.fromName })
                 : tr("prKudosFromName", "From {name}", { name: latest.fromName });
             if (n > 1) sub += tr("prAndMore", ", and {n} more", { n: n - 1 });
@@ -165,7 +172,7 @@
             return `
                 <li class="pr-kudos-item">
                     <div class="pr-kudos-main">
-                        <p class="pr-kudos-tags">${esc((k.tags || []).map((key, i) => window.ReflectLabels ? ReflectLabels.kudos(key, k.tagLabels?.[i] || key) : (k.tagLabels?.[i] || key)).join(", "))}</p>
+                        ${k.tags?.length ? `<p class="pr-kudos-tags">${esc(k.tags.map((key, i) => window.ReflectLabels ? ReflectLabels.kudos(key, k.tagLabels?.[i] || key) : (k.tagLabels?.[i] || key)).join(", "))}</p>` : ""}
                         ${where ? `<p class="pr-kudos-where">${esc(where)}</p>` : ""}
                         ${k.note ? `<p class="pr-kudos-note">\u201C${esc(k.note)}\u201D</p>` : ""}
                     </div>

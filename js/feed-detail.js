@@ -6,6 +6,7 @@
  * (e.g. a shared link) fetches GET /feed/:id.
  * Reactions, the reply thread and the reply composer: js/feed-interactions.js
  * (FeedInteractions) + the thread code at the end of this file.
+ *   &m=<userId>                 opened from the mention email
  *   ?reply=1                    focus the composer on arrival
  *   &replyTo=<id>&replyToName=  start with "Replying to <name>"
  */
@@ -13,6 +14,7 @@
 (async function () {
     const body = document.getElementById("feedDetailBody");
     const postId = new URLSearchParams(window.location.search).get("postId");
+    countMentionOpened(postId);
     const post = await loadPost(postId);
 
     if (!post) {
@@ -25,6 +27,22 @@
         return;
     }
 
+
+    // From the "… mentioned you in a post!" email: ?m= is who it was sent to (they may
+    // not be logged in here). Taken out of the address, so a shared link doesn't count.
+    function countMentionOpened(id) {
+        const url = new URL(location.href);
+        const mentionedId = url.searchParams.get("m");
+        if (!id || !mentionedId) return;
+        url.searchParams.delete("m");
+        history.replaceState(history.state, "", url);
+        const { BASE_URL, API_KEY } = window.CONFIG;
+        fetch(`${BASE_URL}/reflect/events`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-API-KEY": API_KEY },
+            body: JSON.stringify({ event: "mention_post_opened", userId: mentionedId, postId: id })
+        }).catch(err => console.error(err));
+    }
 
     async function loadPost(id) {
         let cached = null;
@@ -208,7 +226,7 @@
                 ${place ? `<div class="feed-location-pill" style="background:${pillColor.bg};color:${pillColor.text}"><span class="feed-location-pin">📍</span>${escapeHtml(place)}</div>` : ""}
                 ${window.FeedInteractions ? FeedInteractions.editLinkHtml(post) : ""}
             </div>
-            <div class="feed-body feed-detail-text">${linkify(escapeHtml(post.thoughts || ""))}</div>
+            <div class="feed-body feed-detail-text">${Mentions.html(post.thoughts, post.mentions, s => linkify(escapeHtml(s)))}</div>
             ${photosHtml}
             ${sessionRow}
             <div data-fi-summary></div>
