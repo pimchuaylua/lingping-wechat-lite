@@ -1,0 +1,42 @@
+/* "Report someone privately" (js/report-form.js). Needs reflect.css. */
+
+/* ---------- the notice in the reflect flow ---------- */
+.rp-notice {
+    display: flex; flex-direction: column; gap: 12px; margin: 18px 0 0; padding: 16px;
+    background: #fff; border: 1px solid var(--rf-border); border-radius: 16px;
+}
+.rp-notice-top { display: flex; gap: 11px; align-items: flex-start; }
+.rp-notice-top svg { flex: none; margin-top: 1px; color: var(--rf-accent); }
+.rp-notice h2 { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.35; }
+.rp-notice p { margin: 5px 0 0; font-size: 14px; line-height: 1.45; color: #4A453E; }
+.rp-notice .rf-outline-sm { max-width: none; justify-content: center; }
+.rp-strong { margin: 16px 0 0; background: #FDF1E3; border: 1.5px solid var(--rf-primary); }
+.rp-end { margin: 20px 0 0; text-align: center; font-size: 14px; line-height: 1.5; color: #4A453E; }
+.rp-link {
+    min-height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer;
+    font: inherit; font-size: 14.5px; font-weight: 800; color: var(--rf-accent); text-decoration: underline;
+}
+
+/* ---------- the form ---------- */
+.rp-sub { max-width: 42ch; margin-left: auto; margin-right: auto; text-wrap: balance; }
+.rp-form { display: flex; flex-direction: column; gap: 20px; margin: 16px 0; }
+.rp-label { display: block; margin: 0 0 9px; font-size: 15px; font-weight: 800; }
+.rp-label span { font-weight: 600; color: var(--rf-sub); }
+.rp-chip { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.rp-other { margin-top: 9px; }
+.rp-other[hidden] { display: none; }
+.rp-other:first-child { margin-top: 0; }
+.rp-note { margin: 8px 0 0; font-size: 13.5px; color: var(--rf-sub); }
+select.rf-input { text-overflow: ellipsis; }
+.rp-form .rf-count { margin: 6px 0 0; }
+.rp-check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.rp-check input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--rf-primary); }
+.rp-private { display: flex; gap: 9px; margin: 0; padding: 0 4px; font-size: 13.5px; line-height: 1.45; color: #4A453E; }
+.rp-private svg { flex: none; margin-top: 2px; }
+.rp-private a, .rp-contact a { color: var(--rf-accent); font-weight: 800; }
+.rp-contact { margin: 22px 0 0; font-size: 14.5px; }
+.rp-err { max-width: 520px; margin: 0 auto 10px; }
+.rp-sent { padding-top: 36px; text-align: center; }
+.rp-sent p { max-width: 42ch; margin: 10px auto 0; font-size: 15px; line-height: 1.5; color: #4A453E; text-wrap: balance; }
+.rp-skel { height: 320px; border-radius: 16px; }
+.rp-check input:focus-visible, .rp-link:focus-visible { outline: 2px solid var(--rf-accent); outline-offset: 2px; }
