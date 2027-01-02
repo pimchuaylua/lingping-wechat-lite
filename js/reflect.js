@@ -6,6 +6,8 @@
  *   Step 3  Anyone else?        one optional thank-you note to one person
  *   Step 4  Thanks
  *
+ * Steps 1 and 4 also lead to the private report form (js/report-form.js).
+ *
  * The caller is `t` (email token, no login needed) or the logged-in `userId`.
  * Labels for ratings and tags come from GET /reflect/context; we only
  * ever send keys.
@@ -24,6 +26,7 @@
     const NOTE_MAX = 200;
 
     const root = document.getElementById("rf");
+    const reportRoot = document.getElementById("rfReport");
 
     const S = {
         ctx: null,
@@ -33,6 +36,7 @@
         tags: new Set(),
         comment: "",
         text: "",              // the post being written
+        canReport: false,      // private reports are open
         mentions: [],          // [{ userId, name }] the text mentions
         tip: null,             // the last prompt tapped
         posted: null,          // this visit's post: { id, text, mentions, notified: [userId] }
@@ -220,10 +224,11 @@
                 <h2 class="rf-card-h" id="rfTagsH">${esc(low ? tr("rfBetterTitle", "What could have been better?") : tr("rfGoodTitle", "What made it good?"))}</h2>
                 <p class="rf-card-sub">${esc(tr("rfPickAny", "Pick any that fit"))}</p>
                 <div class="rf-chips">${chips}</div>
+                <div id="rfUrgent" aria-live="polite"></div>
                 ${low ? `
                     <label class="rf-label" for="rfComment">${esc(tr("rfTellMore", "Tell us more (optional)"))}</label>
                     <textarea class="rf-textarea" id="rfComment" rows="3" maxlength="1000" placeholder="${esc(tr("rfTellMorePh", "What happened? This goes only to the Lingping team."))}">${esc(S.comment)}</textarea>
-                    <p class="rf-private">${ICON.lock}<span>${esc(tr("rfPrivateNote", "Only the Lingping team sees this. We use it to make sessions better, never to call anyone out."))}</span></p>
+                    <p class="rf-private">${ICON.lock}<span>${esc(tr("rfPrivateNote", "Only the Lingping team sees this."))}</span></p>
                 ` : ""}
             </section>`;
     }
@@ -235,8 +240,51 @@
             <div class="rf-stars" role="radiogroup" aria-label="${esc(tr("rfFeelTitle", "How did you feel?"))}" id="rfStars">${starsHtml()}</div>
             <p class="rf-rating-label" id="rfRatingLabel">${esc(S.rating ? ratingLabel(S.rating) : "")}</p>
             <p class="rf-err" id="rfErr" role="alert" hidden></p>
-            <div id="rfTags">${tagsCardHtml()}</div>`;
+            <div id="rfTags">${tagsCardHtml()}</div>
+            <div id="rfNotice"></div>`;
     }
+
+    // ---------- report someone privately ----------
+
+    const REPORT_TAGS = ["disrespected", "someone_rude", "unsafe_uncomfortable"];
+    const pickedReportTag = () => isLow(S.rating) && REPORT_TAGS.some(k => S.tags.has(k));
+
+    // At the bottom of step 1. Once a tag says someone was the problem, it
+    // stands out right under the tags instead.
+    function placeNotice() {
+        if (!S.canReport || S.step !== 1) return;
+        const strong = pickedReportTag();
+        const target = document.getElementById(strong ? "rfUrgent" : "rfNotice");
+        if (!target || target.firstElementChild) return;
+        root.querySelector(".rp-notice")?.remove();
+        target.innerHTML = ReportForm.noticeHtml({ strong });
+    }
+
+    // The flow is only hidden meanwhile, so nothing they filled in is lost.
+    let scrollBefore = 0;
+    function openReport() {
+        scrollBefore = window.scrollY;
+        root.hidden = true;
+        reportRoot.hidden = false;
+        history.pushState({ report: true }, "");
+        ReportForm.open(reportRoot, {
+            token, userId,
+            sessionId: sessionId(),
+            sessionHtml: sessionCardHtml(),
+            source: S.step === 4 ? "end_screen" : pickedReportTag() ? "low_rating" : "stars",
+            onBack: () => history.back()
+        });
+    }
+
+    // Back, on the form or in the browser.
+    window.addEventListener("popstate", () => {
+        if (reportRoot.hidden) return;
+        reportRoot.hidden = true;
+        reportRoot.innerHTML = "";
+        root.hidden = false;
+        window.scrollTo(0, scrollBefore);
+        root.querySelector('[data-act="report"]')?.focus({ preventScroll: true });
+    });
 
     function feelFooter() {
         return footerHtml(false, `<button type="button" class="rf-primary" data-act="next" ${S.rating ? "" : "disabled"}>${esc(tr("rfNext", "Next"))}</button>`);
@@ -266,6 +314,7 @@
             stars.innerHTML = starsHtml();
             document.getElementById("rfRatingLabel").textContent = ratingLabel(n);
             if (setChanged) document.getElementById("rfTags").innerHTML = tagsCardHtml();
+            placeNotice();
             const next = root.querySelector('[data-act="next"]');
             if (next) next.disabled = false;
             if (focus) stars.querySelector(`[data-rate="${n}"]`)?.focus();
@@ -570,7 +619,8 @@
                 <h1 class="rf-h" tabindex="-1">${esc(tr("rfThanksTitle", "Thanks for reflecting"))}</h1>
                 <p class="rf-sub">${esc(tr("rfThanksSub", "It helps us make every session feel like this one."))}</p>
             </div>
-            ${lines.length ? `<ul class="rf-card rf-done-list">${lines.map(l => `<li><span class="rf-done-ic">${ICON.check}</span><span>${l}</span></li>`).join("")}</ul>` : ""}`;
+            ${lines.length ? `<ul class="rf-card rf-done-list">${lines.map(l => `<li><span class="rf-done-ic">${ICON.check}</span><span>${l}</span></li>`).join("")}</ul>` : ""}
+            ${S.canReport ? `<p class="rp-end">${esc(tr("rpEndText", "Did someone make you feel uncomfortable or unsafe?"))}<br><button type="button" class="rp-link" data-act="report">${esc(tr("rpNoticeBtn", "Report it privately"))}</button></p>` : ""}`;
     }
 
     function thanksFooter() {
@@ -588,6 +638,7 @@
             ${step === 4 ? "" : sessionCardHtml()}
             <main class="rf-main">${body}</main>
             ${foot}`;
+        if (step === 1) placeNotice();
         if (step === 2) mountPost();
         if (step === 3 && !S.seenKudos) { S.seenKudos = true; count("kudos_step_shown"); }
         document.title = `${tr("rfPageTitle", "Reflect")} | Lingping Club`;
@@ -646,6 +697,7 @@
             const key = el.dataset.tag;
             S.tags.has(key) ? S.tags.delete(key) : S.tags.add(key);
             el.setAttribute("aria-pressed", S.tags.has(key));
+            placeNotice();
             return;
         }
 
@@ -660,6 +712,7 @@
 
         const act = el.dataset.act;
         if (act === "retry") { load(); return; }
+        if (act === "report") { openReport(); return; }
         if (act === "thank") { addToPost(tr("rfThankYouAt", "Thank you @"), THANK_TIP); return; }
         if (act === "pick") { choosePerson(null, ".rf-outline-sm"); return; }
         if (act === "write") { choosePerson(el.closest("[data-person]").dataset.person, "#rfNote"); return; }
@@ -720,7 +773,7 @@
         if (!token && !urlSessionId) { renderGate("closed"); return; }
         renderSkeleton();
         try {
-            S.ctx = await api("GET", "/reflect/context");
+            [S.ctx, S.canReport] = await Promise.all([api("GET", "/reflect/context"), ReportForm.available({ token, userId })]);
         } catch (err) {
             // A stale email link, but they're logged in here: carry on as themselves.
             if (token && userId && urlSessionId && err.status === 401) { token = null; return load(); }
