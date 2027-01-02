@@ -135,12 +135,25 @@
         return { title, other: lang !== "en" && other && other !== title && !Utils.isPlaceholderTitle(other) ? other : "" };
     }
 
-    // "🇬🇧 English", or "🇬🇧 English · 🇨🇳 Chinese". "" when the session has no language.
+    // "Intermediate", "Beginner to Intermediate", "All levels"; levels with a gap are listed. "" without one.
+    function levelText(levels, lang) {
+        const known = levels.filter(l => LEVEL_ORDER.includes(l));
+        const names = known.map(l => tx(`level_${l}`, lang));
+        if (known.length === LEVEL_ORDER.length) return tx("allLevels", lang);
+        const first = LEVEL_ORDER.indexOf(known[0]);
+        return known.length > 1 && known.every((l, i) => l === LEVEL_ORDER[first + i])
+            ? tx("ivLevelsTo", lang, { a: names[0], b: names[names.length - 1] })
+            : names.join(lang === "zh" ? "、" : ", ");
+    }
+
+    // "🇬🇧 English (Intermediate)", or "🇬🇧 English (Intermediate) · 🇨🇳 Chinese (Beginner)". "" when the session has no language.
     function languageText(s, lang) {
-        return groupLanguageLevels(s.languages || []).map(({ code }) => {
+        return groupLanguageLevels(s.languages || []).map(({ code, levels }) => {
             const key = `lang_${code}`;
             const name = Object.prototype.hasOwnProperty.call(TRANSLATIONS, key) ? tx(key, lang) : code;
-            return LANG_META[code] ? `${LANG_META[code].flag} ${name}` : name;
+            const level = levelText(levels, lang);
+            const text = !level ? name : lang === "zh" ? `${name}（${level}）` : `${name} (${level})`;
+            return LANG_META[code] ? `${LANG_META[code].flag} ${text}` : text;
         }).join(" · ");
     }
 
